@@ -22,3 +22,15 @@ test('homepage summarization tells the model to describe the site while retainin
   assert.equal(JSON.parse(request.messages[1].content).page_kind,'homepage');assert(request.messages[0].content.includes('不得把某条新闻、公告'));
  }finally{globalThis.fetch=previous;}
 });
+
+test('generic shop titles use explicit site identity or host and metadata never counts as captured body',()=>{
+ const shell='<title>商店</title><meta name="description" content="AI 与学习会员订阅、短信接码，套餐价格公开，订单进度可查。"><div id="root"></div><script src="/app.js"></script>';
+ const result=extractHtml(shell,new URL('https://123.box/'));assert.equal(result.title,'123.box');assert.equal(result.capture,'homepage_metadata_only');assert.equal(homepageTitle('商店','https://123.box/'),'123.box');
+ assert.equal(extractHtml(shell.replace('<title>商店</title>','<title>商店</title><meta property="og:site_name" content="Example Shop">'),new URL('https://example.org/')).title,'Example Shop');
+ const longMeta=extractHtml('<title>Home</title><meta name="description" content="'+intro.repeat(5)+'"><div id="root"></div>',new URL('https://example.org/'));assert.equal(longMeta.capture,'homepage_metadata_only');
+});
+
+test('homepage product cards preserve availability and pricing along with their description',()=>{
+ const html='<title>Example Shop</title><main><h1>Our subscriptions</h1><article><h3>ChatGPT Plus</h3><div>Available</div><p>Upgrade your own account</p><div>¥128 / month</div><button>Buy now</button></article><article><h3>Claude Pro</h3><div>Coming soon</div><p>Subscription options</p><div>¥151.80 / month</div></article></main>';
+ const result=extractHtml(html,new URL('https://example.org/'));assert.equal(result.capture,'homepage');for(const detail of ['ChatGPT Plus','Available','¥128','Claude Pro','Coming soon'])assert(result.content.includes(detail));assert(!result.content.includes('Buy now'));
+});

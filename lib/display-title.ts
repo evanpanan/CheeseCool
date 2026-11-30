@@ -26,7 +26,8 @@ export function displayTitle(title:string,recordType='web',platform='web',tags:s
  return boundedTitle(name);
 }
 
-export function homepageTitle(title:string){
+export function homepageTitle(title:string,url?:string){
+ if(/^(?:商店|商城|在线商店|首页|主页|官网|官方网站|home|homepage|shop|store|website|welcome)$/iu.test(title.trim())&&url)try{return displayTitle(new URL(url).hostname.replace(/^www\./,''));}catch{}
  const name=title.replace(/^(?:home(?:page)?|首页|主页)\s*[-—|:：]?\s+/iu,'').replace(/\s*[-—|:：]\s*(?:home(?:page)?|首页|主页)$/iu,'').trim();
  const short=displayTitle(name);return Array.from(short).length<3?short+' 官网':short;
 }
