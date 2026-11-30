@@ -39,3 +39,9 @@ test('div-based homepage feature grids keep useful capability text and exclude h
  const result=extractHtml('<title>Example AI</title><main><h1>AI tools</h1><div><span>Build reliable applications using reusable interaction components.</span></div><div><span>Search and preview the complete library of interface blocks.</span></div><div style="display:none">Never include hidden promotion</div></main><footer>Never include footer links</footer>',new URL('https://example.org/'));
  assert.equal(result.capture,'homepage');assert(result.content.includes('reusable interaction'));assert(result.content.includes('complete library'));assert(!result.content.includes('hidden promotion'));assert(!result.content.includes('footer links'));
 });
+
+test('homepage metadata repeated in visible content is archived only once',()=>{
+ const description='Example provides reusable public interface components and useful developer tools.';
+ const result=extractHtml('<title>Example</title><meta name="description" content="'+description+'"><main><h1>Example</h1><div>'+description+'</div></main>',new URL('https://example.org/'));
+ assert.equal(result.content.split(description).length-1,1);
+});

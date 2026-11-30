@@ -40,7 +40,7 @@ export function homepageOverview(doc:Document,url:URL){
  const body=blockText.length>segments.join(' ').length*1.5&&blockText.length>=80?blockText:segments.join('\n\n');
  const description=normalize(doc.querySelector('meta[property="og:description"],meta[name="description"]')?.getAttribute('content')||'');
  const title=homepageIdentity(doc,url);
- const material=[title,description.length>=12?description:'',body].filter(Boolean);
+ const material=[title,description.length>=12?description:'',...body.split(/\n{2,}/)].map(normalize).filter(Boolean);
  const fullContent=[...new Set(material)].join('\n\n');
  const content=Array.from(fullContent).slice(0,16000).join('');
  return {title,content,truncated:Array.from(fullContent).length>16000,bodyCharacters:body.length,summary:description.length>=12?description:segments.find(value=>value.length>=40)||segments[0]||title};
