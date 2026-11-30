@@ -6,7 +6,7 @@ import { readPublic,PublicReadError } from './public-http';
 import {githubSource} from './github-source';
 import {homepageOverview} from './homepage';
 import {structuredArticle,semanticArticle} from './structured-article';
-import {socialPage,youtubeSource,youtubeId,genericSocialShell} from './social-source';
+import {socialPage,youtubeSource,youtubeId,douyinId,genericSocialShell} from './social-source';
 
 const clean = (value: string | null | undefined, size: number) =>
   (value ?? '').replace(/\s+/g, ' ').trim().slice(0, size);
@@ -96,6 +96,15 @@ export async function extract(input: URL,validators?:{etag?:string|null;lastModi
   if(videoId&&(!html||!('capture_scope' in html)||html.capture_scope==='video_metadata_only')){
     const fallback=new URL(input.hostname==='www.youtube.com'&&input.pathname==='/watch'?'https://www.youtube.com/embed/'+videoId:'https://www.youtube.com/watch?v='+videoId);
     if(page?.url.href!==fallback.href)try{const response=await read(fallback),candidate=extractHtml(response.text,response.url);if('capture_scope' in candidate&&candidate.capture_scope==='video_description_partial')html=candidate;}catch{/* Keep any concrete oEmbed metadata already collected. */}
+  }
+  // The mobile share page can expose bound work data when the desktop page is only a JS shell.
+  const workId=douyinId(page?.url??input);
+  if(workId&&(!html||!('capture_scope' in html))){
+    const share=new URL('https://www.iesdouyin.com/share/video/'+workId+'/');
+    if(page?.url.href!==share.href)try{
+      const response=await read(share),candidate=extractHtml(response.text,response.url);
+      if(douyinId(response.url)===workId&&'capture_scope' in candidate)html=candidate;
+    }catch{/* Preserve the original failure; a share error page is not video content. */}
   }
   const extra = html&&'capture_scope' in html ? html : originalExtra ?? (url.href !== input.href
     ? await specialized(url,read).catch(() => null) : null);

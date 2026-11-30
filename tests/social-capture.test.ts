@@ -70,3 +70,26 @@ test('network outages are retryable while login shells and missing pages remain 
  assert.equal(login.failure?.code,'source_restricted');assert.equal(login.failure?.retryable,false);assert.equal(login.data,null);
  const missing=await extract(new URL('https://example.org/deleted'),undefined,async()=>{throw new PublicReadError('source_missing','not found',false,404);});assert.equal(missing.failure?.code,'source_missing');assert.equal(missing.failure?.retryable,false);
 });
+
+test('Douyin short links fall back to bound share data and reject generic error metadata',async()=>{
+ const id='7711579596365319443',short=new URL('https://v.douyin.com/test/'),canonical=new URL('https://www.douyin.com/video/'+id);
+ for(const available of [true,false]){
+  const calls:string[]=[];
+  const result=await extract(short,undefined,async input=>{
+   calls.push(input.href);
+   const share=input.hostname==='www.iesdouyin.com';
+   return {url:share?input:canonical,text:share?(available?'<script>window._SSR_DATA='+JSON.stringify({data:{aweme_detail:{aweme_id:id,desc:'这条作品的实际介绍',author:{nickname:'作品作者'}},recommended:{aweme_id:'7123456789012345678',desc:'无关作品'}}})+'</script>':'<title>在抖音记录美好生活20261130 - 抖音</title><meta name="description" content="已经收获了0个喜欢，来抖音，记录美好生活！"><p>抱歉出错了，请尝试在抖音内观看</p>'):'<html><body></body><script>/* verification shell */</script></html>',notModified:false,etag:undefined,lastModified:undefined};
+  });
+  assert(calls.some(u=>u==='https://www.iesdouyin.com/share/video/'+id+'/'));
+  if(available){assert.equal(result.completeness,'video_description_partial');assert(result.data?.content.includes('实际介绍'));assert(!result.data?.content.includes('无关作品'));assert.equal(result.final_url,canonical.href);}
+  else{assert.equal(result.data,null);assert.equal(result.failure?.code,'source_empty');}
+ }
+ const mismatch=extractHtml('<script>window._ROUTER_DATA='+JSON.stringify({aweme_id:'7123456789012345678',desc:'其他作品'})+'</script>',canonical);assert.equal(mismatch.capture,'blocked');
+});
+
+test('rendered Douyin captions use the target work container, never recommendation text',()=>{
+ const url=new URL('https://www.douyin.com/video/7711579596365319443');
+ const html='<div data-e2e="detail-video-info" data-e2e-aweme-id="7711579596365319443"><h1>目标视频主题！具体的作品介绍</h1><button>more</button></div><div data-e2e="detail-video-info" data-e2e-aweme-id="7123456789012345678"><h1>推荐作品不要采集</h1></div>';
+ const result=extractHtml(html,url);assert.equal(result.title,'目标视频主题');assert.equal(result.content,'目标视频主题\n\n目标视频主题！具体的作品介绍');assert.equal(result.capture,'video_description_partial');
+ assert.equal(extractHtml(html,new URL('https://www.douyin.com/video/7000000000000000000')).capture,'blocked');
+});

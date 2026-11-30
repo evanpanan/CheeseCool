@@ -20,10 +20,15 @@ function boundVideoJsonLd(doc:Document,id:string,url:URL){
  for(const script of [...doc.querySelectorAll('script[type="application/ld+json"]')].slice(0,24)){const raw=script.textContent||'';if(raw.length>600000)continue;try{const found=visit(JSON.parse(raw));if(found)return found;}catch{}}
  return null;
 }
+export function douyinId(url:URL){
+ if(!host(url,'douyin.com')&&!host(url,'iesdouyin.com'))return null;
+ const id=url.pathname.match(/\/(?:video|note)\/(\d+)(?:\/|$)/)?.[1]||url.searchParams.get('modal_id');
+ return id&&/^\d{10,30}$/.test(id)?id:null;
+}
 function douyinPage(doc:Document,url:URL){
  if(!host(url,'douyin.com')&&!host(url,'iesdouyin.com'))return null;
- const id=url.pathname.match(/\/(?:video|note)\/(\d+)(?:\/|$)/)?.[1]||url.searchParams.get('modal_id');if(!id||!/^\d{10,30}$/.test(id))return null;
- const states=[assignedJson(doc,'_ROUTER_DATA'),assignedJson(doc,'__INITIAL_STATE__')];
+ const id=douyinId(url);if(!id)return null;
+ const states=[assignedJson(doc,'_ROUTER_DATA'),assignedJson(doc,'__INITIAL_STATE__'),assignedJson(doc,'_SSR_DATA')];
  const raw=doc.querySelector('script#RENDER_DATA')?.textContent||'';if(raw&&raw.length<1800000)try{states.push(JSON.parse(decodeURIComponent(raw)));}catch{}
  let visited=0;
  function visit(value:any,depth=0):any{
@@ -31,7 +36,12 @@ function douyinPage(doc:Document,url:URL){
   if(String(value.aweme_id||value.awemeId||'')===id&&text(value.desc))return value;
   for(const child of (Array.isArray(value)?value.slice(0,100):Object.values(value).slice(0,100))){const found=visit(child,depth+1);if(found)return found;}return null;
  }
- for(const state of states){const note=visit(state);if(note)return result(text(note.desc,100),text(note.desc),text(note.author?.nickname,160),null,'video_description_partial',JSON.stringify(note));}return null;
+ for(const state of states){const note=visit(state);if(note)return result(text(note.desc,100),text(note.desc),text(note.author?.nickname,160),null,'video_description_partial',JSON.stringify(note));}
+ // Rendered desktop captions are explicitly bound to their work ID; never read the entire feed.
+ const detail=doc.querySelector('[data-e2e="detail-video-info"][data-e2e-aweme-id="'+id+'"]');
+ const description=text(detail?.querySelector('h1')?.textContent);
+ if(description)return result(text(description.split(/[！!。\n]/)[0],100),description,'',null,'video_description_partial',JSON.stringify({aweme_id:id,desc:description}));
+ return null;
 }
 export function socialPage(doc:Document,url:URL){
  const id=youtubeId(url);
@@ -55,4 +65,4 @@ export function socialPage(doc:Document,url:URL){
  return douyinPage(doc,url);
 }
 export async function youtubeSource(url:URL,read: (url:URL,accept?:string)=>Promise<{text:string}>=readPublic){const id=youtubeId(url);if(!id)return null;const endpoint=new URL('https://www.youtube.com/oembed');endpoint.search=new URLSearchParams({url:'https://www.youtube.com/watch?v='+id,format:'json'}).toString();const raw=await read(endpoint,'application/json'),data=JSON.parse(raw.text);if(data.type!=='video'||!text(data.title)||genericSocialShell(text(data.title),'',url))return null;return result(text(data.title,240),'',text(data.author_name,160),typeof data.thumbnail_url==='string'&&data.thumbnail_url.startsWith('https://')?data.thumbnail_url:null,'video_metadata_only',raw.text);}
-export function genericSocialShell(title:string,description:string,url:URL){return Boolean(youtubeId(url)&&(/^(?:-?\s*)?YouTube\s*$/i.test(title)||/Enjoy the videos and music you love|视频和音乐|upload original content/i.test(description)))||Boolean(host(url,'xiaohongshu.com')&&/^(?:小红书(?:\s*[-—]|$)|登录|安全验证|log in|sign in|rednote\s*[-—])/i.test(title));}
+export function genericSocialShell(title:string,description:string,url:URL){return Boolean(host(url,'douyin.com')||host(url,'iesdouyin.com'))||Boolean(youtubeId(url)&&(/^(?:-?\s*)?YouTube\s*$/i.test(title)||/Enjoy the videos and music you love|视频和音乐|upload original content/i.test(description)))||Boolean(host(url,'xiaohongshu.com')&&/^(?:小红书(?:\s*[-—]|$)|登录|安全验证|log in|sign in|rednote\s*[-—])/i.test(title));}
