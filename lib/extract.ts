@@ -1,3 +1,4 @@
+import {captureQuality} from './capture-quality';
 import { createHash } from 'node:crypto';
 import { Readability } from '@mozilla/readability';
 import { JSDOM } from 'jsdom';
@@ -78,13 +79,16 @@ export function captureFailure(error:unknown,blocked=false){
  return {code:error?'source_temporary':'source_empty',retryable:Boolean(error)};
 }
 
-export async function extract(input: URL,validators?:{etag?:string|null;lastModified?:string|null},read=readPublic) {
+type Renderer=(url:URL,accept:(html:string,url:URL)=>boolean)=>Promise<{text:string;url:URL}>;
+function renderedQuality(html:ReturnType<typeof extractHtml>,url:URL){return identify(url)!=='web'&&identify(url)!=='github'&&!('capture_scope' in html)?{state:'blocked',score:0,reason:'unbound_platform_content'}:captureQuality(html);}
+const browserRender:Renderer=async(url,accept)=>(await import('./render-source')).renderSource(url,accept);
+export async function extract(input: URL,validators?:{etag?:string|null;lastModified?:string|null},read=readPublic,render:Renderer|undefined=read===readPublic?browserRender:undefined) {
   let pageError:unknown;
   const [page, originalExtra] = await Promise.all([
     read(input,undefined,identify(input)==='web'?validators:undefined).catch(error => {pageError=error;return null;}),
     specialized(input,read).catch(() => null),
   ]);
-  const url = originalExtra ? input : page?.url ?? input;
+  let url = originalExtra ? input : page?.url ?? input;
   if(page?.notModified)return {failure:null,notModified:true,source:null,data:null,final_url:url.href,platform:identify(url),completeness:'unchanged',etag:page.etag,lastModified:page.lastModified};
   let html: ReturnType<typeof extractHtml> | null = null;
   if (page) {
@@ -106,17 +110,31 @@ export async function extract(input: URL,validators?:{etag?:string|null;lastModi
       if(douyinId(response.url)===workId&&'capture_scope' in candidate)html=candidate;
     }catch{/* Preserve the original failure; a share error page is not video content. */}
   }
-  const extra = html&&'capture_scope' in html ? html : originalExtra ?? (url.href !== input.href
+  let extra = html&&'capture_scope' in html ? html : originalExtra ?? (url.href !== input.href
     ? await specialized(url,read).catch(() => null) : null);
-  const platform = identify(url);
+  let platform = identify(url);
   // Social pages can expose only a login shell. Require platform metadata or a public embed.
-  const validHtml = !genericSocialShell(html?.title||'',html?.summary||'',url)&&html?.capture!=='blocked'&&html?.content && (platform === 'web' || platform === 'github' ||
-    (html.title && html.summary));
-  const data = extra ? { ...extra, cover_url: html?.cover_url ?? extra.cover_url } : validHtml ? html : null;
+  const validHtml = !genericSocialShell(html?.title||'',html?.summary||'',url)&&html?.capture!=='blocked'&&html?.content && (platform === 'web' || platform === 'github');
+  let data = extra ? { ...extra, cover_url: html?.cover_url ?? extra.cover_url } : validHtml ? html : null;
+  let method='http',renderFailure:string|null=null;
+  const before=captureQuality(extra||html);
+  if(render&&before.state!=='usable'&&!['source_missing','source_format'].includes(captureFailure(pageError).code)){
+    try{
+      const response=await render(input,(markup,target)=>{try{return renderedQuality(extractHtml(markup,target),target).state==='usable';}catch{return false;}});
+      const candidate=extractHtml(response.text,response.url),quality=renderedQuality(candidate,response.url);
+      // Strong platform evidence must match its URL; a rendered shell never replaces a useful source.
+      if(quality.state==='usable'&&quality.score>before.score){
+        html=candidate;extra='capture_scope' in candidate?candidate:null;data=candidate;url=response.url;platform=identify(url);method='browser';
+      }else renderFailure=quality.reason;
+    }catch(error){renderFailure='render_failed';console.warn('Browser capture did not complete',{platform:identify(input),reason:error instanceof Error?error.name:'unknown'});}
+  }
+  const quality=captureQuality(data?{...data,capture:extra?.capture_scope||html?.capture}:null);
+  const raw=method==='browser'?JSON.stringify({url:url.href,title:data?.title,content:data?.content,capture:extra?.capture_scope||html?.capture}):extra?.raw_source||page?.text||data?.content||'';
   return {
+    quality:{...quality,method,render_failure:renderFailure},
     failure:data?.content?null:captureFailure(pageError,Boolean(html&&'restriction' in html&&html.restriction==='access')),
     notModified:false,etag:page?.etag,lastModified:page?.lastModified,
-    source: data?.content ? { raw: (extra?.raw_source || page?.text || data.content).slice(0, 1000000), mediaType:extra?.media_type||(page?'text/html':'text/plain'), truncated: (extra?.raw_source || page?.text || data.content).length > 1000000 || Boolean(extra?.source_truncated||!extra&&html?.contentTruncated) } : null,
+    source: data?.content ? {raw:raw.slice(0,1000000),mediaType:method==='browser'?'application/json':extra?.media_type||(page?'text/html':'text/plain'),truncated:raw.length>1000000||Boolean(extra?.source_truncated||!extra&&html?.contentTruncated)} : null,
     data: data?.content ? {
       content:data.content,summary:data.summary,cover_url:data.cover_url,
       title: data.title || url.hostname,

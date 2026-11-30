@@ -34,12 +34,12 @@ export async function processBookmark(db:Client,id:string,onStage:(stage:string)
    throw new ProcessingError(failure?.retryable?'source_fetch_failed':'source_unavailable',failure?.retryable?'来源连接暂时失败，系统会自动重试':failure?.code==='source_restricted'?'来源返回登录或访问验证页面；请在浏览器打开原文后采集可阅读的正文':failure?.code==='source_missing'?'原文已删除或地址失效，收藏链接已保留':'网站未返回可读取正文，链接已保留',Boolean(failure?.retryable));
   }
   const key=canonical(webUrl(result.final_url));
-  const {data:updated,error:updateError}=await db.from('bookmarks').update({...result.data,...(source.title_edited_at?{title:source.title}:{}),final_url:result.final_url,platform:result.platform,canonical_url:key,status:'extracted',attributes:{...source.attributes,capture_level:result.completeness,capture_truncated:result.source?.truncated||false,capture_failure:null}})
+  const {data:updated,error:updateError}=await db.from('bookmarks').update({...result.data,...(source.title_edited_at?{title:source.title}:{}),final_url:result.final_url,platform:result.platform,canonical_url:key,status:'extracted',attributes:{...source.attributes,capture_level:result.completeness,capture_truncated:result.source?.truncated||false,capture_failure:null,capture_quality:result.quality||null,capture_audit_state:'captured'}})
    .eq('id',id).eq('user_id',row.user_id).is('deleted_at',null).select('*').single();
   if(updateError)throw new ProcessingError('extract_write','网页已读取，保存内容失败');
   source=updated;
   const {error:snapshotError}=await db.from('bookmark_sources').upsert({user_id:row.user_id,bookmark_id:id,source_hash:source.source_hash,source_url:result.final_url,
-   raw_content:result.source?.raw||source.content,extracted_content:source.content,media_type:result.source?.mediaType||'text/plain',truncated:result.source?.truncated||false,metadata:{title:result.data.title,original_url:row.original_url,capture_level:result.completeness}},
+   raw_content:result.source?.raw||source.content,extracted_content:source.content,media_type:result.source?.mediaType||'text/plain',truncated:result.source?.truncated||false,metadata:{title:result.data.title,original_url:row.original_url,capture_level:result.completeness,capture_quality:result.quality||null}},
    {onConflict:'bookmark_id,source_hash',ignoreDuplicates:true});
   if(snapshotError)throw new ProcessingError('source_write','来源存档失败');
  }
