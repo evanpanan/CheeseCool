@@ -126,7 +126,7 @@ export async function extract(input: URL,validators?:{etag?:string|null;lastModi
       if(quality.state==='usable'&&quality.score>before.score){
         html=candidate;extra='capture_scope' in candidate?candidate:null;data=candidate;url=response.url;platform=identify(url);method='browser';
       }else renderFailure=quality.reason;
-    }catch(error){renderFailure='render_failed';console.warn('Browser capture did not complete',{platform:identify(input),reason:error instanceof Error?error.name:'unknown'});}
+    }catch(error){renderFailure='render_failed';if(!data)pageError=new PublicReadError('source_temporary','浏览器读取暂时失败',true);console.warn('Browser capture did not complete',{platform:identify(input),reason:error instanceof Error?error.name:'unknown'});}
   }
   const quality=captureQuality(data?{...data,capture:extra?.capture_scope||html?.capture}:null);
   const raw=method==='browser'?JSON.stringify({url:url.href,title:data?.title,content:data?.content,capture:extra?.capture_scope||html?.capture}):extra?.raw_source||page?.text||data?.content||'';

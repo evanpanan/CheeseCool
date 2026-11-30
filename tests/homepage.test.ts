@@ -34,3 +34,8 @@ test('homepage product cards preserve availability and pricing along with their 
  const html='<title>Example Shop</title><main><h1>Our subscriptions</h1><article><h3>ChatGPT Plus</h3><div>Available</div><p>Upgrade your own account</p><div>¥128 / month</div><button>Buy now</button></article><article><h3>Claude Pro</h3><div>Coming soon</div><p>Subscription options</p><div>¥151.80 / month</div></article></main>';
  const result=extractHtml(html,new URL('https://example.org/'));assert.equal(result.capture,'homepage');for(const detail of ['ChatGPT Plus','Available','¥128','Claude Pro','Coming soon'])assert(result.content.includes(detail));assert(!result.content.includes('Buy now'));
 });
+
+test('div-based homepage feature grids keep useful capability text and exclude hidden blocks and navigation',()=>{
+ const result=extractHtml('<title>Example AI</title><main><h1>AI tools</h1><div><span>Build reliable applications using reusable interaction components.</span></div><div><span>Search and preview the complete library of interface blocks.</span></div><div style="display:none">Never include hidden promotion</div></main><footer>Never include footer links</footer>',new URL('https://example.org/'));
+ assert.equal(result.capture,'homepage');assert(result.content.includes('reusable interaction'));assert(result.content.includes('complete library'));assert(!result.content.includes('hidden promotion'));assert(!result.content.includes('footer links'));
+});
