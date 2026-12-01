@@ -1,6 +1,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force';
+import {qualifiesForGalaxy} from './galaxy-policy';
 
-type Node = { id: string; groupIndex: number; degree: number; radius: number; x: number; y: number };
+type Node = { group?:string; id: string; groupIndex: number; degree: number; radius: number; x: number; y: number };
 type Edge = { source_id: string; target_id: string; score: number; kind?: 'tag' };
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
@@ -8,6 +9,27 @@ export function layoutNetwork(nodes: Node[], edges: Edge[], portrait = false) {
   const width = portrait ? 760 : 1120;
   const height = portrait ? 1340 : 760;
   if (!nodes.length) return { width, height };
+
+  const counts=new Map<number,number>();
+  nodes.forEach(n=>counts.set(n.groupIndex,(counts.get(n.groupIndex)||0)+1));
+  if([...counts.values()].some(count=>qualifiesForGalaxy(nodes.length,count))){
+    // Center-filled phyllotaxis and topic-level forces avoid a ring layout.
+    const groupNames=new Map(nodes.map(n=>[n.groupIndex,n.group??String(n.groupIndex)]));
+    const centers=[...counts].sort(([a],[b])=>groupNames.get(a)!.localeCompare(groupNames.get(b)!)).map(([id,count],i)=>({id,count,x:Math.cos(i*goldenAngle)*Math.sqrt(i)*350,y:Math.sin(i*goldenAngle)*Math.sqrt(i)*350*(portrait?1.3:.85)}));
+    const centerById=new Map(centers.map(c=>[c.id,c]));
+    const nodeById=new Map(nodes.map(n=>[n.id,n]));
+    const pairs=new Map<string,{source:number;target:number;weight:number}>();
+    for(const edge of edges){const a=nodeById.get(edge.source_id)?.groupIndex,b=nodeById.get(edge.target_id)?.groupIndex;if(a===undefined||b===undefined||a===b)continue;const key=[a,b].sort((x,y)=>x-y).join(':');const old=pairs.get(key);if(old)old.weight+=edge.score;else pairs.set(key,{source:a,target:b,weight:edge.score});}
+    forceSimulation(centers).stop()
+      .force('spacing',forceCollide<typeof centers[number]>().radius(c=>140+Math.sqrt(c.count)*12))
+      .force('charge',forceManyBody().strength(-1800))
+      .force('x',forceX(0).strength(.018)).force('y',forceY(0).strength(.018))
+      .force('relations',forceLink([...pairs.values()]).id((c:any)=>c.id).distance(420).strength((edge:any)=>Math.min(.08,.012*Math.sqrt(edge.weight))))
+      .tick(160);
+    const seen=new Map<number,number>();
+    for(const node of nodes){const center=centerById.get(node.groupIndex)!,i=seen.get(node.groupIndex)||0;seen.set(node.groupIndex,i+1);const radius=Math.sqrt(i)*(counts.get(node.groupIndex)!>=50?14:22);node.x=width/2+center.x+Math.cos(i*goldenAngle)*radius;node.y=height/2+center.y+Math.sin(i*goldenAngle)*radius;}
+    return{width,height};
+  }
 
   const groups = [...new Set(nodes.map(node => node.groupIndex))];
   const groupCenters = new Map(groups.map((key, index) => {

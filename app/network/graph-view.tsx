@@ -6,8 +6,8 @@ import type { database } from '@/lib/supabase';
 import type { NetworkBookmark, NetworkEdge } from '@/lib/knowledge-network';
 import { RefreshCollection } from './refresh-collection';
 import { NetworkExplorer } from './network-explorer';
+import {graphLimit,loadGraphBookmarks} from '@/lib/graph-collection';
 
-const graphLimit = 500;
 const edgeBatchSize = 50;
 const edgePageSize = 500;
 
@@ -15,11 +15,7 @@ export async function GraphView({ db, userId }: {
   db: Awaited<ReturnType<typeof database>>;
   userId: string;
 }) {
-  const { data, error } = await db.from('bookmarks')
-    .select('id,title,original_url,final_url,platform,summary,ai_summary,tags,status,source_hash,created_at,processing_attempted_at,record_type,attributes')
-    .eq('user_id', userId).is('deleted_at', null)
-    .order('created_at', { ascending: false }).order('id', { ascending: false })
-    .limit(graphLimit + 1);
+  const { data, error } = await loadGraphBookmarks(db,userId);
   const bookmarks = ((data ?? []) as (NetworkBookmark & { created_at: string; processing_attempted_at: string | null })[]).slice(0, graphLimit);
   const batches = Array.from({ length: Math.ceil(bookmarks.length / edgeBatchSize) }, (_, index) => {
     return bookmarks.slice(index * edgeBatchSize, (index + 1) * edgeBatchSize).map(item => item.id);

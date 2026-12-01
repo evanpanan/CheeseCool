@@ -40,17 +40,21 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
 
   const existing = new Set(links.map(edge => [edge.source_id, edge.target_id].sort().join(':')));
   const addedPerNode = new Map<string, number>();
+  const taggedItems=new Map<string,NetworkBookmark[]>(),bookmarkOrder=new Map(bookmarks.map((item,i)=>[item.id,i]));
+  for(const item of bookmarks)for(const tag of tagsById.get(item.id)??[]){const list=taggedItems.get(tag)??[];list.push(item);taggedItems.set(tag,list);}
   for (const item of bookmarks) {
+    if((addedPerNode.get(item.id)??0)>=2)continue;
     const tags = tagsById.get(item.id) ?? [];
     if (!tags.length) continue;
-    const candidates = bookmarks.flatMap(candidate => {
+    const pool=[...new Map(tags.flatMap(tag=>(taggedItems.get(tag)??[]).map(candidate=>[candidate.id,candidate] as const))).values()];
+    const candidates = pool.flatMap(candidate => {
       if (item.id === candidate.id) return [];
       const other = tagsById.get(candidate.id) ?? [];
       const shared = tags.filter(tag => other.includes(tag));
       if (!shared.length) return [];
       const score = shared.reduce((sum, tag) => sum + 1 / Math.sqrt(tagCounts.get(tag) ?? 1), 0);
       return [{ id: candidate.id, score }];
-    }).sort((a, b) => b.score - a.score);
+    }).sort((a, b) => b.score - a.score||(bookmarkOrder.get(a.id)!-bookmarkOrder.get(b.id)!));
     for (const candidate of candidates) {
       if ((addedPerNode.get(item.id) ?? 0) >= 2) break;
       if ((addedPerNode.get(candidate.id) ?? 0) >= 2) continue;
