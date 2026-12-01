@@ -40,7 +40,7 @@ function drawGalaxies(light){
 
  for(const [index,count] of galaxyTopics){
   if(!galaxyOverview()&&index!==galaxyTransition?.index)continue;
-  const opacity=galaxyTransition?.index===index?(galaxyTransition.entering?1-galaxyProgress():galaxyProgress()):1;
+  const opacity=(galaxyTransition?.index===index?(galaxyTransition.entering?1-galaxyProgress():galaxyProgress()):1)*entryVisibility();
   const g=groups[index],center=galaxyPoint(index),p=screen(center),radius=Math.min(38,24+Math.log2(count/galaxyRules.topicMinimum+1)*4);
   if(p.x+90<0||p.x-90>w||p.y+100<0||p.y-90>h)continue;
   ctx.save();ctx.globalAlpha=opacity;

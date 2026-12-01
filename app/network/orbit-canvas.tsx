@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { orbitDocument } from '@/lib/orbit-document';
+import {topicsPreferenceKey,readTopicsCollapsed} from '@/lib/orbit-preferences';
 import type { buildNetwork } from '@/lib/knowledge-network';
 
 type Props = {
@@ -17,6 +18,7 @@ export function OrbitCanvas(props: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const latest = useRef(props);
   const locatedSave = useRef('');
+  const topicsCollapsed=useRef(true);
   const icons = useRef<Record<string,string>>({});
   const siteIconRequests=useRef(new Map<string,Promise<string|null>>());
   latest.current = props;
@@ -42,6 +44,7 @@ export function OrbitCanvas(props: Props) {
 
   function synchronize() {
     const value = latest.current;
+    try{const stored=localStorage.getItem(topicsPreferenceKey);if(stored!==null)topicsCollapsed.current=readTopicsCollapsed(stored);}catch{/* The in-memory preference still survives frame recovery. */}
     if(sentGraph.current!==value.graph){
       frame.current?.contentWindow?.postMessage({type:'cheesecool:graph',graph:value.graph},'*');
       sentGraph.current=value.graph;
@@ -51,6 +54,7 @@ export function OrbitCanvas(props: Props) {
       type: 'cheesecool:state', mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       query: value.query, focus: value.selected,
       saved: value.saved && `${value.saved.id}:${value.saved.event}` !== locatedSave.current ? value.saved : null,
+      topicsCollapsed:topicsCollapsed.current,
     }, '*');
     frame.current?.contentWindow?.postMessage({type:'cheesecool:icons',icons:icons.current},'*');
   }
@@ -59,6 +63,10 @@ export function OrbitCanvas(props: Props) {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
       if (event.data?.type === 'cheesecool:ready') {sentGraph.current=null;synchronize();}
+      if(event.data?.type==='cheesecool:topics-preference'&&typeof event.data.collapsed==='boolean'){
+        topicsCollapsed.current=event.data.collapsed;
+        try{localStorage.setItem(topicsPreferenceKey,event.data.collapsed?'collapsed':'expanded');}catch{/* Restricted storage does not block navigation. */}
+      }
       if(event.data?.type==='cheesecool:render-health'){
         if(event.data.ok===true){lastHealth.current=Date.now();if(Date.now()-lastRestart.current>30000)attempts.current=0;setRecovery('idle');}
         else if(event.data.reason==='paint'&&Date.now()-lastRestart.current>750)restart();
