@@ -124,7 +124,7 @@ export function OrbitCanvas(props: Props) {
     const queue=[...sites];let cursor=0;
     async function loadIcon(id:string){
       try{
-        const response=await fetch('/api/site-icon?v=2&id='+encodeURIComponent(id),{signal:AbortSignal.timeout(20000)});
+        const response=await fetch('/api/site-icon?v=3&id='+encodeURIComponent(id),{signal:AbortSignal.timeout(20000)});
         if(!response.ok||response.status===204||response.headers.get('content-type')!=='image/png')return null;
         const blob=await response.blob();if(blob.size>65536)return null;
         return await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('icon'));reader.readAsDataURL(blob);});
