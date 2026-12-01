@@ -1,0 +1,9 @@
+import type {NetworkBookmark} from './knowledge-network';
+export type WorkspaceCommand={id:string;type:'bookmark'|'topic'|'action'|'search';label:string;description:string;value:string};
+export function workspaceCommands(query:string,catalog:{bookmarks:NetworkBookmark[];topics:{key:string;label:string;size:number}[]}):WorkspaceCommand[]{
+ const q=query.trim().normalize('NFKC').toLowerCase();
+ const bookmarks=catalog.bookmarks.filter(n=>!q||[n.title,...n.tags].join(' ').normalize('NFKC').toLowerCase().includes(q)).slice(0,6).map(n=>({id:'bookmark:'+n.id,type:'bookmark' as const,label:n.title,description:n.tags.slice(0,2).join(' · ')||'打开芝士',value:n.id}));
+ const topics=catalog.topics.filter(n=>!q||n.label.normalize('NFKC').toLowerCase().includes(q)).slice(0,4).map(n=>({id:'topic:'+n.key,type:'topic' as const,label:n.label,description:n.size+' 条芝士',value:n.key}));
+ const actions=[['fit','适应画布','完整显示当前芝士','恢复画布 重置缩放 全局 fit'],['restore','恢复初始布局','还原拖动过的节点'],['theme','切换明暗主题','切换外观'],['manage','内容管理','查看原文和处理任务']].filter(a=>!q||a.join(' ').toLowerCase().includes(q)).map(([value,label,description])=>({id:'action:'+value,type:'action' as const,label,description,value}));
+ return [...bookmarks,...topics,...actions,...(q?[{id:'search',type:'search' as const,label:'搜索全部芝士',description:'语义搜索「'+query.trim()+'」',value:query.trim()}]:[])];
+}

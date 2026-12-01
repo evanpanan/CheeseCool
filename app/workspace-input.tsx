@@ -1,6 +1,9 @@
 'use client';
 
-import { startTransition, useActionState, useEffect, useRef, useState } from 'react';
+import { startTransition, useActionState, useEffect,useMemo, useRef, useState } from 'react';
+import {useRouter} from 'next/navigation';
+import {workspaceCommands,type WorkspaceCommand} from '@/lib/workspace-commands';
+import {toggleAppearance} from './theme-switch';
 import { workspaceIntent } from '@/lib/workspace-input';
 import { submitWorkspace, type WorkspaceResult } from './actions';
 import { useWorkspaceActivity } from './workspace-activity';
@@ -26,7 +29,9 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
   const inFlight = useRef(false);
   const submitted = useRef('');
   const discardSearch = useRef(false);
-  const { search, clearSearch } = useWorkspaceActivity();
+  const { search, clearSearch,catalog,locateBookmark } = useWorkspaceActivity();
+  const router=useRouter(),captureToken=useRef('');
+  const [activeCommand,setActiveCommand]=useState(0);
   const previousSearch = useRef(search);
   const [value, setValue] = useState('');
   const [expanded, setExpanded] = useState(true);
@@ -38,6 +43,11 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
   const [state, action, pending] = useActionState(submitWithFeedback, {});
   const intent = workspaceIntent(value).kind;
   const error = showResult && !pending ? state.error : undefined;
+  const commands=useMemo(()=>workspaceCommands(value,catalog),[value,catalog]);
+  const commandsOpen=focused&&intent!=='save'&&!pending&&commands.length>0;
+  const commandIndex=Math.min(activeCommand,Math.max(0,commands.length-1));
+  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setExpanded(true);setFocused(true);setActiveCommand(0);input.current?.focus()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
+  useEffect(()=>{if(commandsOpen)document.getElementById('workspace-command-'+commandIndex)?.scrollIntoView?.({block:'nearest'});},[commandsOpen,commandIndex]);
 
   useEffect(() => {
     const collapse=()=>{
@@ -66,8 +76,9 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
 
   useEffect(() => {
     inFlight.current = false;
+    if(state.kind==='save'&&(state.ok||state.error)&&captureToken.current){window.dispatchEvent(new CustomEvent('cheesecool:capture',{detail:{token:captureToken.current,phase:'result',id:state.id,duplicate:state.duplicate,error:state.error}}));captureToken.current='';}
     if (!state.ok || (state.kind === 'search' && discardSearch.current)) return;
-    if (state.kind === 'save') setValue(current => current === submitted.current ? '' : current);
+    if (state.kind === 'save') {setValue(current => current === submitted.current ? '' : current);setFocused(false);input.current?.blur();}
     onResult(state);
   }, [state, onResult]);
 
@@ -103,7 +114,18 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
     setShowResult(true);
     inFlight.current = true;
     const data = new FormData(composer);
+    if(workspaceIntent(value).kind==='save'){captureToken.current=crypto.randomUUID();window.dispatchEvent(new CustomEvent('cheesecool:capture',{detail:{token:captureToken.current,phase:'saving',url:value}}));}
     startTransition(() => action(data));
+  }
+
+  function chooseCommand(command:WorkspaceCommand){
+    if(command.type==='search'){setFocused(false);input.current?.blur();submit();return;}
+    clearSearch();setValue('');setFocused(false);setShowResult(false);input.current?.blur();
+    if(command.type==='bookmark'){locateBookmark(command.value);return;}
+    if(command.type==='topic'){window.dispatchEvent(new CustomEvent('cheesecool:command',{detail:{action:'topic',key:command.value}}));return;}
+    if(command.value==='theme'){toggleAppearance();return;}
+    if(command.value==='manage'){router.push('/manage');return;}
+    window.dispatchEvent(new CustomEvent('cheesecool:command',{detail:{action:command.value}}));
   }
 
   function clear() {
@@ -123,6 +145,7 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
   const feedbackState = pending ? 'pending' : error ? 'error' : saved ? 'saved' : found ? 'matched' : 'idle';
 
   return <form ref={form} className="capture-form unified-input" data-state={feedbackState}
+    onKeyDownCapture={event=>{if(!commandsOpen||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();event.stopPropagation();setActiveCommand((commandIndex+(event.key==='ArrowDown'?1:-1)+commands.length)%commands.length);}else if(event.key==='Enter'){event.preventDefault();event.stopPropagation();chooseCommand(commands[commandIndex]);}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setFocused(false);input.current?.blur();}}}
     data-expanded={expanded} aria-busy={pending} aria-label="收藏或搜索芝士库"
     onPointerEnter={event => {
       if (event.pointerType === 'mouse') { setHovered(true); setExpanded(true); }
@@ -133,13 +156,14 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
     <div className="capture-field">
       <span className="capture-link-icon">{pending?<AiSignal state="thinking" size={22}/>:value?<Icon name={intent === 'save' ? 'link' : 'search'} size={19}/>:<AiSignal size={22}/>}</span>
       <input ref={input} id="capture-url" name="url" aria-label="粘贴链接收藏，或输入文字搜索芝士库"
+        role="combobox" aria-autocomplete="list" aria-expanded={commandsOpen} aria-controls="workspace-command-list" aria-activedescendant={commandsOpen?'workspace-command-'+commandIndex:undefined}
         aria-invalid={Boolean(error)} aria-describedby="capture-feedback"
         autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
         enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? '存个链接，或搜搜你的芝士…' : '收藏或搜索芝士…'}
         required maxLength={8000} value={value}
-        onChange={event => { setValue(event.target.value); setShowResult(false); }}
+        onChange={event => { setValue(event.target.value);setFocused(true);setActiveCommand(0); setShowResult(false); }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229) {
             event.preventDefault();
             submit();
           }
@@ -162,7 +186,8 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
         <Icon name="chevron" size={16}/>
       </button>
     </div>
-    <div className="capture-feedback" data-visible={Boolean(message)} data-leaving={feedbackLeaving}>
+    {commandsOpen&&<div className="workspace-command-panel"><div className="workspace-command-list" id="workspace-command-list" role="listbox" aria-label="芝士、主题和快捷操作">{commands.map((command,index)=><div key={command.id}>{(index===0||commands[index-1].type!==command.type)&&<div className="workspace-command-group">{command.type==='bookmark'?'芝士':command.type==='topic'?'主题':'操作'}</div>}<div role="option" id={'workspace-command-'+index} aria-selected={index===commandIndex}><button type="button" tabIndex={-1} onPointerDown={e=>e.preventDefault()} onPointerMove={e=>{if(e.pointerType==='mouse')setActiveCommand(index)}} onClick={()=>chooseCommand(command)}><Icon name={command.type==='bookmark'?'link':command.type==='topic'?'search':'chevron'} size={17}/><span><strong>{command.label}</strong><small>{command.description}</small></span></button></div></div>)}</div><div className="workspace-command-footer">↑ ↓ 选择 · Enter 打开 · Esc 收起<span>⌘ / Ctrl K</span></div></div>}
+    <div className="capture-feedback" hidden={!error&&(pending?workspaceIntent(submitted.current).kind==='save':saved)} data-visible={Boolean(message)} data-leaving={feedbackLeaving}>
       <span className={message ? 'capture-status' : undefined} data-phase={feedbackState}>
         {message && <AiSignal size={18} state={pending ? 'thinking' : error ? 'error' : saved ? 'done' : 'connected'}/>}
         <span id="capture-feedback" role="status" key={feedbackState}>{message}</span>

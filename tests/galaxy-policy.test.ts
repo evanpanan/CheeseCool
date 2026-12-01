@@ -49,3 +49,15 @@ test('graph reads ordered user-scoped pages beyond five hundred and retains a tr
  const db={from(table:string){assert.equal(table,'bookmarks');const c:any={select(){return c},eq(key:string,value:string){calls.push(['eq',key,value]);return c},is(key:string,value:null){calls.push(['is',key,value]);return c},order(key:string){calls.push(['order',key]);return c},async range(a:number,b:number){calls.push(['range',a,b]);return{data:rows.slice(a,b+1),error:null}}};return c}};
  const result=await loadGraphBookmarks(db as any,'owner');assert.equal(result.data.length,graphLimit+1);assert.equal(result.error,null);assert.deepEqual(calls.filter(c=>c[0]==='range'),[['range',0,499],['range',500,999],['range',1000,1499],['range',1500,1999],['range',2000,2000]]);assert.equal(calls.filter(c=>c[0]==='eq'&&c[1]==='user_id'&&c[2]==='owner').length,5);assert.equal(calls.filter(c=>c[0]==='is'&&c[1]==='deleted_at').length,5);
 });
+
+test('galaxy transitions project from their origin without changing physical node positions',()=>{
+ const {dom,w,errors}=fixture([100,100]);try{
+  w.eval('window.__physical=nodes.map(n=>[n.x,n.y]);window.__topic=[...galaxyTopics.keys()][0];galaxyTransition={index:window.__topic,entering:true,started:performance.now()+5};filter=window.__topic');
+  assert.equal(w.eval('galaxyProgress()'),0);
+  assert.equal(w.eval('galaxyNodeOpacity(nodes.find(n=>n.g===window.__topic))'),0);
+  const distance=(expr:string)=>Number(w.eval('(()=>{const n=nodes.find(n=>n.g===window.__topic),p='+expr+',c=galaxyPoint(n.g);return Math.hypot(p.x-c.x,p.y-c.y)})()'));
+  assert(distance('galaxyProjection(n)')<.001);w.eval('galaxyTransition.started-=315');assert(distance('galaxyProjection(n)')>0);assert(distance('galaxyProjection(n)')<=distance('n')+.001);
+  w.eval('galaxyTransition={index:window.__topic,entering:false,started:performance.now()-700};filter=-1');assert(distance('galaxyProjection(n)')<.001);assert.equal(w.eval('galaxyHidden(nodes.find(n=>n.g===window.__topic))'),false);
+  assert.equal(w.eval('JSON.stringify(nodes.map(n=>[n.x,n.y]))===JSON.stringify(window.__physical)'),true);assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});

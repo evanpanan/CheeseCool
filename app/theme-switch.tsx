@@ -35,15 +35,15 @@ export function useAppearance(): Appearance {
   return useSyncExternalStore(listen, currentAppearance, serverAppearance);
 }
 
-export function ThemeSwitch() {
-  const theme = useAppearance();
-
-  function toggleAppearance() {
+export function toggleAppearance() {
     const next = currentAppearance() === 'light' ? 'dark' : 'light';
     applyAppearance(next);
     window.dispatchEvent(new Event(appearanceEvent));
     try { localStorage.setItem(appearanceKey, next); } catch { /* The preference still applies in this tab. */ }
   }
+
+export function ThemeSwitch() {
+  const theme = useAppearance();
 
   return <button type="button" className="appearance-switch header-control" role="switch" aria-checked={theme === 'dark'}
     aria-label="暗色模式" title={theme === 'dark' ? '切换到浅色模式' : '切换到暗色模式'} onClick={toggleAppearance}>

@@ -14,14 +14,15 @@ const emptyHeadlines = ['让第一个灵感落在这里', '把好东西都存起
 export function NetworkExplorer({ bookmarks, edges }: {
   bookmarks: NetworkBookmark[]; edges: NetworkEdge[]; relationMessage?: string;
 }) {
-  const { composing, savedBookmark, search } = useWorkspaceActivity();
+  const { composing, savedBookmark, search,focusTarget,publishCatalog } = useWorkspaceActivity();
   const night = useAppearance() === 'dark';
   const [selected, setSelected] = useState('');
   const [emptyPhase,setEmptyPhase]=useState(1);
   const [headline, setHeadline] = useState(0);
   const handledSave = useRef<typeof savedBookmark>(null);
-  const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? [])]
-    .map(item => [item.id, item])).values()], [bookmarks, search]);
+  const focusedExtra=focusTarget?.bookmark&&!bookmarks.some(n=>n.id===focusTarget.id)&&!search?.bookmarks.some(n=>n.id===focusTarget.id)?focusTarget.bookmark:undefined;
+  const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? []),...(focusedExtra?[focusedExtra]:[])]
+    .map(item => [item.id, item])).values()], [bookmarks, search,focusedExtra]);
   const allEdges = useMemo(() => [...new Map([...edges, ...(search?.edges ?? [])]
     .map(item => [[item.source_id, item.target_id].sort().join(':'), item])).values()], [edges, search]);
   const graph = useMemo(() => buildNetwork(allBookmarks, allEdges), [allBookmarks, allEdges]);
@@ -32,7 +33,8 @@ export function NetworkExplorer({ bookmarks, edges }: {
     setSelected('');
   }, [savedBookmark, graph]);
 
-  useEffect(() => setSelected(''), [search]);
+  useEffect(() => setSelected(search?'':focusTarget?.id||''), [search,focusTarget]);
+  useEffect(()=>{publishCatalog({bookmarks:graph.nodes,topics:graph.groups.map(({key,label,size})=>({key,label,size}))});},[graph,publishCatalog]);
 
   const isEmpty = !graph.nodes.length && !search;
   useEffect(() => {

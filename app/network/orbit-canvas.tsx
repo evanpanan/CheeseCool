@@ -91,6 +91,8 @@ export function OrbitCanvas(props: Props) {
     // Theme chrome changes immediately; do not wait for a React passive effect.
     window.addEventListener('cheesecool:appearance', synchronize);
     window.addEventListener('storage', synchronize);
+    function command(event:Event){const data=(event as CustomEvent).detail;if(!data||!['topic','fit','restore'].includes(data.action))return;frame.current?.contentWindow?.postMessage({...data,type:'cheesecool:command'},'*');}
+    window.addEventListener('cheesecool:command',command);
     function check(){
       if(window.document.hidden){lastHealth.current=Date.now();return;}
       if(Date.now()-lastHealth.current>5000){restart();return;}
@@ -104,6 +106,7 @@ export function OrbitCanvas(props: Props) {
       window.removeEventListener('message', receive);
       window.removeEventListener('cheesecool:appearance', synchronize);
       window.removeEventListener('storage', synchronize);
+      window.removeEventListener('cheesecool:command',command);
       window.clearInterval(healthTimer);
       window.removeEventListener('pageshow',resume);
       window.document.removeEventListener('visibilitychange',resume);

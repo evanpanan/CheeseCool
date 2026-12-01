@@ -8,6 +8,7 @@ import './intelligence.css';
 import './header-controls.css';
 import './account-menu.css';
 import './product-system.css';
+import './workspace-interactions.css';
 import {productDesignCss} from '@/lib/design-system';
 import { SessionMotion } from './session-motion';
 

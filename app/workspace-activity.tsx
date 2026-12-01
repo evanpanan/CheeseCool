@@ -4,11 +4,17 @@ import { createContext, useContext } from 'react';
 import type { NetworkBookmark, NetworkEdge } from '@/lib/knowledge-network';
 
 export type WorkspaceSearch = { query: string; bookmarks: NetworkBookmark[]; edges: NetworkEdge[] };
+export type WorkspaceCatalog={bookmarks:NetworkBookmark[];topics:{key:string;label:string;size:number}[]};
+export type WorkspaceFocus={id:string;event:number;bookmark?:NetworkBookmark};
 export const WorkspaceActivity = createContext<{
   composing: boolean;
   savedBookmark: { id: string; event: number } | null;
   search: WorkspaceSearch | null;
   clearSearch: () => void;
-}>({ composing: false, savedBookmark: null, search: null, clearSearch: () => {} });
+  catalog:WorkspaceCatalog;
+  publishCatalog:(catalog:WorkspaceCatalog)=>void;
+  focusTarget:WorkspaceFocus|null;
+  locateBookmark:(id:string)=>void;
+}>({ composing: false, savedBookmark: null, search: null, clearSearch: () => {},catalog:{bookmarks:[],topics:[]},publishCatalog:()=>{},focusTarget:null,locateBookmark:()=>{} });
 
 export const useWorkspaceActivity = () => useContext(WorkspaceActivity);
