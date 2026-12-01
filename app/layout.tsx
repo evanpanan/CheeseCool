@@ -7,6 +7,8 @@ import './interaction.css';
 import './intelligence.css';
 import './header-controls.css';
 import './account-menu.css';
+import './product-system.css';
+import {productDesignCss} from '@/lib/design-system';
 import { SessionMotion } from './session-motion';
 
 export const metadata: Metadata = siteMetadata();
@@ -20,7 +22,7 @@ export const viewport: Viewport = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   const structured=siteStructuredData();
   return <html lang="zh-CN" suppressHydrationWarning>
-    <head><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }}/>{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structured).replace(/</g,'\\u003c')}}/>}</head>
+    <head><style id="cheesecool-design-system" dangerouslySetInnerHTML={{__html:productDesignCss}}/><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }}/>{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structured).replace(/</g,'\\u003c')}}/>}</head>
     <body>{children}<SessionMotion/></body>
   </html>;
 }

@@ -22,7 +22,7 @@ export function ProductDemo({compact=false}:{compact?:boolean}) {
     <div className="demo-scene" data-stage={stage}>
       <div className="demo-grid"/>
       <div className="demo-capture"><span className="demo-source"><CheeseMark size={28}/></span><div><small>刚发现一个好东西</small><strong>让 AI 成为你的第二大脑</strong><span>article.design / ideas</span></div><b>＋</b></div>
-      <div className="demo-summary"><span className="demo-ai-caption"><AiSignal state="thinking" size={17}/>AI 整理</span><strong>把收藏，变成自己的知识。</strong><p>用智能体连接信息、记忆与行动，让每次阅读都有新的收获。</p><div><i>人工智能</i><i>知识管理</i></div></div>
+      <div className="demo-summary"><span className="demo-ai-caption"><AiSignal state="thinking" size={17}/>AI 整理</span><strong>把收藏，变成自己的芝士。</strong><p>用智能体连接信息、记忆与行动，让每次阅读都有新的收获。</p><div><i>人工智能</i><i>知识管理</i></div></div>
       <svg className="demo-edges" viewBox="0 0 600 420" aria-hidden="true"><path d="M300 200 120 120 180 310 300 200 455 100 490 290 300 200 320 345 490 290M120 120 455 100M180 310 320 345"/></svg>
       <div className="demo-network">{['AI Agent','灵感捕捉','第二大脑','知识管理','设计思维','自动化'].map((name,index)=><button key={name} className={`demo-node node-${index} ${selected===name?'selected':''}`} onClick={()=>{setSelected(name);setPlaying(false);setStage(2);}}><span><CheeseMark size={index===0?40:25}/></span><b>{name}</b></button>)}</div>
       <div className="demo-selected">↳ {selected} <span>发现新的关联</span></div>

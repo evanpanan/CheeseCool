@@ -1,0 +1,85 @@
+/* One semantic system across the workspace, reading surfaces, account and administration. */
+:root,html[data-theme]{
+ --paper:var(--ui-bg);--surface:var(--ui-surface);--muted-surface:var(--ui-soft);
+ --ink:var(--ui-text);--subtle:var(--ui-muted);--line:var(--ui-line);
+ --accent:var(--ui-accent);--accent-ink:var(--ui-accent-text);--accent-surface:var(--ui-accent-soft);
+ --chrome:var(--ui-elevated);--chrome-line:var(--ui-line);--chrome-shadow:var(--ui-shadow);
+}
+html[data-theme] body{font-family:var(--ui-font);font-size:var(--ui-text-body);font-weight:var(--ui-weight-body);line-height:var(--ui-leading-body);color:var(--ui-text);background:var(--ui-bg)}
+button,input,select,textarea{font-family:var(--ui-font)}
+html[data-theme] :focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}
+html[data-theme] ::selection{background:var(--ui-accent);color:var(--ui-on-accent)}
+html[data-theme] :is(.km-heading h1,.settings-page-heading h1,.content-page h1){font-size:var(--ui-text-title);font-weight:var(--ui-weight-heading);line-height:1.35;letter-spacing:-.03em;color:var(--ui-text)}
+html[data-theme] :is(.km-list h2,.km-provenance h2,.km-ask h2,.admin-section-intro h2,.account-panel-header h2,.network-inspector h2){font-size:var(--ui-text-section);font-weight:var(--ui-weight-heading);line-height:var(--ui-leading-heading);letter-spacing:-.02em;color:var(--ui-text)}
+html[data-theme] :is(.admin-section-intro h2,.account-panel-header h2){font-size:15px}
+html[data-theme] :is(.km-title,.account-name,.auth-heading h1){font-weight:var(--ui-weight-heading);letter-spacing:-.02em}
+html[data-theme] :is(.km-ask,.km-provenance,.km-list article,.admin-card,.network-inspector,.account-panel){background:var(--ui-surface);border:1px solid var(--ui-line);border-radius:var(--ui-radius-card);box-shadow:0 1px 2px #00000002}
+html[data-theme] :is(.km-ask,.km-provenance){padding:24px;min-width:0}
+html[data-theme] .account-panel{background:var(--ui-elevated);border-radius:var(--ui-radius-panel);box-shadow:var(--ui-shadow)}
+html[data-theme] :is(.km-ask p,.km-provenance p,.km-answer,.km-list blockquote,.admin-section-intro p,.admin-card p,.content-page .document-text){font-size:var(--ui-text-body);font-weight:var(--ui-weight-body);line-height:var(--ui-leading-body);color:var(--ui-body)}
+html[data-theme] :is(.km-notice,.km-domain,.km-toolbar p,.admin-field-help,.admin-key-help,.settings-page-heading>p,.account-email,.results-heading,.status-row,.document-note){font-size:var(--ui-text-sm);line-height:1.65;color:var(--ui-muted)}
+html[data-theme] :is(.knowledge-manager label,.admin-settings label,.login-form label,.capture-review label){font-size:var(--ui-text-label);font-weight:var(--ui-weight-control);line-height:1.5;color:var(--ui-body)}
+html[data-theme] :is(.knowledge-manager,.settings-page,.login-panel,.capture-review) :is(input:not([type=checkbox]):not([type=file]),select,textarea){font-size:var(--ui-text-body);font-weight:var(--ui-weight-body);color:var(--ui-text);background:var(--ui-bg);border:1px solid var(--ui-line);border-radius:var(--ui-radius-control);padding:10px 12px;box-sizing:border-box}
+html[data-theme] :is(.knowledge-manager,.settings-page,.login-panel,.capture-review) :is(input:not([type=checkbox]):not([type=file]),select){min-height:var(--ui-control-height)}
+html[data-theme] :is(input,textarea)::placeholder{color:var(--ui-muted);opacity:.8}
+html[data-theme] :is(.knowledge-manager button,.km-ask button,.settings-page button:not(.admin-key-visibility),.login-form button,.capture-review button){min-height:var(--ui-control-height);font-size:var(--ui-text-label);font-weight:var(--ui-weight-control);line-height:1.4;border-radius:var(--ui-radius-control)}
+html[data-theme] :is(.knowledge-manager button,.km-ask button,.capture-review button){padding:9px 14px;background:var(--ui-surface);border:1px solid var(--ui-line);color:var(--ui-text)}
+html[data-theme] :is(.primary,.form-submit,.km-ask form>button){background:var(--ui-accent);color:var(--ui-on-accent);border:1px solid transparent;font-weight:var(--ui-weight-control);border-radius:var(--ui-radius-control);box-shadow:none}
+html[data-theme] :is(.knowledge-manager button,.km-ask button,.settings-page button,.capture-review button):hover:not(:disabled){border-color:var(--ui-accent-text)}
+html[data-theme] :is(.km-tabs button[aria-pressed=true],.cheese-tabs a[aria-current]){background:var(--ui-accent-soft);border-color:var(--ui-line);color:var(--ui-accent-text);font-weight:var(--ui-weight-control);box-shadow:none}
+html[data-theme] :is(.km-tabs,.km-toolbar,.km-row-actions){gap:8px}
+html[data-theme] :is(.km-list,.km-studio){gap:24px}
+html[data-theme] :is(.km-heading,.settings-page-heading){margin-bottom:28px}
+html[data-theme] .km-tabs{padding-bottom:16px;margin-bottom:24px}
+html[data-theme] :is(.km-pagination,.km-pagination button,.km-import,.km-version,.km-provenance summary){font-size:var(--ui-text-label)}
+html[data-theme] .km-ask>h2,html[data-theme] .km-provenance>h2{margin:0 0 16px}
+html[data-theme] :is(.km-ask a,.km-answer a,.km-provenance a,.document-actions a){color:var(--ui-accent-text);text-underline-offset:3px}
+html[data-theme] :is(.km-provenance pre,.km-answer blockquote,.knowledge-manager blockquote){background:var(--ui-bg);border-color:var(--ui-line);border-radius:8px;padding:12px 14px;color:var(--ui-body);font-size:var(--ui-text-label);line-height:var(--ui-leading-body)}
+html[data-theme] :is(.error,[role=alert].error){color:var(--ui-error)!important;font-size:var(--ui-text-label);line-height:1.65}
+html[data-theme] .settings-form>p[role=status]{background:var(--ui-soft);color:var(--ui-success);border-radius:var(--ui-radius-control)}
+html[data-theme] .account-name{color:var(--ui-text)}
+html[data-theme] .account-navigation .account-action{font-size:var(--ui-text-body);font-weight:var(--ui-weight-control);border-radius:var(--ui-radius-control);color:var(--ui-body)}
+html[data-theme] .account-navigation .account-action:hover{background:var(--ui-soft);color:var(--ui-text)}
+html[data-theme] .account-signout .account-action{font-size:var(--ui-text-label);font-weight:var(--ui-weight-control);color:var(--ui-muted)}
+html[data-theme] .account-email{font-size:var(--ui-text-sm)}
+html[data-theme] :is(.capture-field,.search){border-color:var(--ui-line);background:var(--ui-elevated);color:var(--ui-body);box-shadow:var(--ui-shadow)}
+html[data-theme] :is(.capture-field input,.search input){font-family:var(--ui-font);font-weight:var(--ui-weight-body);color:var(--ui-text)}
+html[data-theme] :is(.capture-field:focus-within,.search:focus-within){border-color:var(--ui-accent-text)}
+html[data-theme] .capture-feedback .capture-status{font-size:var(--ui-text-sm);font-weight:var(--ui-weight-body);color:var(--ui-body);border-color:var(--ui-line);background:var(--ui-elevated)}
+html[data-theme] :is(.auth-heading h1,.login-panel h1){font-size:24px;font-weight:var(--ui-weight-heading);line-height:var(--ui-leading-heading);color:var(--ui-text)}
+html[data-theme] :is(.auth-intro,.auth-description,.auth-notice,.login-panel p){color:var(--ui-body);font-size:var(--ui-text-label);line-height:var(--ui-leading-body)}
+html[data-theme] .welcome-copy h1{font-weight:var(--ui-weight-heading);letter-spacing:-.045em}
+html[data-theme] :is(.welcome-copy>p,.welcome-nav-link){color:var(--ui-body)}
+html[data-theme] :is(.app-state h1,.collection-empty h2){font-weight:var(--ui-weight-heading);letter-spacing:-.025em;color:var(--ui-text)}
+html[data-theme] .app-state p{color:var(--ui-body);line-height:var(--ui-leading-body)}
+.content-page{max-width:860px;padding:40px 24px 80px}
+.content-page h1{margin:24px 0}
+.document-text{white-space:pre-wrap;overflow-wrap:anywhere;font-family:var(--ui-font);margin-top:24px}
+.document-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px;margin:16px 0;font-size:var(--ui-text-label)}
+.capture-import-page{max-width:900px}
+.capture-review>h1{margin:0 0 24px}
+.capture-review form{margin-top:24px}
+.capture-review textarea{width:100%;resize:vertical;line-height:var(--ui-leading-body)}
+html[data-theme] .capture-review>p{margin:12px 0}
+html[data-theme] .capture-review .km-notice{margin:16px 0}
+@media(max-width:650px){
+ :root{--ui-text-title:24px;--ui-control-height:44px}
+ html[data-theme] :is(.knowledge-manager,.settings-page,.login-panel,.capture-review) :is(input:not([type=checkbox]):not([type=file]),select,textarea){font-size:16px}
+ html[data-theme] :is(.km-list article,.km-ask,.km-provenance,.admin-card){padding:18px;border-radius:14px}
+ html[data-theme] .admin-keys-card{padding:0 18px}
+ html[data-theme] .account-panel{border:0;border-radius:0;box-shadow:none;background:var(--ui-bg)}
+ html[data-theme] .account-navigation .account-action{font-size:15px}
+ .content-page{width:calc(100% - 32px);padding:28px 0 48px}
+ html[data-theme] .km-heading{gap:12px;align-items:flex-start}
+ html[data-theme] .km-heading h1{font-size:24px}
+}
+@media(max-width:960px) and (pointer:coarse){html[data-theme] .account-panel{border:0;border-radius:0;box-shadow:none;background:var(--ui-bg)}}
+html[data-theme] .admin-settings.settings-form{background:transparent;border:0;box-shadow:none}
+html[data-theme] :is(.knowledge-manager,.settings-page,.login-panel,.capture-review) :is(input:not([type=checkbox]):not([type=file]),select){height:var(--ui-control-height);padding-block:8px;line-height:1.4}
+html[data-theme] .admin-select>svg{top:50%;transform:translateY(-50%)}
+html[data-theme] .add-button{border-radius:50%}
+html[data-theme] .add-button:disabled{background:var(--ui-soft);color:var(--ui-muted)}
+html[data-theme] .capture-form[data-state=saved] .add-button:disabled{background:var(--ui-soft);color:var(--ui-success)}
+html[data-theme] .oauth-button{background:var(--ui-surface);color:var(--ui-text);border-color:var(--ui-line);border-radius:var(--ui-radius-control);font-size:var(--ui-text-body);font-weight:var(--ui-weight-control)}
+html[data-theme] .welcome-primary{background:var(--ui-accent);color:var(--ui-on-accent);border-radius:var(--ui-radius-control);font-weight:var(--ui-weight-control)}
+@media(max-width:650px){html[data-theme] .auth-oauth-fields .auth-generative-heading h1{font-size:18px;line-height:1.5;letter-spacing:-.025em;white-space:normal}}
