@@ -265,14 +265,12 @@ test('site logos paint on ordinary nodes while paused and failed images retain t
   const radii=String(w.eval('JSON.stringify(nodes.map(n=>n.r))'));
   w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:state',mode:'light',paused:true,query:'',focus:'',saved:null}}));
   assert.equal(String(w.eval('JSON.stringify(nodes.map(n=>n.r))')),radii,'light and dark keep identical node sizes');
+  const ink=[90,120,160];
   for(const [background,foreground] of [[255,0],[32,255]]){
    const pixels=Array.from({length:9},(_,i)=>i===4?[foreground,foreground,foreground,255]:[background,background,background,255]).flat();
-   const result=JSON.parse(String(w.eval('JSON.stringify(Array.from(originalLogoPixels(new Uint8ClampedArray('+JSON.stringify(pixels)+'),3,3)))')));
-   assert.equal(result[3],0,'removes generated light and dark matte backgrounds');assert.equal(result[19],255,'retains the contrasting source silhouette');assert.deepEqual(result.slice(16,19),[foreground,foreground,foreground]);
+   const result=JSON.parse(String(w.eval('JSON.stringify(Array.from(harmonizeLogoPixels(new Uint8ClampedArray('+JSON.stringify(pixels)+'),3,3,'+JSON.stringify(ink)+')))')));
+   assert.equal(result[3],0,'removes generated light and dark matte backgrounds');assert.equal(result[19],255,'retains the contrasting source silhouette');assert.deepEqual(result.slice(16,19),ink);
   }
-  const brandPixels=Array.from({length:25},(_,i)=>{const x=i%5,y=Math.floor(i/5);return x>0&&x<4&&y>0&&y<4&&i!==12?[255,0,51,255]:[255,255,255,255];}).flat();
-  const preserved=JSON.parse(String(w.eval('JSON.stringify(Array.from(originalLogoPixels(new Uint8ClampedArray('+JSON.stringify(brandPixels)+'),5,5)))')));
-  assert.equal(preserved[3],0,'brand logos lose only their surrounding matte');assert.deepEqual(preserved.slice(24,28),[255,0,51,255]);assert.deepEqual(preserved.slice(48,52),[255,255,255,255],'enclosed white lettering and play symbols remain white');
   const count=images.length;send('https://untrusted.invalid/icon.png');assert.equal(images.length,count,'iframe accepts only validated raster data');
  }finally{dom.window.close();}
 });
