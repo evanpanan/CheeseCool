@@ -36,7 +36,7 @@ function galaxyZoom(f,p){
 function drawGalaxies(light){
  galaxyHitBoxes=[];if(!galaxyOverview()&&!galaxyTransition)return;
  const placed=[];
- for(const [a,b] of galaxyBridges){const p=screen(galaxyPoint(a)),q=screen(galaxyPoint(b));ctx.strokeStyle=groups[a].color+(light?'35':'25');ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();if(!paused){const t=(time*.12+a*.19)%1;ctx.fillStyle=groups[a].color+'88';ctx.beginPath();ctx.arc(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,1.2,0,Math.PI*2);ctx.fill();}}
+ for(const [a,b] of galaxyBridges){const p=screen(galaxyPoint(a)),q=screen(galaxyPoint(b));ctx.globalAlpha=entryLinkVisibility();ctx.strokeStyle=groups[a].color+(light?'35':'25');ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();if(!paused){const t=(time*.12+a*.19)%1;ctx.fillStyle=groups[a].color+'88';ctx.beginPath();ctx.arc(p.x+(q.x-p.x)*t,p.y+(q.y-p.y)*t,1.2,0,Math.PI*2);ctx.fill();}}
 
  for(const [index,count] of galaxyTopics){
   if(!galaxyOverview()&&index!==galaxyTransition?.index)continue;
@@ -52,8 +52,8 @@ function drawGalaxies(light){
   ctx.strokeStyle=g.color+'44';ctx.lineWidth=1;ctx.beginPath();ctx.arc(p.x,p.y,radius*1.45,0,Math.PI*2);ctx.stroke();
   ctx.font='500 '+Math.round(radius*.8)+'px '+graphFontFamily;ctx.fillStyle=light?'#fff':'#203124';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(['✦','✧','⌘','◇','⋆'][index%5],p.x,p.y);
   const title=Array.from(g.name).slice(0,12).join('')+(Array.from(g.name).length>12?'…':'');ctx.font='500 14px '+graphFontFamily;const width=Math.max(ctx.measureText(title).width,80),box={left:p.x-width/2-6,right:p.x+width/2+6,top:p.y+radius+10,bottom:p.y+radius+55};
-  if(box.left>10&&box.right<w-10&&box.bottom<h-65&&!placed.some(b=>box.left<b.right&&box.right>b.left&&box.top<b.bottom&&box.bottom>b.top)){
-   ctx.fillStyle=(light?productPalette.light:productPalette.dark).text;ctx.fillText(title,p.x,p.y+radius+21);ctx.font='400 12px '+graphFontFamily;ctx.fillStyle=(light?productPalette.light:productPalette.dark).muted;ctx.fillText(count+' 条芝士',p.x,p.y+radius+43);placed.push(box);galaxyHitBoxes.push({...box,node});
+  if(entryLabelVisibility()>0&&box.left>10&&box.right<w-10&&box.bottom<h-65&&!placed.some(b=>box.left<b.right&&box.right>b.left&&box.top<b.bottom&&box.bottom>b.top)){
+   ctx.globalAlpha=opacity*entryLabelVisibility();ctx.fillStyle=(light?productPalette.light:productPalette.dark).text;ctx.fillText(title,p.x,p.y+radius+21);ctx.font='400 12px '+graphFontFamily;ctx.fillStyle=(light?productPalette.light:productPalette.dark).muted;ctx.fillText(count+' 条芝士',p.x,p.y+radius+43);placed.push(box);galaxyHitBoxes.push({...box,node});
   }
   galaxyHitBoxes.push({left:p.x-radius*1.6,right:p.x+radius*1.6,top:p.y-radius*1.6,bottom:p.y+radius*1.6,node});
   ctx.restore();

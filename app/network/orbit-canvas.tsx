@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { orbitDocument } from '@/lib/orbit-document';
 import {topicsPreferenceKey,readTopicsCollapsed} from '@/lib/orbit-preferences';
+import {orbitEntryOrigin} from '@/lib/orbit-handoff';
 import type { buildNetwork } from '@/lib/knowledge-network';
 
 type Props = {
@@ -44,6 +45,9 @@ export function OrbitCanvas(props: Props) {
 
   function synchronize() {
     const value = latest.current;
+    const frameBox=frame.current?.getBoundingClientRect();
+    const loader=window.document.querySelector('.session-motion.is-arriving .brand-loader>img,.app-state .brand-loader>img')?.getBoundingClientRect();
+    const origin=loader&&loader.width>0?{x:loader.left+loader.width/2,y:loader.top+loader.height/2,size:loader.width,capturedAt:Date.now()}:window.__cheesecoolLoaderOrigin;
     try{const stored=localStorage.getItem(topicsPreferenceKey);if(stored!==null)topicsCollapsed.current=readTopicsCollapsed(stored);}catch{/* The in-memory preference still survives frame recovery. */}
     if(sentGraph.current!==value.graph){
       frame.current?.contentWindow?.postMessage({type:'cheesecool:graph',graph:value.graph},'*');
@@ -55,6 +59,7 @@ export function OrbitCanvas(props: Props) {
       query: value.query, focus: value.selected,
       saved: value.saved && `${value.saved.id}:${value.saved.event}` !== locatedSave.current ? value.saved : null,
       topicsCollapsed:topicsCollapsed.current,
+      entryOrigin:frameBox?orbitEntryOrigin(frameBox,{width:innerWidth,height:innerHeight},origin):undefined,
     }, '*');
     frame.current?.contentWindow?.postMessage({type:'cheesecool:icons',icons:icons.current},'*');
   }
@@ -71,7 +76,7 @@ export function OrbitCanvas(props: Props) {
         if(event.data.ok===true){lastHealth.current=Date.now();if(Date.now()-lastRestart.current>30000)attempts.current=0;setRecovery('idle');}
         else if(event.data.reason==='paint'&&Date.now()-lastRestart.current>750)restart();
       }
-      if (event.data?.type === 'cheesecool:painted') setPaintedDocument(currentDocument.current);
+      if (event.data?.type === 'cheesecool:painted') {setPaintedDocument(currentDocument.current);window.__cheesecoolGraphEntryAt=Date.now();window.dispatchEvent(new Event('cheesecool:graph-entry'));}
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }

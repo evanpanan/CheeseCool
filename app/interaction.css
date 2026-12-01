@@ -63,3 +63,7 @@
 .session-motion.is-arriving.is-confirmed{animation:session-confirmed-reveal 1.8s ease both}
 .session-motion.is-confirmed .session-motion-symbol{width:96px;height:96px}
 @keyframes session-confirmed-reveal{0%,65%{opacity:1}100%{opacity:0}}
+.session-motion.is-arriving.is-handoff{animation:session-graph-handoff 180ms ease-out forwards}
+.session-motion.is-handoff .session-motion-symbol,.session-motion.is-handoff>span{opacity:0}
+@keyframes session-graph-handoff{from{opacity:1}to{opacity:0}}
+@media(prefers-reduced-motion:reduce){.session-motion.is-handoff{display:none}}
