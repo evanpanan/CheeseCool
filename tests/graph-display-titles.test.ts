@@ -271,6 +271,11 @@ test('site logos paint on ordinary nodes while paused and failed images retain t
    const result=JSON.parse(String(w.eval('JSON.stringify(Array.from(harmonizeLogoPixels(new Uint8ClampedArray('+JSON.stringify(pixels)+'),3,3,'+JSON.stringify(ink)+')))')));
    assert.equal(result[3],0,'removes generated light and dark matte backgrounds');assert.equal(result[19],255,'retains the contrasting source silhouette');assert.deepEqual(result.slice(16,19),ink);
   }
+  const brandPixels=Array.from({length:25},(_,i)=>{const x=i%5,y=Math.floor(i/5);return x>0&&x<4&&y>0&&y<4&&i!==12?[255,0,51,255]:[255,255,255,255];}).flat();
+  const preserved=JSON.parse(String(w.eval('JSON.stringify(Array.from(originalLogoPixels(new Uint8ClampedArray('+JSON.stringify(brandPixels)+'),5,5)))')));
+  assert.equal(preserved[3],0,'brand logos lose only their surrounding matte');assert.deepEqual(preserved.slice(24,28),[255,0,51,255]);assert.deepEqual(preserved.slice(48,52),[255,255,255,255],'enclosed white lettering and play symbols remain white');
+  for(const url of ['https://youtu.be/example','https://www.youtube.com/watch?v=example','https://xhslink.cn/o/example'])assert.equal(w.eval('useBrandColor('+JSON.stringify(url)+')'),true);
+  assert.equal(w.eval('useBrandColor("https://youtube.com.attacker.example")'),false);
   const count=images.length;send('https://untrusted.invalid/icon.png');assert.equal(images.length,count,'iframe accepts only validated raster data');
  }finally{dom.window.close();}
 });
