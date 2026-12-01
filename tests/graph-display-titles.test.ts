@@ -55,9 +55,16 @@ test('actual canvas labels fit mobile edges, stay anchored below nodes and keep 
    for(const label of labels){assert.ok(label.width<=204.01);assert.ok(label.x-label.width/2>=11.9);assert.ok(label.x+label.width/2<=width-11.9);assert.ok(!label.text.includes('\ufffd'));}
    const anchors=w.eval('labelHitBoxes.map(box=>({top:box.top,nodeY:screen(box.node).y}))') as {top:number;nodeY:number}[];
    for(const anchor of anchors)assert(anchor.top>anchor.nodeY,'labels always stay below their node');
+   const originalCamera=w.eval('[scale,ox,oy]') as number[];
+   w.eval('window.__labelNodes=nodes.map(n=>({x:n.x,y:n.y,hub:n.hub}));nodes.forEach(n=>{n.x=0;n.y=0;n.hub=true;});scale=.1;drawGraphLabels(false,byId.get("0"),null)');
+   assert.equal(w.eval('labelHitBoxes.length'),1,'zoomed-out titles avoid overlap and keep the focused title');
+   assert.equal(w.eval('labelHitBoxes[0].node.id'),'0','focused title has priority when zoomed out');
+   w.eval('nodes.forEach((n,i)=>Object.assign(n,window.__labelNodes[i]));delete window.__labelNodes;zoom(.00001)');
+   assert.equal(w.eval('scale'),w.eval('minimumScale'),'zoom-out stops at the fitted useful overview');
+   w.eval('scale='+originalCamera[0]+';ox='+originalCamera[1]+';oy='+originalCamera[2]);
    const sample=()=>w.eval("labelHitBoxes.map(box=>({id:box.node.id,offset:box.top-screen(box.node).y,height:box.bottom-box.top}))") as {id:string;offset:number;height:number}[];
    // Crowding and hover used to flip labels above nodes or change their wrapping.
-   w.eval("nodes.forEach((n,i)=>{n.x=(i%2)*3;n.y=Math.floor(i/2)*3;});drawGraphLabels(false,null,null)");
+   w.eval("scale=1;nodes.forEach((n,i)=>{n.x=(i%2)*3;n.y=Math.floor(i/2)*3;});drawGraphLabels(false,null,null)");
    const initial=sample();assert.equal(initial.length,nodesCount());
    function nodesCount(){return w.eval('nodes.length');}
    for(let frame=0;frame<40;frame++){
