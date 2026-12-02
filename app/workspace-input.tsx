@@ -154,7 +154,7 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     onSubmit={event => { event.preventDefault(); submit(); }}>
     <div className="capture-field">
-      <span className="capture-link-icon">{pending?<AiSignal state="thinking" size={22}/>:value?<Icon name={intent === 'save' ? 'link' : 'search'} size={19}/>:<AiSignal size={22}/>}</span>
+      <span className="capture-link-icon">{pending?<AiSignal state="thinking" size={22}/>:value?<Icon name={intent === 'save' ? 'link' : 'search'} size={19}/>:<AiSignal state={focused?'listening':'idle'} size={22}/>}</span>
       <input ref={input} id="capture-url" name="url" aria-label="粘贴链接收藏，或输入文字搜索芝士库"
         role="combobox" aria-autocomplete="list" aria-expanded={commandsOpen} aria-controls="workspace-command-list" aria-activedescendant={commandsOpen?'workspace-command-'+commandIndex:undefined}
         aria-invalid={Boolean(error)} aria-describedby="capture-feedback"

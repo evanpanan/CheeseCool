@@ -5,3 +5,12 @@
 @media(max-width:650px){.workspace-command-footer span{display:none}.workspace-command-panel{top:calc(100% + 7px)}.workspace-command-list{max-height:min(380px,48svh)}.workspace-command-list button{min-height:48px}.capture-notices{right:16px;bottom:82px;width:calc(100vw - 32px)}.capture-notice{padding:16px}.notice-list{max-height:42svh}}
 @media(prefers-reduced-motion:reduce){.workspace-command-panel,.capture-notice{animation:none}}
 html[data-theme] .capture-field input:focus-visible{outline:none}
+/* Focus is attentive; processing keeps its separate rotating signal. */
+.workspace-composer .capture-link-icon{width:22px;height:22px;align-items:center;justify-content:center}
+.capture-link-icon .ai-signal[data-state=listening]{color:var(--ui-accent-text);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--ui-accent) 24%,transparent));animation:signal-listen-light 3.6s ease-in-out infinite}
+.ai-signal[data-state=listening] circle{transform-box:view-box;transform-origin:60px 60px;animation:signal-listen-particles 3.6s cubic-bezier(.45,0,.55,1) infinite}
+.ai-signal[data-state=listening] circle:nth-child(3n+1){animation-delay:-.35s}
+.ai-signal[data-state=listening] circle:nth-child(3n+2){animation-delay:-.7s}
+@keyframes signal-listen-particles{0%,100%{transform:scale(1)}45%,60%{transform:scale(.86)}}
+@keyframes signal-listen-light{0%,100%{opacity:.82}45%,60%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ai-signal[data-state=listening],.ai-signal[data-state=listening] circle{animation:none!important;transform:none}}
