@@ -7,10 +7,10 @@
 html[data-theme] .capture-field input:focus-visible{outline:none}
 /* Focus is attentive; processing keeps its separate rotating signal. */
 .workspace-composer .capture-link-icon{width:22px;height:22px;align-items:center;justify-content:center}
-.capture-link-icon .ai-signal[data-state=listening]{color:var(--ui-accent-text);filter:drop-shadow(0 0 3px color-mix(in srgb,var(--ui-accent) 24%,transparent));animation:signal-listen-light 3.6s ease-in-out infinite}
-.ai-signal[data-state=listening] circle{transform-box:view-box;transform-origin:60px 60px;animation:signal-listen-particles 3.6s cubic-bezier(.45,0,.55,1) infinite}
-.ai-signal[data-state=listening] circle:nth-child(3n+1){animation-delay:-.35s}
-.ai-signal[data-state=listening] circle:nth-child(3n+2){animation-delay:-.7s}
-@keyframes signal-listen-particles{0%,100%{transform:scale(1)}45%,60%{transform:scale(.86)}}
-@keyframes signal-listen-light{0%,100%{opacity:.82}45%,60%{opacity:1}}
+.capture-link-icon .ai-signal[data-state=listening]{color:var(--ui-accent-text);opacity:1;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--ui-accent) 55%,transparent));animation:none}
+.ai-signal[data-state=listening] circle{transform-box:view-box;transform-origin:60px 60px;stroke:currentColor;stroke-width:1;animation:signal-listen-gather .65s cubic-bezier(.22,1,.36,1) both,signal-listen-particles 2.6s ease-in-out .65s infinite}
+.ai-signal[data-state=listening] circle:nth-child(3n+1){animation-delay:0s,.73s}
+.ai-signal[data-state=listening] circle:nth-child(3n+2){animation-delay:0s,.81s}
+@keyframes signal-listen-gather{0%{transform:scale(1)}38%{transform:scale(.48)}100%{transform:scale(1.08)}}
+@keyframes signal-listen-particles{0%,100%{transform:scale(1.08)}50%{transform:scale(.68)}}
 @media(prefers-reduced-motion:reduce){.ai-signal[data-state=listening],.ai-signal[data-state=listening] circle{animation:none!important;transform:none}}
