@@ -2,6 +2,8 @@
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo,type VideoFormat} from '@/lib/video-download';
+import {needsXMediaInspection} from '@/lib/x-media';
+import {requestVideoPresence} from '@/lib/video-presence-client';
 import {AiSignal} from './ai-signal';
 import './video-download.css';
 function LightvidBrand(){return <span className="lightvid-brand"><img src="/lightvid-mark.svg" width={14} height={14} alt=""/>LightVid</span>;}
@@ -31,8 +33,12 @@ function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];v
 }
 type Target={id:string;title:string;url:string;attributes?:Record<string,unknown>;record_type?:string};
 export function VideoDownloadButton({item}:{item:Target}){
- const [open,setOpen]=useState(false);
- if(!videoDownloadUrl(item))return null;
+ const [open,setOpen]=useState(false),[verified,setVerified]=useState('');const slot=useRef<HTMLSpanElement>(null);
+ const known=videoDownloadUrl(item),inspect=needsXMediaInspection(item),key=item.id+':'+item.url;
+ useEffect(()=>{if(known||!inspect)return;let alive=true;const element=slot.current?.closest('article')||slot.current;if(!element)return;
+  const observer=new IntersectionObserver(entries=>{if(!entries.some(e=>e.isIntersecting))return;observer.disconnect();void requestVideoPresence(item.id,item.url).then(result=>{if(alive&&result.video)setVerified(key);});},{rootMargin:'100px'});observer.observe(element);return()=>{alive=false;observer.disconnect();};
+ },[known,inspect,key,item.id,item.url]);
+ if(!known&&(!inspect||verified!==key))return inspect?<span ref={slot} className="video-download-slot"/>:null;
  return <><button type="button" className="video-download-trigger" onClick={()=>setOpen(true)}><DownloadGlyph name="download"/>下载视频</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
 }
 export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}){

@@ -1,3 +1,5 @@
+import {readXMedia} from './x-media-source';
+import {xPostId} from './x-media';
 import {captureQuality} from './capture-quality';
 import { createHash } from 'node:crypto';
 import { Readability } from '@mozilla/readability';
@@ -59,13 +61,13 @@ async function specialized(url: URL,read=readPublic) {
   if (platform === 'x' && /\/status\/\d+/.test(url.pathname)) {
     const api = new URL('https://publish.twitter.com/oembed');
     api.search = new URLSearchParams({ url: url.href, omit_script: 'true' }).toString();
-    const { text } = await read(api, 'application/json');
+    const [{text},mediaKind]=await Promise.all([read(api,'application/json'),readXMedia(xPostId(url.href)||'',read).catch(()=>'unknown' as const)]);
     const data = JSON.parse(text);
     const dom = new JSDOM(typeof data.html === 'string' ? data.html : '');
     try {
       const originalText=dom.window.document.querySelector('blockquote p')?.textContent||'';const content=clean(originalText,24000);
       if (!content) return null;
-      return {title:clean(content,100),summary:clean(content,420),content,cover_url:null,raw_source:text,media_type:'application/json',capture_scope:'public_embed',source_truncated:originalText.length>24000};
+      return {title:clean(content,100),summary:clean(content,420),content,cover_url:null,raw_source:text,media_type:'application/json',capture_scope:'public_embed',source_media_kind:mediaKind,source_truncated:originalText.length>24000};
     } finally { dom.window.close(); }
   }
   return null;

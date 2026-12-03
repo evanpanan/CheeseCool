@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {VideoDownloadPanel} from '../video-download';
+import {needsXMediaInspection} from '@/lib/x-media';
+import {requestVideoPresence} from '@/lib/video-presence-client';
 import {videoDownloadUrl} from '@/lib/video-download';
 import { orbitDocument } from '@/lib/orbit-document';
 import {topicsPreferenceKey,readTopicsCollapsed} from '@/lib/orbit-preferences';
@@ -19,6 +21,7 @@ type Props = {
 
 export function OrbitCanvas(props: Props) {
   const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
+  const videoPresence=useRef<Record<string,string>>({});
   const frame = useRef<HTMLIFrameElement>(null);
   const latest = useRef(props);
   const locatedSave = useRef('');
@@ -65,8 +68,14 @@ export function OrbitCanvas(props: Props) {
       entryOrigin:frameBox?orbitEntryOrigin(frameBox,{width:innerWidth,height:innerHeight},origin):undefined,
     }, '*');
     frame.current?.contentWindow?.postMessage({type:'cheesecool:icons',icons:icons.current},'*');
+    for(const [id,url] of Object.entries(videoPresence.current)){const node=value.graph.nodes.find(n=>n.id===id);const allowed=node&&(videoDownloadUrl(node)||needsXMediaInspection(node));if(!allowed)delete videoPresence.current[id];frame.current?.contentWindow?.postMessage({type:'cheesecool:video-presence',id,url:allowed?url:null},'*');}
   }
 
+  function inspectVideo(id:string){
+    const item=latest.current.graph.nodes.find(n=>n.id===id);if(!item||!needsXMediaInspection(item))return;
+    const source=item.final_url||item.original_url;
+    void requestVideoPresence(id,source).then(result=>{if(!result.video||!result.url)return;const current=latest.current.graph.nodes.find(n=>n.id===id);if(!current||(current.final_url||current.original_url)!==source)return;videoPresence.current[id]=result.url;frame.current?.contentWindow?.postMessage({type:'cheesecool:video-presence',id,url:result.url},'*');});
+  }
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
@@ -84,7 +93,7 @@ export function OrbitCanvas(props: Props) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
       if(event.data?.type==='cheesecool:video-download'){
-        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoDownloadUrl(item));
+        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoDownloadUrl(item)||(needsXMediaInspection(item)?videoPresence.current[item.id]:null));
         if(item&&url&&(!item.record_type||item.record_type==='web'))setDownloadItem({id:item.id,title:item.title,url});
       }
       if(event.data?.type==='cheesecool:recapture'){
@@ -105,7 +114,7 @@ export function OrbitCanvas(props: Props) {
           .catch(error=>{if(event.source===frame.current?.contentWindow)frame.current.contentWindow?.postMessage({type:'cheesecool:relation-result',token,error:error instanceof Error?error.message:'关联依据暂时不可用'},'*');});
       }
       if (event.data?.type === 'cheesecool:interact') window.dispatchEvent(new Event('cheesecool:workspace-outside'));
-      if (event.data?.type === 'cheesecool:select' && typeof event.data.id === 'string') latest.current.onSelect(event.data.id);
+      if (event.data?.type === 'cheesecool:select' && typeof event.data.id === 'string') {latest.current.onSelect(event.data.id);if(event.data.id)inspectVideo(event.data.id);}
     }
     window.addEventListener('message', receive);
     // Theme chrome changes immediately; do not wait for a React passive effect.
@@ -170,6 +179,7 @@ export function OrbitCanvas(props: Props) {
   },[props.graph]);
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.selected, props.saved]);
+  useEffect(()=>{if(props.selected)inspectVideo(props.selected);},[props.selected,props.graph]);
   return <>{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
