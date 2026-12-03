@@ -10,11 +10,11 @@ test('mobile topic picker dismisses after choosing or tapping outside, without c
  const toggle=w.document.querySelector<HTMLButtonElement>('#topics-toggle')!;toggle.click();assert.equal(w.eval('topicsCollapsed'),false);w.document.querySelector<HTMLButtonElement>('[data-g="0"]')!.click();assert.equal(w.eval('topicsCollapsed'),true);assert.equal(w.eval('filter'),0);assert.equal(w.eval('selected'),null);
  toggle.click();w.document.querySelector('canvas')!.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert.equal(w.eval('topicsCollapsed'),true);assert(messages.some(m=>m.type==='cheesecool:topics-preference'&&m.collapsed));assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
-test('mobile sheet follows a handle drag, settles short gestures and moves between reading, preview and dismissal',()=>{const{dom,w,errors}=fixture(true,390);try{
- w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-sheet-handle')!;(panel as any).setPointerCapture=()=>{};
+test('mobile sheet follows a title drag, settles short gestures and moves between reading, preview and dismissal',()=>{const{dom,w,errors}=fixture(true,390);try{
+ w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-title-row')!;(panel as any).setPointerCapture=()=>{};
  const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);};
- pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'translateY(20px)');pointer(panel,'pointerup',120);handle.click();assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
- pointer(handle,'pointerdown',100);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);handle.click();assert.equal(panel.hidden,false);
+ pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'translateY(20px)');pointer(panel,'pointerup',120);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
+ pointer(handle,'pointerdown',100);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.hidden,false);
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',140);pointer(panel,'pointercancel',140);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek');
  pointer(handle,'pointerdown',140);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.dataset.detent,'reading');
@@ -22,14 +22,15 @@ test('mobile sheet follows a handle drag, settles short gestures and moves betwe
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,true);assert.equal(panel.style.transform,'');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
 
-test('mobile sheet accepts header and title drags while leaving buttons and reading content alone',()=>{const{dom,w,messages,errors}=fixture(true,390);try{
+test('mobile sheet drags from content, footer and controls; held gestures work at any scroll position',()=>{const{dom,w,messages,errors}=fixture(true,390);try{
  w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!;(panel as any).setPointerCapture=()=>{};
- const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);};
- for(const target of [panel.querySelector('h2')!,panel.querySelector('.detail-toolbar')!]){w.eval('setSheetDetent("reading")');pointer(target,'pointerdown',100);pointer(panel,'pointermove',220);assert.equal(panel.style.transform,'translateY(120px)');pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');}
- w.eval('setSheetDetent("reading")');for(const target of [panel.querySelector('[data-edit-title]')!,panel.querySelector('[data-close]')!,panel.querySelector('[data-tab]')!,panel.querySelector('.detail-page-text')!]){pointer(target,'pointerdown',100);assert.equal(w.eval('sheetStart'),null);pointer(panel,'pointermove',180);pointer(panel,'pointerup',180);assert.equal(panel.dataset.detent,'reading');assert.equal(panel.style.transform,'');}
- panel.querySelector<HTMLButtonElement>('[data-edit-title]')!.click();assert(messages.some(m=>m.type==='cheesecool:edit-title'));assert.deepEqual(errors,[]);
+ const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);};
+ for(const target of [panel.querySelector('h2')!,panel.querySelector('.detail-toolbar')!,panel.querySelector('.detail-page-text')!,panel.querySelector('.detail-pagination')!,panel.querySelector('[data-edit-title]')!]){w.eval('setSheetDetent("reading")');pointer(target,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');}
+ const body=panel.querySelector<HTMLElement>('.detail-viewport')!,text=body.querySelector('.detail-page-text')!;w.eval('setSheetDetent("reading")');body.scrollTop=90;pointer(text,'pointerdown',100);pointer(panel,'pointermove',180);pointer(panel,'pointerup',180);assert.equal(panel.dataset.detent,'reading');assert.equal(panel.style.transform,'');
+ pointer(text,'pointerdown',100);w.eval('sheetStart.time-=220');pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');assert.equal(body.scrollTop,90);
+ pointer(text,'pointerdown',180);w.eval('sheetStart.time-=220');pointer(panel,'pointermove',100);pointer(panel,'pointerup',100);assert.equal(panel.dataset.detent,'reading');
+ const edit=panel.querySelector<HTMLButtonElement>('[data-edit-title]')!;pointer(edit,'pointerdown',100);pointer(edit,'pointerup',100);edit.click();assert(messages.some(m=>m.type==='cheesecool:edit-title'));assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
-
 test('mobile original title is visible in scrolling content with no disclosure or duplicate text',()=>{const{dom,w,errors}=fixture(true,390);try{
  const original='dissolve — 完整的网页原标题，保留所有来源信息 <b>原文</b>';
  (w as any).__rawTitle=original;w.eval('const item=payload.nodes[0];item.title=__rawTitle;item.detail_title="dissolve";const n=byId.get(item.id);n.label=__rawTitle;show(n)');
