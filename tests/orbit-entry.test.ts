@@ -29,3 +29,12 @@ test('mobile sheet accepts header and title drags while leaving buttons and read
  w.eval('setSheetDetent("reading")');for(const target of [panel.querySelector('[data-edit-title]')!,panel.querySelector('[data-close]')!,panel.querySelector('[data-tab]')!,panel.querySelector('.detail-page-text')!]){pointer(target,'pointerdown',100);assert.equal(w.eval('sheetStart'),null);pointer(panel,'pointermove',180);pointer(panel,'pointerup',180);assert.equal(panel.dataset.detent,'reading');assert.equal(panel.style.transform,'');}
  panel.querySelector<HTMLButtonElement>('[data-edit-title]')!.click();assert(messages.some(m=>m.type==='cheesecool:edit-title'));assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
+
+test('mobile original title is visible in scrolling content with no disclosure or duplicate text',()=>{const{dom,w,errors}=fixture(true,390);try{
+ const original='dissolve — 完整的网页原标题，保留所有来源信息 <b>原文</b>';
+ (w as any).__rawTitle=original;w.eval('const item=payload.nodes[0];item.title=__rawTitle;item.detail_title="dissolve";const n=byId.get(item.id);n.label=__rawTitle;show(n)');
+ assert.equal(w.document.querySelector('[data-full-title]'),null);assert.equal(w.document.querySelector('.detail-header .detail-source-title'),null);
+ assert.equal(w.document.querySelector('.detail-viewport>.detail-source-title p')?.textContent,original);assert.equal(w.document.querySelector('.detail-source-title b'),null);
+ w.document.querySelector<HTMLButtonElement>('[data-tab="relations"]')!.click();assert.equal(w.document.querySelector('.detail-viewport>.detail-source-title p')?.textContent,original);
+ w.eval('payload.nodes[0].detail_title=__rawTitle;renderPanel()');assert.equal(w.document.querySelector('.detail-source-title'),null);assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}});
