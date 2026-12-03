@@ -1,6 +1,9 @@
 /* Mobile workspace: immersive canvas, keyboard-aware composer and readable sheets. */
 @media(max-width:650px){
  :root{--topbar-height:60px}
+ html[data-workspace-viewport=true] body{position:fixed;inset:0;width:100%;height:100%;overflow:hidden}
+ html[data-workspace-keyboard=true]{--composer-safe-area:0px}
+ .capture-page .workspace-content{height:100%;overflow:auto;overscroll-behavior:contain}
  html[data-theme] body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
  .workspace-topbar .topbar-inner{padding-inline:16px;gap:12px}
  .workspace-header-actions{gap:8px}
@@ -8,7 +11,7 @@
  .cheese-workspace.capture-page{height:calc(100dvh - var(--topbar-height) - env(safe-area-inset-top));min-height:0;overflow:hidden}
  .capture-page .reference-library-page{padding-top:0;height:100%}
  .capture-page .reference-library-page .orbit-library-frame{display:block;height:calc(100dvh - var(--topbar-height) - env(safe-area-inset-top));min-height:0}
- .capture-page .workspace-composer,.capture-page .workspace-composer:has(.unified-input[data-expanded=false]){position:fixed;z-index:65;top:auto;left:12px;right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom),var(--keyboard-inset,0px)));width:auto;max-width:none;transform:none;margin:0;transition:opacity .18s,translate .22s}
+ .capture-page .workspace-composer,.capture-page .workspace-composer:has(.unified-input[data-expanded=false]){position:fixed;z-index:65;top:calc(var(--visual-viewport-bottom,100dvh) - 72px - var(--composer-safe-area,env(safe-area-inset-bottom)));left:12px;right:12px;bottom:auto;width:auto;max-width:none;transform:none;margin:0;transition:opacity .18s,translate .22s}
  .capture-page[data-detail-open=true] .workspace-composer{opacity:0;translate:0 16px;pointer-events:none;visibility:hidden}
  .capture-page .unified-input,.capture-page .unified-input[data-expanded=false]{width:100%;max-width:none}
  html[data-theme] .capture-page .capture-field{height:60px;min-height:60px;padding:6px 7px 6px 14px;border-radius:24px;gap:10px;background:var(--ui-elevated);box-shadow:0 8px 32px #0002,0 1px 0 #ffffff08 inset}

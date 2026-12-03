@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {trackWorkspaceViewport} from '@/lib/workspace-viewport';
 import { useRouter } from 'next/navigation';
 import type { AccountMenuProps } from './account-menu';
 import { WorkspaceInput } from './workspace-input';
@@ -13,11 +14,10 @@ export function CaptureShell({ account, children }: { account: AccountMenuProps;
   const router = useRouter();
   const [detailOpen,setDetailOpen]=useState(false);
   useEffect(()=>{
-    const root=document.documentElement,viewport=window.visualViewport;
-    const update=()=>{const height=viewport?.height||window.innerHeight;root.style.setProperty('--mobile-viewport',height+'px');root.style.setProperty('--keyboard-inset',Math.max(0,window.innerHeight-height-(viewport?.offsetTop||0))+'px');};
+    const stopViewport=trackWorkspaceViewport(window,document);
     const select=(event:MessageEvent)=>{if(event.data?.type==='cheesecool:select'&&[...document.querySelectorAll('iframe')].some(frame=>frame.contentWindow===event.source))setDetailOpen(Boolean(event.data.id));};
-    update();viewport?.addEventListener('resize',update);viewport?.addEventListener('scroll',update);window.addEventListener('resize',update);window.addEventListener('message',select);
-    return()=>{viewport?.removeEventListener('resize',update);viewport?.removeEventListener('scroll',update);window.removeEventListener('resize',update);window.removeEventListener('message',select);root.style.removeProperty('--mobile-viewport');root.style.removeProperty('--keyboard-inset');};
+    window.addEventListener('message',select);
+    return()=>{stopViewport();window.removeEventListener('message',select);};
   },[]);
   const sequence = useRef(0);
   const [composing, setComposing] = useState(false);

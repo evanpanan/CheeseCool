@@ -9,6 +9,11 @@ test('relation previews change the visual main node without navigating or rewrit
  w.document.querySelector('[data-node="2"]')!.dispatchEvent(new w.MouseEvent('pointerover',{bubbles:true}));assert.equal(w.eval('relationPreview.id'),'2');assert(!w.eval('relationPreviewNear.has(byId.get("3"))'));
  w.eval('clearRelationPreview(true)');assert.equal(w.eval('relationPreview'),null);button.focus();assert.equal(w.eval('relationPreview.id'),'1');
  w.document.querySelector<HTMLButtonElement>('[data-evidence="1"]')!.click();assert.equal(w.eval('relationPreview'),null);const evidence=messages.findLast(m=>m.type==='cheesecool:relation');assert.equal(evidence.source_id,'0');assert.equal(evidence.target_id,'1');
- w.eval('detailTab="relations";renderPanel()');w.document.querySelector<HTMLButtonElement>('[data-node="1"]')!.click();assert.equal(w.eval('selected.id'),'1');assert.equal(w.eval('relationPreview'),null);assert.equal(w.eval('nodeHistory[0]'),'0');assert.deepEqual(errors,[]);
+ w.eval('detailTab="relations";renderPanel()');w.document.querySelector<HTMLButtonElement>('[data-node="1"]')!.click();assert.equal(w.eval('selected.id'),'0');assert.equal(w.eval('relationPreview.id'),'1');assert.equal(w.eval('nodeHistory.length'),0);assert.equal(w.document.querySelector('[data-node="1"]')?.getAttribute('aria-pressed'),'true');
+ const viewport=w.document.querySelector<HTMLElement>('.detail-viewport')!;viewport.scrollTop=96;
+ w.document.querySelector<HTMLButtonElement>('[data-open-node="1"]')!.click();assert.equal(w.eval('selected.id'),'1');assert.equal(w.eval('relationPreview'),null);assert.equal(w.eval('nodeHistory[0].id'),'0');
+ w.document.querySelector<HTMLButtonElement>('[data-back]')!.click();assert.equal(w.eval('selected.id'),'0');assert.equal(w.eval('detailTab'),'relations');assert.equal(w.eval('nodeHistory.length'),0);assert.equal(w.document.querySelector<HTMLElement>('.detail-viewport')?.scrollTop,96);assert.equal(w.eval('relationPreview.id'),'1');
+ w.document.querySelector<HTMLButtonElement>('[data-node="2"]')!.click();assert.equal(w.eval('selected.id'),'0');assert.equal(w.eval('relationPreview.id'),'2');assert.equal(w.eval('relationPinned'),'2');
+ assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });

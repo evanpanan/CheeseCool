@@ -47,7 +47,7 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
   const commandsOpen=focused&&intent!=='save'&&!pending&&commands.length>0;
   const commandIndex=Math.min(activeCommand,Math.max(0,commands.length-1));
   useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setExpanded(true);setFocused(true);setActiveCommand(0);input.current?.focus()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
-  useEffect(()=>{if(commandsOpen)document.getElementById('workspace-command-'+commandIndex)?.scrollIntoView?.({block:'nearest'});},[commandsOpen,commandIndex]);
+  useEffect(()=>{if(!commandsOpen)return;const list=document.getElementById('workspace-command-list'),option=document.getElementById('workspace-command-'+commandIndex);if(!list||!option)return;const outer=list.getBoundingClientRect(),inner=option.getBoundingClientRect();if(inner.bottom>outer.bottom)list.scrollTop+=inner.bottom-outer.bottom;else if(inner.top<outer.top)list.scrollTop-=outer.top-inner.top;},[commandsOpen,commandIndex]);
 
   useEffect(() => {
     const collapse=()=>{
