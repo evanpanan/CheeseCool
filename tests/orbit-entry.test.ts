@@ -12,7 +12,7 @@ test('mobile topic picker dismisses after choosing or tapping outside, without c
  }finally{dom.window.close();}});
 test('mobile sheet follows a title drag, settles short gestures and moves between reading, preview and dismissal',()=>{const{dom,w,errors}=fixture(true,390);try{
  w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-title-row')!;(panel as any).setPointerCapture=()=>{};
- const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);};
+ const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);if(type==='pointermove')w.eval('if(sheetStart)sheetStart.velocity=0');};
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'translateY(20px)');pointer(panel,'pointerup',120);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.hidden,false);
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',140);pointer(panel,'pointercancel',140);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
@@ -24,7 +24,7 @@ test('mobile sheet follows a title drag, settles short gestures and moves betwee
 
 test('mobile sheet drags from content, footer and controls; held gestures work at any scroll position',()=>{const{dom,w,messages,errors}=fixture(true,390);try{
  w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!;(panel as any).setPointerCapture=()=>{};
- const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);};
+ const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);if(type==='pointermove')w.eval('if(sheetStart)sheetStart.velocity=0');};
  for(const target of [panel.querySelector('h2')!,panel.querySelector('.detail-toolbar')!,panel.querySelector('.detail-page-text')!,panel.querySelector('.detail-pagination')!,panel.querySelector('[data-edit-title]')!]){w.eval('setSheetDetent("reading")');pointer(target,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');}
  const body=panel.querySelector<HTMLElement>('.detail-viewport')!,text=body.querySelector('.detail-page-text')!;w.eval('setSheetDetent("reading")');body.scrollTop=90;pointer(text,'pointerdown',100);pointer(panel,'pointermove',180);pointer(panel,'pointerup',180);assert.equal(panel.dataset.detent,'reading');assert.equal(panel.style.transform,'');
  pointer(text,'pointerdown',100);w.eval('sheetStart.time-=220');pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');assert.equal(body.scrollTop,90);
@@ -38,4 +38,9 @@ test('mobile original title is visible in scrolling content with no disclosure o
  assert.equal(w.document.querySelector('.detail-viewport>.detail-source-title p')?.textContent,original);assert.equal(w.document.querySelector('.detail-source-title b'),null);
  w.document.querySelector<HTMLButtonElement>('[data-tab="relations"]')!.click();assert.equal(w.document.querySelector('.detail-viewport>.detail-source-title p')?.textContent,original);
  w.eval('payload.nodes[0].detail_title=__rawTitle;renderPanel()');assert.equal(w.document.querySelector('.detail-source-title'),null);assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}});
+
+test('a closing flick or deep pull bypasses the middle detent while a gentle pull previews',()=>{const{dom,w,errors}=fixture(true,390);try{
+ const release=(delta:number,velocity:number,y=400,detent='reading')=>w.eval('sheetReleaseDestination('+JSON.stringify(detent)+','+delta+','+velocity+',844,'+y+',true)');
+ assert.equal(release(120,.2),'peek');assert.equal(release(80,1.5),'close');assert.equal(release(120,.8),'close');assert.equal(release(300,0),'close');assert.equal(release(100,0,820),'close');assert.equal(release(20,2),'settle');assert.equal(release(100,.1,400,'peek'),'close');assert.equal(release(-70,-1),'reading');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
