@@ -11,7 +11,7 @@ test('mobile topic picker dismisses after choosing or tapping outside, without c
  toggle.click();w.document.querySelector('canvas')!.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert.equal(w.eval('topicsCollapsed'),true);assert(messages.some(m=>m.type==='cheesecool:topics-preference'&&m.collapsed));assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
 test('mobile sheet follows a title drag, settles short gestures and moves between reading, preview and dismissal',()=>{const{dom,w,errors}=fixture(true,390);try{
- w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-title-row')!;(panel as any).setPointerCapture=()=>{};
+ w.eval('show(nodes[0]);setSheetDetent("reading")');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-title-row')!;(panel as any).setPointerCapture=()=>{};
  const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);if(type==='pointermove')w.eval('if(sheetStart)sheetStart.velocity=0');};
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'translateY(20px)');pointer(panel,'pointerup',120);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.hidden,false);
@@ -45,3 +45,20 @@ test('the half-screen detent is stable regardless of speed; only a panel near th
  for(const speed of [0,.2,.8,1.5,4]){assert.equal(release(120,speed),'peek');assert.equal(release(300,speed),'peek');assert.equal(release(100,speed,820),'peek');assert.equal(release(100,speed,500,'peek'),'settle');}
  assert.equal(release(650,0),'close');assert.equal(release(300,0,700,'peek'),'close');assert.equal(release(20,4),'settle');assert.equal(release(-90,-1,400,'peek'),'reading');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
+
+
+test('mobile details open half-screen for every node and reopening; desktop keeps its normal layout',()=>{
+ for(const width of [320,390,650,768,1280]){
+  const {dom,w,errors}=fixture(true,width);try{
+   const panel=w.document.querySelector<HTMLElement>('.panel')!;
+   w.eval('show(nodes[0])');assert.equal(panel.dataset.detent,width<=650?'peek':'reading');assert.equal(panel.hidden,false);
+   if(width<=650){
+    assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),Math.min(800*.58,480));
+    w.eval('setSheetDetent("reading");show(nodes[1])');assert.equal(panel.dataset.detent,'peek','switching nodes returns to the half-screen default');
+    w.eval('closeDetails();show(nodes[1])');assert.equal(panel.dataset.detent,'peek','reopening does not inherit a previous full-screen state');
+    w.eval('setSheetDetent("reading")');assert.equal(panel.dataset.detent,'reading','full-screen reading remains available');
+   }
+   assert.deepEqual(errors,[]);
+  }finally{dom.window.close();}
+ }
+});
