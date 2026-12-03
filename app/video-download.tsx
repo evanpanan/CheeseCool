@@ -39,7 +39,7 @@ export function VideoDownloadButton({item}:{item:Target}){
   const observer=new IntersectionObserver(entries=>{if(!entries.some(e=>e.isIntersecting))return;observer.disconnect();void requestVideoPresence(item.id,item.url).then(result=>{if(alive&&result.video)setVerified(key);});},{rootMargin:'100px'});observer.observe(element);return()=>{alive=false;observer.disconnect();};
  },[known,inspect,key,item.id,item.url]);
  if(!known&&(!inspect||verified!==key))return inspect?<span ref={slot} className="video-download-slot"/>:null;
- return <><button type="button" className="video-download-trigger" onClick={()=>setOpen(true)}><DownloadGlyph name="download"/>下载视频</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
+ return <><button type="button" className="video-download-trigger app-action" onClick={()=>setOpen(true)}><DownloadGlyph name="download"/>下载视频</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
 }
 export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}){
  const panel=useRef<HTMLElement>(null),overlay=useRef<HTMLDivElement>(null),abort=useRef<AbortController|null>(null),objectUrl=useRef(''),closeTimer=useRef<ReturnType<typeof setTimeout>|null>(null),close=useRef(onClose);

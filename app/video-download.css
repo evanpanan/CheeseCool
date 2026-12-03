@@ -35,3 +35,6 @@
 @media(prefers-reduced-motion:reduce){.video-download-panel{animation:none!important}}
 @media(max-width:650px){.video-download-panel header{touch-action:pan-x}}
 html[data-theme] .video-download-kinds button[aria-pressed=true]{color:var(--ui-text);background:transparent}
+
+.video-download-trigger.app-action{display:inline-flex;min-height:var(--ui-action-height);padding:10px 14px;border-radius:var(--ui-action-radius);background:var(--ui-soft);color:var(--ui-text);font-size:13px;gap:8px}.video-download-trigger.app-action svg{width:var(--ui-action-icon);height:var(--ui-action-icon)}
+@media(max-width:650px){.video-download-trigger.app-action{font-size:15px;padding:14px 16px}}

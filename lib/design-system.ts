@@ -6,7 +6,14 @@ export const productThemes={
 } as const;
 const variables=(theme:typeof productThemes.light|typeof productThemes.dark)=>Object.entries(theme).map(([key,value])=>'--ui-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+value+';').join('');
 export const productDesignCss=`
-:root{--ui-font:${productFontFamily};--ui-text-xs:11px;--ui-text-sm:12px;--ui-text-label:13px;--ui-text-body:14px;--ui-text-section:18px;--ui-text-title:28px;--ui-weight-body:400;--ui-weight-control:500;--ui-weight-heading:600;--ui-leading-body:1.75;--ui-leading-heading:1.4;--ui-radius-control:10px;--ui-radius-card:16px;--ui-radius-panel:18px;--ui-control-height:40px;--ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-6:24px;${variables(productThemes.light)}}
+:root{--ui-font:${productFontFamily};--ui-text-xs:11px;--ui-text-sm:12px;--ui-text-label:13px;--ui-text-body:14px;--ui-text-section:18px;--ui-text-title:28px;--ui-weight-body:400;--ui-weight-control:500;--ui-weight-heading:600;--ui-leading-body:1.75;--ui-leading-heading:1.4;--ui-radius-control:10px;--ui-radius-card:16px;--ui-radius-panel:18px;--ui-control-height:40px;--ui-action-height:44px;--ui-action-radius:13px;--ui-action-icon:17px;--ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-6:24px;${variables(productThemes.light)}}
 html[data-theme=light]{${variables(productThemes.light)}}
 html[data-theme=dark]{${variables(productThemes.dark)}}
+.app-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--ui-action-height);padding:10px 14px;border:0;border-radius:var(--ui-action-radius);background:var(--ui-soft);color:var(--ui-text);font:500 13px/20px var(--ui-font);text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .16s,opacity .16s,background .16s}
+.app-action svg{width:var(--ui-action-icon);height:var(--ui-action-icon);flex:none}
+.app-action[data-emphasis=primary]{background:var(--ui-text);color:var(--ui-bg)}
+.app-action:active{transform:scale(.97);opacity:.8}
+.app-action:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}
+@media(max-width:650px){:root{--ui-action-height:52px;--ui-action-radius:16px;--ui-action-icon:19px}.app-action{font-size:15px;gap:9px;padding:14px 16px}}
+@media(prefers-reduced-motion:reduce){.app-action{transition:none}.app-action:active{transform:none}}
 `;
