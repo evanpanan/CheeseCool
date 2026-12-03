@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {VideoDownloadPanel} from '../video-download';
+import {videoSourceUrl} from '@/lib/video-download';
 import { orbitDocument } from '@/lib/orbit-document';
 import {topicsPreferenceKey,readTopicsCollapsed} from '@/lib/orbit-preferences';
 import {orbitEntryOrigin} from '@/lib/orbit-handoff';
@@ -16,6 +18,7 @@ type Props = {
 };
 
 export function OrbitCanvas(props: Props) {
+  const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const latest = useRef(props);
   const locatedSave = useRef('');
@@ -79,6 +82,10 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:painted') {setPaintedDocument(currentDocument.current);window.__cheesecoolGraphEntryAt=Date.now();window.dispatchEvent(new Event('cheesecool:graph-entry'));}
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
+      }
+      if(event.data?.type==='cheesecool:video-download'){
+        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoSourceUrl(item.final_url||'')||videoSourceUrl(item.original_url));
+        if(item&&url&&(!item.record_type||item.record_type==='web'))setDownloadItem({id:item.id,title:item.title,url});
       }
       if(event.data?.type==='cheesecool:recapture'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
@@ -163,7 +170,7 @@ export function OrbitCanvas(props: Props) {
   },[props.graph]);
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.selected, props.saved]);
-  return <><iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">

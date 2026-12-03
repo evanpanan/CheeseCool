@@ -1,3 +1,4 @@
+import {VideoDownloadButton} from '../video-download';
 import Link from 'next/link';
 import { platformNames, type Platform } from '@/lib/urls';
 import { Retry } from '../controls';
@@ -23,6 +24,7 @@ export function BookmarkCard({ item, related, ai, canIndex }: { item: Bookmark; 
         <span>{item.status === 'limited' ? '链接已存好，正文暂时无法读取' : item.status === 'extracted' ? (item.ai_summary ? (canIndex ? '摘要已就绪，关联待整理' : '已自动整理') : ai ? '摘要和标签待整理' : '已提取内容') : '链接已存好，内容待整理'}</span>
         {(item.status !== 'extracted' || (item.ai_summary ? canIndex : ai)) && <Retry id={item.id}/>}
       </div>}
+      <VideoDownloadButton item={{id:item.id,title:item.title,url:item.final_url||item.original_url}}/>
       {!!related.length && <details>
         <summary>相关收藏 <span>{related.length}</span><Icon name="chevron" size={15}/></summary>
         <ul>{related.map(other => <li key={other.id}>

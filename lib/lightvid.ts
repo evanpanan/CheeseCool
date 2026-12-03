@@ -1,0 +1,33 @@
+import {ApiError} from './knowledge-api';
+import {videoSourceUrl,type VideoDownloadInfo,videoDownloadLimit} from './video-download';
+const origin='https://www.lightvid.app';
+type ResolvedFormat=VideoDownloadInfo['formats'][number]&{url:string};
+type ResolvedInfo={title:string;formats:ResolvedFormat[]};
+export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:typeof fetch=fetch):Promise<ResolvedInfo>{
+ const url=videoSourceUrl(source);if(!url)throw new ApiError(400,'请使用单个公开视频链接');
+ const response=await fetcher(origin+'/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(45000),...(signal?[signal]:[])])});
+ const raw=await response.text();if(raw.length>250000)throw new ApiError(502,'视频解析结果过大，请前往 LightVid 继续处理');
+ let result;try{result=JSON.parse(raw);}catch{throw new ApiError(502,'视频解析暂时不可用，请稍后重试');}
+ if(!response.ok||result?.ok!==true)throw new ApiError(422,'暂时无法读取可下载文件，作品可能需要登录、已失效或受到平台限制。可前往 LightVid 继续处理。');
+ const data=result.data;
+ if(data?.type==='image')throw new ApiError(422,'这条链接是图集，请前往 LightVid 保存图片');
+ const formats:ResolvedFormat[]=[];
+ for(const item of Array.isArray(data?.formats)?data.formats.slice(0,16):[]){
+  if(typeof item?.id!=='string'||item.id.length>160||typeof item.label!=='string'||typeof item.ext!=='string'||!/^(mp4|mov|webm|mkv|m4v|mp3|m4a|ogg|opus|wav|flac|aac)$/.test(item.ext)||typeof item.audioOnly!=='boolean')continue;
+  try{const media=new URL(item.url);if(media.protocol!=='https:'||media.username||media.password||media.port||media.href.length>16384)continue;
+   if(!formats.some(f=>f.id===item.id))formats.push({id:item.id,label:item.label.slice(0,80),ext:item.ext,audioOnly:item.audioOnly,url:media.href});
+  }catch{/* Invalid provider formats never become download targets. */}
+ }
+ if(!formats.length)throw new ApiError(422,'没有可直接下载的音视频文件，请前往 LightVid 继续处理');
+ return {title:typeof data.title==='string'?data.title.slice(0,240):'芝士视频',formats};
+}
+export async function lightvidMedia(format:ResolvedFormat,signal?:AbortSignal,fetcher:typeof fetch=fetch){
+ const endpoint=new URL('/api/proxy',origin);endpoint.searchParams.set('url',format.url);
+ const response=await fetcher(endpoint,{cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(110000),...(signal?[signal]:[])])});
+ const type=response.headers.get('content-type')||'',size=Number(response.headers.get('content-length')||0);
+ if(!response.ok||!response.body||! /^(video\/|audio\/|application\/octet-stream)/i.test(type)){await response.body?.cancel();throw new ApiError(502,'下载未能完成，请重试或前往 LightVid');}
+ if(size>videoDownloadLimit){await response.body.cancel();throw new ApiError(413,'文件超过 200 MB，请前往 LightVid 处理');}
+ let bytes=0;const reader=response.body.getReader();
+ const body=new ReadableStream<Uint8Array>({async pull(controller){try{const next=await reader.read();if(next.done){controller.close();return;}bytes+=next.value.byteLength;if(bytes>videoDownloadLimit){await reader.cancel();throw new Error('文件超过 200 MB');}controller.enqueue(next.value);}catch(error){controller.error(error);}},cancel:reason=>reader.cancel(reason)});
+ return {body,type,size};
+}
