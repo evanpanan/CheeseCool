@@ -17,12 +17,14 @@ export function NetworkExplorer({ bookmarks, edges }: {
   const { composing, savedBookmark, search,focusTarget,publishCatalog } = useWorkspaceActivity();
   const night = useAppearance() === 'dark';
   const [selected, setSelected] = useState('');
+  const [renamed,setRenamed]=useState<Record<string,{title:string;title_edited_at:string}>>({});
+  useEffect(()=>{setRenamed(current=>Object.fromEntries(Object.entries(current).filter(([id,edit])=>!bookmarks.some(n=>n.id===id&&n.title_edited_at&&n.title_edited_at>=edit.title_edited_at))));},[bookmarks]);
   const [emptyPhase,setEmptyPhase]=useState(1);
   const [headline, setHeadline] = useState(0);
   const handledSave = useRef<typeof savedBookmark>(null);
   const focusedExtra=focusTarget?.bookmark&&!bookmarks.some(n=>n.id===focusTarget.id)&&!search?.bookmarks.some(n=>n.id===focusTarget.id)?focusTarget.bookmark:undefined;
   const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? []),...(focusedExtra?[focusedExtra]:[])]
-    .map(item => [item.id, item])).values()], [bookmarks, search,focusedExtra]);
+    .map(item => [item.id, renamed[item.id]?{...item,...renamed[item.id]}:item])).values()], [bookmarks, search,focusedExtra,renamed]);
   const allEdges = useMemo(() => [...new Map([...edges, ...(search?.edges ?? [])]
     .map(item => [[item.source_id, item.target_id].sort().join(':'), item])).values()], [edges, search]);
   const graph = useMemo(() => buildNetwork(allBookmarks, allEdges), [allBookmarks, allEdges]);
@@ -49,6 +51,6 @@ export function NetworkExplorer({ bookmarks, edges }: {
 
   return <section className="reference-library-page" aria-label="芝士库">
     <OrbitCanvas graph={graph} night={night} query={search?.query ?? ''}
-      selected={selected} saved={savedBookmark} onSelect={id => { if (!id || graph.nodes.some(node => node.id === id)) setSelected(id); }}/>
+      selected={selected} saved={savedBookmark} onRename={item=>setRenamed(current=>({...current,[item.id]:{title:item.title,title_edited_at:item.title_edited_at}}))} onSelect={id => { if (!id || graph.nodes.some(node => node.id === id)) setSelected(id); }}/>
   </section>;
 }

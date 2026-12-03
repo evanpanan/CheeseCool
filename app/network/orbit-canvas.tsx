@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {TitleEditor,type RenamedBookmark} from '../title-editor';
+import {useRouter} from 'next/navigation';
 import {VideoDownloadPanel} from '../video-download';
 import {needsXMediaInspection} from '@/lib/x-media';
 import {requestVideoPresence} from '@/lib/video-presence-client';
@@ -17,9 +19,12 @@ type Props = {
   selected: string;
   saved: { id: string; event: number } | null;
   onSelect: (id: string) => void;
+  onRename:(item:RenamedBookmark)=>void;
 };
 
 export function OrbitCanvas(props: Props) {
+  const router=useRouter();
+  const [titleItem,setTitleItem]=useState<{id:string;title:string}|null>(null);
   const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
   const videoPresence=useRef<Record<string,string>>({});
   const frame = useRef<HTMLIFrameElement>(null);
@@ -91,6 +96,9 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:painted') {setPaintedDocument(currentDocument.current);window.__cheesecoolGraphEntryAt=Date.now();window.dispatchEvent(new Event('cheesecool:graph-entry'));}
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
+      }
+      if(event.data?.type==='cheesecool:edit-title'){
+        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)setTitleItem({id:item.id,title:item.title});
       }
       if(event.data?.type==='cheesecool:video-download'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoDownloadUrl(item)||(needsXMediaInspection(item)?videoPresence.current[item.id]:null));
@@ -180,7 +188,7 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.selected, props.saved]);
   useEffect(()=>{if(props.selected)inspectVideo(props.selected);},[props.selected,props.graph]);
-  return <>{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">

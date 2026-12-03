@@ -1,3 +1,4 @@
+import {bookmarkTitle} from '@/lib/bookmark-title';
 import {readOriginalBuffer,type OriginalAsset} from '@/lib/original-files';
 import { revalidatePath } from 'next/cache';
 import { createHash } from 'node:crypto';
@@ -79,6 +80,13 @@ export async function POST(request:Request){try{
  const id=bookmarkId(body.id);
  const {data:owned,error:readError}=await db.from('bookmarks').select('id,deleted_at,original_url,record_type,attributes').eq('id',id).maybeSingle();
  if(readError)throw readError;if(!owned)throw new ApiError(404,'收藏不存在');
+ if(body.operation==='rename'){
+  if(owned.deleted_at)throw new ApiError(409,'请先恢复这条芝士');
+  const title=bookmarkTitle(body.title),title_edited_at=new Date().toISOString();
+  const {data:bookmark,error}=await db.from('bookmarks').update({title,title_edited_at,user_edited_at:title_edited_at}).eq('id',id).eq('user_id',user.id).is('deleted_at',null).select('id,title,title_edited_at').maybeSingle();
+  if(error)throw error;if(!bookmark)throw new ApiError(404,'芝士不存在或已被移除');
+  revalidatePath('/');revalidatePath('/network');revalidatePath('/manage');return Response.json({ok:true,bookmark},{headers:{'Cache-Control':'no-store'}});
+ }
  if(body.operation==='restore_links'){
   if(!owned.attributes?.imported_from)throw new ApiError(400,'仅可为刚导入的记录恢复引用');
   const ids=Array.isArray(body.source_ids)?[...new Set(body.source_ids.map(bookmarkId))]:[];

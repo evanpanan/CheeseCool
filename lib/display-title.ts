@@ -31,3 +31,6 @@ export function homepageTitle(title:string,url?:string){
  const name=title.replace(/^(?:home(?:page)?|首页|主页)\s*[-—|:：]?\s+/iu,'').replace(/\s*[-—|:：]\s*(?:home(?:page)?|首页|主页)$/iu,'').trim();
  const short=displayTitle(name);return Array.from(short).length<3?short+' 官网':short;
 }
+
+/** User wording is preserved; only the canvas label may be visually shortened. */
+export function customDisplayTitle(title:string){return boundedTitle(title.replace(/\s+/gu,' ').trim());}

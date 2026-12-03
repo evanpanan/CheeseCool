@@ -1,11 +1,12 @@
 import {videoDownloadUrl} from './video-download';
 import type { Platform } from './urls';
 import { layoutNetwork } from './network-layout';
-import { displayTitle,fitsNodeTitle,homepageTitle } from './display-title';
+import { displayTitle,fitsNodeTitle,homepageTitle,customDisplayTitle } from './display-title';
 
 export type NetworkBookmark = {
   id: string;
   title: string;
+  title_edited_at?:string|null;
   original_url: string;
   final_url: string | null;
   platform: Platform;
@@ -104,7 +105,7 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
     const nodes = items.map(bookmark => {
       const connections = neighbors.get(bookmark.id) ?? [];
       return {
-        ...bookmark, video_download_url:videoDownloadUrl(bookmark), display_title: (()=>{if(String(bookmark.attributes?.capture_level||'').startsWith('homepage'))return homepageTitle(bookmark.title,bookmark.final_url||bookmark.original_url);const label=bookmark.attributes?.node_title as {text?:unknown;source_hash?:string;original_title?:string}|undefined;return label&&typeof label.text==='string'&&Array.from(label.text).length<=32&&label.source_hash===bookmark.source_hash&&label.original_title===bookmark.title?(fitsNodeTitle(label.text)?label.text:displayTitle(label.text,bookmark.record_type)):displayTitle(bookmark.title,bookmark.record_type,bookmark.platform,bookmark.tags);})(), group: key, groupIndex, color, connections, degree: connections.length,
+        ...bookmark, video_download_url:videoDownloadUrl(bookmark), display_title: (()=>{if(bookmark.title_edited_at)return customDisplayTitle(bookmark.title);if(String(bookmark.attributes?.capture_level||'').startsWith('homepage'))return homepageTitle(bookmark.title,bookmark.final_url||bookmark.original_url);const label=bookmark.attributes?.node_title as {text?:unknown;source_hash?:string;original_title?:string}|undefined;return label&&typeof label.text==='string'&&Array.from(label.text).length<=32&&label.source_hash===bookmark.source_hash&&label.original_title===bookmark.title?(fitsNodeTitle(label.text)?label.text:displayTitle(label.text,bookmark.record_type)):displayTitle(bookmark.title,bookmark.record_type,bookmark.platform,bookmark.tags);})(), group: key, groupIndex, color, connections, degree: connections.length,
         x: 0, y: 0, radius: 7 + Math.min(10, Math.sqrt(connections.length) * 2.4),
       };
     }).sort((a, b) => b.degree - a.degree);
