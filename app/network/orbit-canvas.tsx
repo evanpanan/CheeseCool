@@ -98,7 +98,7 @@ export function OrbitCanvas(props: Props) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
       if(event.data?.type==='cheesecool:edit-title'){
-        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)setTitleItem({id:item.id,title:item.title});
+        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)setTitleItem({id:item.id,title:item.detail_title});
       }
       if(event.data?.type==='cheesecool:video-download'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoDownloadUrl(item)||(needsXMediaInspection(item)?videoPresence.current[item.id]:null));

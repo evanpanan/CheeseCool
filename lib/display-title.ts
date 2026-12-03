@@ -34,3 +34,10 @@ export function homepageTitle(title:string,url?:string){
 
 /** User wording is preserved; only the canvas label may be visually shortened. */
 export function customDisplayTitle(title:string){return boundedTitle(title.replace(/\s+/gu,' ').trim());}
+
+/** The detail heading and its editor must use exactly the same user-facing title. */
+export function detailTitle(item:{title:string;display_title?:string;title_edited_at?:string|null}){
+ if(item.title_edited_at)return item.title;
+ if(/^(?:-?\s*)?YouTube\s*$/i.test(item.title))return 'YouTube 视频';
+ return item.display_title||item.title;
+}
