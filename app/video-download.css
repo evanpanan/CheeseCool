@@ -13,3 +13,25 @@
 @media(prefers-reduced-motion:reduce){.video-download-overlay,.video-download-panel,.video-download-panel *{animation:none!important;transition:none!important;scroll-behavior:auto!important}.video-download-primary:hover,.video-download-primary:active{transform:none}}
 
 .video-download-overlay .video-download-panel:focus-visible{outline:none}
+@media(max-width:650px){
+ .video-download-overlay{align-items:end;padding:0;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+ .video-download-panel{width:100%;max-height:calc(100dvh - 56px);border-radius:26px 26px 0 0;padding:16px 20px calc(16px + env(safe-area-inset-bottom));animation:video-sheet-in .32s cubic-bezier(.16,1,.3,1)}
+ .video-download-panel::before{content:'';display:block;width:36px;height:4px;border-radius:4px;background:var(--ui-line);margin:-4px auto 18px}
+ .video-download-panel h2{font-size:22px}
+ .video-download-close{width:44px;height:44px}
+ .video-download-title{font-size:14px;line-height:1.75;margin:18px 0 24px}
+ .video-download-kinds{border-radius:14px}
+ .video-download-kinds button{min-height:44px;font-size:15px}
+ .video-format-copy strong{font-size:15px}.video-format-copy small,.video-download-label{font-size:12px}
+ .video-format-single,.video-format-trigger{min-height:76px;padding:16px;border-radius:16px}
+ .video-download-primary,.video-download-secondary{min-height:52px;border-radius:16px;font-size:16px}
+ .video-download-cancel,.video-download-share{min-height:48px;font-size:14px!important}
+ .video-download-panel footer{margin-top:24px;padding-top:10px}
+ .video-download-credit{font-size:12px;min-height:44px}
+ .video-download-overlay[data-closing=true] .video-download-panel{animation:video-sheet-out .16s ease-in forwards}
+}
+@keyframes video-sheet-in{from{transform:translateY(100%);opacity:.7}to{transform:translateY(0);opacity:1}}
+@keyframes video-sheet-out{to{transform:translateY(30%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.video-download-panel{animation:none!important}}
+@media(max-width:650px){.video-download-panel header{touch-action:pan-x}}
+html[data-theme] .video-download-kinds button[aria-pressed=true]{color:var(--ui-text);background:transparent}

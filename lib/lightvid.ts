@@ -1,5 +1,5 @@
 import {ApiError} from './knowledge-api';
-import {videoSourceUrl,type VideoDownloadInfo,videoDownloadLimit} from './video-download';
+import {videoSourceUrl,type VideoDownloadInfo,videoDownloadLimit,mp3FormatId} from './video-download';
 const origin='https://www.lightvid.app';
 type ResolvedFormat=VideoDownloadInfo['formats'][number]&{url:string};
 type ResolvedInfo={title:string;formats:ResolvedFormat[]};
@@ -31,3 +31,6 @@ export async function lightvidMedia(format:ResolvedFormat,signal?:AbortSignal,fe
  const body=new ReadableStream<Uint8Array>({async pull(controller){try{const next=await reader.read();if(next.done){controller.close();return;}bytes+=next.value.byteLength;if(bytes>videoDownloadLimit){await reader.cancel();throw new Error('文件超过 200 MB');}controller.enqueue(next.value);}catch(error){controller.error(error);}},cancel:reason=>reader.cancel(reason)});
  return {body,type,size};
 }
+
+export function lightvidDownloadOptions(info:ResolvedInfo){return {title:info.title,formats:[...info.formats.filter(f=>!f.audioOnly).map(({url,...format})=>format),{id:mp3FormatId,label:'MP3 音频',ext:'mp3',audioOnly:true}]};}
+export function lightvidAudioSource(info:ResolvedInfo){return info.formats.find(f=>f.audioOnly&&f.ext==='mp3')||info.formats.find(f=>f.audioOnly)||info.formats.filter(f=>!f.audioOnly).at(-1);}

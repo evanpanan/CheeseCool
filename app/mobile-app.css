@@ -1,0 +1,37 @@
+/* Mobile workspace: immersive canvas, keyboard-aware composer and readable sheets. */
+@media(max-width:650px){
+ :root{--topbar-height:60px}
+ html[data-theme] body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+ .workspace-topbar .topbar-inner{padding-inline:16px;gap:12px}
+ .workspace-header-actions{gap:8px}
+ .workspace-header-actions button{min-width:44px;min-height:44px}
+ .cheese-workspace.capture-page{height:calc(100dvh - var(--topbar-height) - env(safe-area-inset-top));min-height:0;overflow:hidden}
+ .capture-page .reference-library-page{padding-top:0;height:100%}
+ .capture-page .reference-library-page .orbit-library-frame{display:block;height:calc(100dvh - var(--topbar-height) - env(safe-area-inset-top));min-height:0}
+ .capture-page .workspace-composer,.capture-page .workspace-composer:has(.unified-input[data-expanded=false]){position:fixed;z-index:65;top:auto;left:12px;right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom),var(--keyboard-inset,0px)));width:auto;max-width:none;transform:none;margin:0;transition:opacity .18s,translate .22s}
+ .capture-page[data-detail-open=true] .workspace-composer{opacity:0;translate:0 16px;pointer-events:none;visibility:hidden}
+ .capture-page .unified-input,.capture-page .unified-input[data-expanded=false]{width:100%;max-width:none}
+ html[data-theme] .capture-page .capture-field{height:60px;min-height:60px;padding:6px 7px 6px 14px;border-radius:24px;gap:10px;background:var(--ui-elevated);box-shadow:0 8px 32px #0002,0 1px 0 #ffffff08 inset}
+ .capture-page .capture-field input,.capture-page .unified-input[data-expanded=false] input{display:block;opacity:1;width:100%;min-width:0;font-size:16px;line-height:24px;padding:8px 0}
+ .capture-page .capture-link-icon{flex:none;width:22px}
+ .capture-page .composer-fold{display:none}
+ .capture-page .add-button{flex:none;width:44px;min-width:44px;height:44px;min-height:44px}
+ .capture-page .composer-clear{flex:none;width:36px;min-width:36px;height:44px}
+ .capture-page .workspace-command-panel{top:auto;bottom:calc(100% + 10px);border-radius:20px}
+ .capture-page .workspace-command-list{max-height:calc(var(--mobile-viewport,100svh) - 210px);padding:6px}
+ .capture-page .workspace-command-list button{min-height:56px;padding:10px 12px}
+ .capture-page .workspace-command-list strong{font-size:14px}
+ .capture-page .workspace-command-list small{font-size:12px}
+ .capture-page .workspace-command-footer{display:none}
+ .capture-page .capture-feedback{position:absolute;bottom:calc(100% + 10px);top:auto;width:100%}
+ .capture-page .capture-feedback:has([data-phase=idle]){display:none}
+ .capture-notices{bottom:calc(88px + env(safe-area-inset-bottom));right:12px;width:calc(100% - 24px)}
+ html[data-theme] :is(.knowledge-manager,.settings-page,.capture-review){padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+ html[data-theme] :is(.knowledge-manager,.settings-page,.capture-review) :is(button,.km-import,.km-tabs a){min-height:44px}
+ html[data-theme] .km-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;gap:8px}
+ html[data-theme] .km-tabs>*{flex-shrink:0}
+ html[data-theme] :is(.km-list article,.admin-card){padding:16px}
+ html[data-theme] .account-navigation .account-action{min-height:56px;font-size:16px}
+ html[data-theme] .account-close{min-width:44px;min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){.capture-page .workspace-composer{transition:none}}

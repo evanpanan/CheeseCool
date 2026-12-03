@@ -1,6 +1,7 @@
 /** Shared UI contract. Media URLs stay server-side and are resolved afresh per download. */
 export type VideoFormat={id:string;label:string;ext:string;audioOnly:boolean};
 export type VideoDownloadInfo={title:string;formats:VideoFormat[]};
+export const mp3FormatId='cheesecool-mp3';
 export const videoDownloadLimit=200*1024*1024;
 export function videoSourceUrl(input:string):string|null{
  try{
