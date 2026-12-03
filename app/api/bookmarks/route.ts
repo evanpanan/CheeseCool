@@ -55,13 +55,13 @@ export async function POST(request:Request){try{
    const {data:existing}=await db.from('bookmarks').select('id').eq('record_type',record.record_type).eq('source_hash',hash).limit(1);
    if(content&&existing?.length)return Response.json({ok:true,imported:0,duplicates:1,inserted:[],resolved_id:existing[0].id});
    const snapshot=Array.isArray(body.sources)?body.sources.find((source:{extracted_content:string})=>source.extracted_content===content):null;
-   const {data:id,error}=await db.rpc('create_knowledge_record',{record_kind:record.record_type,record_title:String(record.title||'导入记录').slice(0,240),record_content:content,record_raw:typeof snapshot?.raw_content==='string'?snapshot.raw_content:content,record_attributes:{...(record.attributes&&typeof record.attributes==='object'?record.attributes:{}),imported_from:record.original_url}});
+   const {data:id,error}=await db.rpc('create_knowledge_record',{record_kind:record.record_type,record_title:String(record.title||'导入记录'),record_content:content,record_raw:typeof snapshot?.raw_content==='string'?snapshot.raw_content:content,record_attributes:{...(record.attributes&&typeof record.attributes==='object'?record.attributes:{}),imported_from:record.original_url}});
    if(error)throw error;
    const {error:notesError}=await db.from('bookmarks').update({notes:String(record.notes||'').slice(0,10000),tags:normalizeTags(record.tags),tags_edited_at:new Date().toISOString(),title_edited_at:new Date().toISOString()}).eq('id',id);if(notesError)throw notesError;
    const service=serviceDatabase();if(service)await service.from('bookmark_sources').update({origin:'import',...(snapshot?{metadata:{original_metadata:snapshot.metadata||{},original_captured_at:snapshot.captured_at,original_source_url:snapshot.source_url}}:{})}).eq('bookmark_id',id).eq('user_id',user.id);
    after(async()=>{await runKnowledgeJobs(user.id);});return Response.json({ok:true,imported:1,duplicates:0,inserted:[{id}],resolved_id:id});
   }
-  const prepared=rows.map((row:Record<string,unknown>)=>{if(!row||typeof row!=='object')throw new ApiError(400,'收藏格式无效');let url:URL;try{url=pastedUrl(String(row.original_url||row.url||''));}catch{throw new ApiError(400,'导入包含无效链接，请检查后重试');}return {original_url:url.href,canonical_url:canonical(url),platform:identify(url),title:String(row.title||url.hostname).slice(0,240),tags:normalizeTags(row.tags),notes:String(row.notes||'').slice(0,10000),user_edited_at:new Date().toISOString(),...(Array.isArray(row.tags)?{tags_edited_at:new Date().toISOString()}:{}),...(row.title?{title_edited_at:new Date().toISOString()}: {})};});
+  const prepared=rows.map((row:Record<string,unknown>)=>{if(!row||typeof row!=='object')throw new ApiError(400,'收藏格式无效');let url:URL;try{url=pastedUrl(String(row.original_url||row.url||''));}catch{throw new ApiError(400,'导入包含无效链接，请检查后重试');}return {original_url:url.href,canonical_url:canonical(url),platform:identify(url),title:String(row.title||url.hostname),tags:normalizeTags(row.tags),notes:String(row.notes||'').slice(0,10000),user_edited_at:new Date().toISOString(),...(Array.isArray(row.tags)?{tags_edited_at:new Date().toISOString()}:{}),...(row.title?{title_edited_at:new Date().toISOString()}: {})};});
   const {data,error}=await db.from('bookmarks').upsert(prepared,{onConflict:'user_id,canonical_url',ignoreDuplicates:true}).select('id,original_url');if(error)throw error;
   const service=serviceDatabase();if(!service)throw new ApiError(503,'导入服务未配置');
   for(const inserted of data||[]){
@@ -107,10 +107,15 @@ export async function POST(request:Request){try{
   const {error}=await service.from('bookmark_derivations').insert({user_id:user.id,bookmark_id:id,source_hash:value.source_hash,provider:String(value.provider||'import').slice(0,40),model:String(value.model||'import').slice(0,100),prompt_version:String(value.prompt_version||'import').slice(0,100),summary:value.summary.slice(0,420),tags:normalizeTags(value.tags),evidence:validEvidence(source.extracted_content,value.evidence),origin:'import',...(typeof value.created_at==='string'&&Number.isFinite(Date.parse(value.created_at))?{created_at:new Date(value.created_at).toISOString()}:{})});if(error)throw error;
  }else if(body.operation==='update'){
   const patch:Record<string,unknown>={user_edited_at:new Date().toISOString()};
-  if(typeof body.title==='string'&&body.title.trim()){patch.title=body.title.trim().slice(0,240);patch.title_edited_at=new Date().toISOString();}
+  if(Object.hasOwn(body,'title')){
+   if(owned.deleted_at)throw new ApiError(409,'请先恢复这条芝士');
+   patch.title=bookmarkTitle(body.title);patch.title_edited_at=patch.user_edited_at;
+  }
   if(typeof body.notes==='string')patch.notes=body.notes.slice(0,10000);
   if(Array.isArray(body.tags)){patch.tags=normalizeTags(body.tags);patch.tags_edited_at=new Date().toISOString();}
-  const {error}=await db.from('bookmarks').update(patch).eq('id',id);if(error)throw error;
+  const query=db.from('bookmarks').update(patch).eq('id',id).eq('user_id',user.id);
+  const {data:saved,error}=await (Object.hasOwn(body,'title')?query.is('deleted_at',null):query).select('id').maybeSingle();
+  if(error)throw error;if(!saved)throw new ApiError(404,'芝士不存在或已被移除');
   const service=serviceDatabase();if(service)await service.rpc('refresh_tag_edges',{owner_id:user.id});
  }else if(body.operation==='delete'||body.operation==='restore'){
   const {error}=await db.from('bookmarks').update({deleted_at:body.operation==='delete'?new Date().toISOString():null}).eq('id',id);if(error)throw error;

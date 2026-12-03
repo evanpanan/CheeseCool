@@ -76,9 +76,15 @@ test('actual canvas labels fit mobile edges, stay anchored below nodes and keep 
    w.eval("query='micro-interactions';updateCount()");assert.equal(w.document.querySelector('#count')!.textContent,'1 个节点','search still sees removed tagline');
    w.eval("query='';show(byId.get('0'))");assert.ok(w.document.querySelector('#panel h2')!.getAttribute('title')===titles[0]);
    assert.equal(w.document.querySelector('#panel h2')!.textContent,graph.nodes.find(node=>node.id==='0')!.display_title,'detail heading uses the complete compact subject');
-   const titleToggle=w.document.querySelector<HTMLButtonElement>('[data-full-title]');assert(titleToggle);titleToggle.click();
-   assert.equal(w.document.querySelector('#detail-original-title')!.textContent,titles[0]);assert.equal(w.document.querySelector('[data-full-title]')!.getAttribute('aria-expanded'),'true');
-   (w.document.querySelector('[data-full-title]') as HTMLButtonElement).click();assert(w.document.querySelector('#detail-original-title')!.hasAttribute('hidden'));
+   const titleToggle=w.document.querySelector<HTMLButtonElement>('[data-full-title]');
+   if(titleToggle){
+    titleToggle.click();assert.equal(w.document.querySelector('#detail-original-title')!.textContent,titles[0]);
+    assert.equal(w.document.querySelector('[data-full-title]')!.getAttribute('aria-expanded'),'true');
+    (w.document.querySelector('[data-full-title]') as HTMLButtonElement).click();assert(w.document.querySelector('#detail-original-title')!.hasAttribute('hidden'));
+   }else{
+    assert.equal(w.document.querySelector('.detail-source-title p')!.textContent,titles[0],'mobile original title is always visible in the reading content');
+    assert.equal(w.document.querySelector('.detail-source-title')!.hasAttribute('hidden'),false);
+   }
    const original='每一段都保留完整的原文内容，便于阅读和核对。'.repeat(25),readable=String(w.eval('readingSummary('+JSON.stringify(original)+')'));
    assert.equal(readable.replace(/\s/gu,''),original.replace(/\s/gu,''));assert(readable.includes('\n\n'),'long summaries gain sentence-boundary paragraphs');
    w.eval("detailTab='relations';renderPanel()");

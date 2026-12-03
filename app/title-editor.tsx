@@ -33,7 +33,7 @@ export function TitleEditor({item,onClose,onSaved}:{item:{id:string;title:string
   }}>
    <header><h2 id={heading}>修改标题</h2><button type="button" className="title-editor-close" aria-label="关闭标题编辑" disabled={busy} onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
    <label id={label} htmlFor={heading+'-input'}>芝士标题</label>
-   <textarea ref={input} id={heading+'-input'} aria-labelledby={label} aria-describedby={help+(error?' '+errorId:'')} aria-invalid={Boolean(error)} rows={2} value={value} disabled={busy} maxLength={480} onChange={e=>{setValue(e.target.value);setError('');}} enterKeyHint="done"/>
+   <textarea ref={input} id={heading+'-input'} aria-labelledby={label} aria-describedby={help+(error?' '+errorId:'')} aria-invalid={Boolean(error)} rows={2} value={value} disabled={busy} onChange={e=>{setValue(e.target.value);setError('');}} enterKeyHint="done"/>
    <div className="title-editor-hint" id={help}><span>简短一点，在星群中更好找</span><span data-invalid={count>240}>{count} / 240</span></div>
    <p id={errorId} className="title-editor-error" role="alert">{error}</p>
    <footer><button type="button" className="app-action" disabled={busy} onClick={onClose}>取消</button><button type="button" className="app-action" data-emphasis="primary" disabled={busy||!valid} aria-busy={busy} onClick={()=>void save()}>{busy?'正在保存…':'保存标题'}</button></footer>
