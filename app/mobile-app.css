@@ -38,3 +38,47 @@
  html[data-theme] .account-close{min-width:44px;min-height:44px}
 }
 @media(prefers-reduced-motion:reduce){.capture-page .workspace-composer{transition:none}}
+
+/* Native-sized controls, quiet content surfaces and one floating navigation layer. */
+@media(max-width:650px){
+ html[data-theme] .workspace-topbar{background:var(--ui-bg);border:0;box-shadow:none}
+ html[data-theme] .workspace-header-actions .header-control{border:0;background:var(--ui-surface);box-shadow:none}
+ html[data-theme] .workspace-brand .brand{font-size:19px;letter-spacing:-.035em}
+ html[data-theme] .capture-page .capture-field{border-radius:30px;background:var(--ui-chrome);border-color:color-mix(in srgb,var(--ui-line) 65%,transparent);box-shadow:var(--ui-chrome-shadow);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+ html[data-theme] .capture-page .capture-field:focus-within{border-color:color-mix(in srgb,var(--ui-accent-text) 48%,var(--ui-line));box-shadow:var(--ui-chrome-shadow)}
+ html[data-theme] .capture-page .add-button{border-radius:50%}
+ html[data-theme] .capture-page .capture-field input::placeholder{color:var(--ui-muted);opacity:.8}
+ .capture-page .workspace-command-panel{border:0;background:var(--ui-surface);border-radius:24px;box-shadow:var(--ui-chrome-shadow)}
+ .capture-page .workspace-command-list{padding:8px;scroll-padding:8px}
+ .capture-page .workspace-command-list button{padding:12px;border-radius:16px;gap:12px}
+ .capture-page .workspace-command-list strong{font-size:15px;font-weight:500}
+ .capture-page .workspace-command-list small{font-size:13px;line-height:1.5;margin-top:3px}
+ .capture-page .workspace-command-group{font-size:12px;padding:8px 12px}
+ html[data-theme] :is(.knowledge-manager,.settings-page){width:100%;padding:24px 16px calc(32px + env(safe-area-inset-bottom));max-width:650px;margin:auto}
+ html[data-theme] :is(.km-list article,.km-ask,.km-provenance,.admin-card){padding:20px;border:0;border-radius:20px;background:var(--ui-surface);box-shadow:none}
+ html[data-theme] :is(.km-list,.km-studio){gap:16px}
+ html[data-theme] :is(.km-heading,.settings-page-heading){margin-bottom:24px}
+ html[data-theme] .km-tabs{gap:4px;padding:4px;margin-bottom:24px;border:0;border-radius:16px;background:var(--ui-soft);scroll-padding:4px}
+ html[data-theme] .km-tabs button{border:0;border-radius:12px;padding:10px 14px;font-size:14px;background:transparent;color:var(--ui-muted)}
+ html[data-theme] .km-tabs button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text);box-shadow:0 1px 3px #00000006}
+ html[data-theme] .km-toolbar{flex-wrap:wrap;gap:10px;margin-block:16px}
+ html[data-theme] .km-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ html[data-theme] .km-row-actions>*{min-width:0;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 12px;border:0;border-radius:14px;background:var(--ui-soft);font-size:14px;color:var(--ui-body)}
+ html[data-theme] .km-row-actions button[type=submit]{background:var(--ui-text);color:var(--ui-bg)}
+ html[data-theme] :is(.knowledge-manager,.settings-page,.capture-review) :is(input:not([type=checkbox]):not([type=file]),textarea,select){font-size:16px;border-radius:14px;background:var(--ui-soft);border:1px solid transparent;padding:12px 14px}
+ html[data-theme] :is(.knowledge-manager,.settings-page,.capture-review) :is(input,textarea,select):focus{border-color:var(--ui-accent-text);box-shadow:0 0 0 3px var(--ui-accent-soft)}
+ html[data-theme] .settings-form button[type=submit]{min-height:52px;border-radius:16px;background:var(--ui-text);color:var(--ui-bg);font-size:15px}
+ html[data-theme] .account-panel-header h2{font-size:20px;font-weight:600}
+ html[data-theme] .account-panel-header .icon-button{background:var(--ui-soft);border:0}
+ html[data-theme] .account-navigation{border:0;padding:4px 8px;gap:0;background:var(--ui-surface);border-radius:22px}
+ html[data-theme] .account-navigation .account-action{position:relative;min-height:60px;border:0;border-radius:16px;padding:14px 12px;font-size:16px}
+ .account-navigation .account-action+.account-action::before{content:'';position:absolute;left:48px;right:12px;top:0;height:1px;background:var(--ui-line)}
+ html[data-theme] .account-signout .account-action{min-height:52px;border:0;border-radius:16px;background:var(--ui-soft);color:var(--ui-body);font-size:15px}
+ html[data-theme] .capture-notice{border:0;border-radius:20px;background:var(--ui-surface);box-shadow:var(--ui-chrome-shadow)}
+}
+@media(max-width:650px){
+ html[data-theme] .account-panel[open]{border:0;border-radius:0;background:var(--ui-bg);box-shadow:none}
+ html[data-theme] .knowledge-manager .km-row-actions>button,html[data-theme] .knowledge-manager .km-row-actions>a{border:0;border-radius:14px;background:var(--ui-soft);color:var(--ui-body)}
+ html[data-theme] .knowledge-manager .km-row-actions>button[type=submit]{background:var(--ui-text);color:var(--ui-bg)}
+ html[data-theme] .knowledge-manager .km-toolbar>button,html[data-theme] .knowledge-manager .km-toolbar>.km-import{border:0;border-radius:14px;background:var(--ui-surface);color:var(--ui-body);min-height:48px;padding:12px 14px}
+}

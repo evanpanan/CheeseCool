@@ -1,8 +1,8 @@
 /** Shared product primitives used by the application and the isolated graph document. */
 export const productFontFamily='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 export const productThemes={
- light:{bg:'#f7f8fb',surface:'#ffffff',elevated:'#fffffff5',soft:'#f0f2f7',text:'#282e3c',body:'#525d70',muted:'#687184',line:'#dfe3ec',accent:'#f2cb66',accentText:'#806329',accentSoft:'#faf4e5',onAccent:'#302817',error:'#ad4948',success:'#39785d',shadow:'0 1px 0 #fff inset,0 12px 36px #303b550a'},
- dark:{bg:'#111116',surface:'#191b23',elevated:'#191b23f5',soft:'#242731',text:'#eef0f6',body:'#c6cbd5',muted:'#969faf',line:'#ffffff16',accent:'#efd18a',accentText:'#dfcb94',accentSoft:'#efd18a10',onAccent:'#302817',error:'#efa5a3',success:'#8bc9aa',shadow:'0 1px 0 #ffffff06 inset,0 16px 48px #00000030'},
+ light:{bg:'#f7f8fb',surface:'#ffffff',elevated:'#fffffff5',soft:'#f0f2f7',selected:'#ffffff',text:'#282e3c',body:'#525d70',muted:'#687184',line:'#dfe3ec',chrome:'#ffffffeb',chromeShadow:'0 4px 24px #2630470d',sheetShadow:'0 -8px 40px #2630470a',accent:'#f2cb66',accentText:'#806329',accentSoft:'#faf4e5',onAccent:'#302817',error:'#ad4948',success:'#39785d',shadow:'0 1px 0 #fff inset,0 12px 36px #303b550a'},
+ dark:{bg:'#111116',surface:'#191b23',elevated:'#191b23f5',soft:'#242731',selected:'#363945',text:'#eef0f6',body:'#c6cbd5',muted:'#969faf',line:'#ffffff16',chrome:'#20222ce8',chromeShadow:'0 6px 24px #00000026,0 1px 0 #ffffff0a inset',sheetShadow:'0 -8px 40px #00000024',accent:'#efd18a',accentText:'#dfcb94',accentSoft:'#efd18a10',onAccent:'#302817',error:'#efa5a3',success:'#8bc9aa',shadow:'0 1px 0 #ffffff06 inset,0 16px 48px #00000030'},
 } as const;
 const variables=(theme:typeof productThemes.light|typeof productThemes.dark)=>Object.entries(theme).map(([key,value])=>'--ui-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+value+';').join('');
 export const productDesignCss=`
@@ -14,6 +14,6 @@ html[data-theme=dark]{${variables(productThemes.dark)}}
 .app-action[data-emphasis=primary]{background:var(--ui-text);color:var(--ui-bg)}
 .app-action:active{transform:scale(.97);opacity:.8}
 .app-action:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}
-@media(max-width:650px){:root{--ui-action-height:52px;--ui-action-radius:16px;--ui-action-icon:19px}.app-action{font-size:15px;gap:9px;padding:14px 16px}}
+@media(max-width:650px){:root{--ui-text-xs:12px;--ui-text-sm:13px;--ui-text-label:14px;--ui-text-body:16px;--ui-text-section:20px;--ui-text-title:26px;--ui-radius-control:14px;--ui-radius-card:20px;--ui-radius-panel:28px;--ui-control-height:48px;--ui-action-height:52px;--ui-action-radius:16px;--ui-action-icon:19px}.app-action{font-size:15px;gap:9px;padding:14px 16px}}
 @media(prefers-reduced-motion:reduce){.app-action{transition:none}.app-action:active{transform:none}}
 `;

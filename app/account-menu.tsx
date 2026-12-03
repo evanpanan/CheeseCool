@@ -44,6 +44,10 @@ export function AccountMenu({ email, avatarUrl, displayName, showAdmin, adminPag
     const currentClip = currentStyle.clipPath;
     const currentOpacity = currentStyle.opacity;
     surfaceAnimation.current?.cancel();
+    if(window.matchMedia('(max-width:650px),(max-width:960px) and (pointer:coarse)').matches){
+      const frames=entering?[{opacity:0,transform:'translateY(18px)'},{opacity:1,transform:'translateY(0)'}]:[{opacity:Number(currentOpacity)||1,transform:'translateY(0)'},{opacity:0,transform:'translateY(12px)'}];
+      const animation=element.animate(frames,{duration:entering?260:160,easing:'cubic-bezier(.2,.8,.2,1)',fill:'both'});surfaceAnimation.current=animation;if(entering)animation.finished.then(()=>animation.cancel()).catch(()=>{});return animation;
+    }
     const box = element.getBoundingClientRect(), anchor = button.getBoundingClientRect();
     const x = Math.max(22, Math.min(box.width - 22, anchor.left + anchor.width / 2 - box.left));
     const y = Math.max(22, Math.min(box.height - 22, anchor.top + anchor.height / 2 - box.top));

@@ -10,3 +10,10 @@
 @media(prefers-reduced-motion:reduce){.title-editor-overlay,.title-editor-panel{animation:none}}
 
 html[data-theme] .title-editor-panel:focus-visible,html[data-theme] .title-editor-panel textarea:focus-visible{outline:none}
+@media(max-width:650px){
+ .title-editor-panel{background:var(--ui-surface);border:0;border-radius:28px 28px 0 0;box-shadow:var(--ui-sheet-shadow)}
+ .title-editor-panel label{font-size:14px}
+ .title-editor-panel textarea{background:var(--ui-soft);border-color:transparent;border-radius:18px;padding:16px}
+ .title-editor-hint{font-size:13px}
+ .title-editor-panel textarea:focus{border-color:color-mix(in srgb,var(--ui-accent-text) 60%,var(--ui-line));box-shadow:0 0 0 3px var(--ui-accent-soft)}
+}
