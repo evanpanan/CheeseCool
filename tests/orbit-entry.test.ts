@@ -19,7 +19,7 @@ test('mobile sheet follows a title drag, settles short gestures and moves betwee
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek');
  pointer(handle,'pointerdown',140);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.dataset.detent,'reading');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');
- pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,true);assert.equal(panel.style.transform,'');assert.deepEqual(errors,[]);
+ pointer(handle,'pointerdown',100);pointer(panel,'pointermove',440);pointer(panel,'pointerup',440);assert.equal(panel.hidden,true);assert.equal(panel.style.transform,'');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
 
 test('mobile sheet drags from content, footer and controls; held gestures work at any scroll position',()=>{const{dom,w,messages,errors}=fixture(true,390);try{
@@ -40,7 +40,8 @@ test('mobile original title is visible in scrolling content with no disclosure o
  w.eval('payload.nodes[0].detail_title=__rawTitle;renderPanel()');assert.equal(w.document.querySelector('.detail-source-title'),null);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
 
-test('a closing flick or deep pull bypasses the middle detent while a gentle pull previews',()=>{const{dom,w,errors}=fixture(true,390);try{
+test('the half-screen detent is stable regardless of speed; only a panel near the bottom dismisses',()=>{const{dom,w,errors}=fixture(true,390);try{
  const release=(delta:number,velocity:number,y=400,detent='reading')=>w.eval('sheetReleaseDestination('+JSON.stringify(detent)+','+delta+','+velocity+',844,'+y+',true)');
- assert.equal(release(120,.2),'peek');assert.equal(release(80,1.5),'close');assert.equal(release(120,.8),'close');assert.equal(release(300,0),'close');assert.equal(release(100,0,820),'close');assert.equal(release(20,2),'settle');assert.equal(release(100,.1,400,'peek'),'close');assert.equal(release(-70,-1),'reading');assert.deepEqual(errors,[]);
+ for(const speed of [0,.2,.8,1.5,4]){assert.equal(release(120,speed),'peek');assert.equal(release(300,speed),'peek');assert.equal(release(100,speed,820),'peek');assert.equal(release(100,speed,500,'peek'),'settle');}
+ assert.equal(release(650,0),'close');assert.equal(release(300,0,700,'peek'),'close');assert.equal(release(20,4),'settle');assert.equal(release(-90,-1,400,'peek'),'reading');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});

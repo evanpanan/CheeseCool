@@ -52,6 +52,8 @@ test('graph reads ordered user-scoped pages beyond five hundred and retains a tr
 
 test('galaxy transitions project from their origin without changing physical node positions',()=>{
  const {dom,w,errors}=fixture([100,100]);try{
+  // Keep the initial animation instant independent of parallel test scheduling.
+  w.eval('performance.now=()=>1000');
   w.eval('window.__physical=nodes.map(n=>[n.x,n.y]);window.__topic=[...galaxyTopics.keys()][0];galaxyTransition={index:window.__topic,entering:true,started:performance.now()+5};filter=window.__topic');
   assert.equal(w.eval('galaxyProgress()'),0);
   assert.equal(w.eval('galaxyNodeOpacity(nodes.find(n=>n.g===window.__topic))'),0);
