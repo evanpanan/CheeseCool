@@ -93,3 +93,20 @@ test('rendered Douyin captions use the target work container, never recommendati
  const result=extractHtml(html,url);assert.equal(result.title,'目标视频主题');assert.equal(result.content,'目标视频主题\n\n目标视频主题！具体的作品介绍');assert.equal(result.capture,'video_description_partial');
  assert.equal(extractHtml(html,new URL('https://www.douyin.com/video/7000000000000000000')).capture,'blocked');
 });
+
+test('Xiaohongshu media classification comes from the matching note, not nearby videos',()=>{
+ const id='64a123456789abcdef012345',url=new URL('https://www.xiaohongshu.com/explore/'+id);
+ for(const [type,kind] of [['normal','image'],['video','video'],['other','unknown']]){
+  const note={noteId:id,title:'同一条笔记',desc:'内容',type};const markup='<script>window.__INITIAL_STATE__='+JSON.stringify({note:{noteDetailMap:{[id]:{note},other:{note:{noteId:'other',type:'video',title:'推荐视频'}}}}})+'</script>';
+  assert.equal((extractHtml(markup,url) as {source_media_kind?:string}).source_media_kind,kind);
+ }
+});
+
+test('captured Xiaohongshu video evidence survives into the stored quality contract',async()=>{
+ const id='64a123456789abcdef012345',url=new URL('https://www.xiaohongshu.com/explore/'+id);
+ for(const [type,kind] of [['normal','image'],['video','video']]){
+  const markup='<script>window.__INITIAL_STATE__='+JSON.stringify({note:{noteDetailMap:{[id]:{note:{noteId:id,title:'具体主题',desc:'笔记正文',type}}}}})+'</script>';
+  const captured=await extract(url,undefined,async input=>({url:input,text:markup,notModified:false,etag:undefined,lastModified:undefined}));
+  assert.equal(captured.quality?.media_kind,kind);assert(captured.data);
+ }
+});

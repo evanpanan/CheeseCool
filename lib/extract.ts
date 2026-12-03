@@ -131,7 +131,7 @@ export async function extract(input: URL,validators?:{etag?:string|null;lastModi
   const quality=captureQuality(data?{...data,capture:extra?.capture_scope||html?.capture}:null);
   const raw=method==='browser'?JSON.stringify({url:url.href,title:data?.title,content:data?.content,capture:extra?.capture_scope||html?.capture}):extra?.raw_source||page?.text||data?.content||'';
   return {
-    quality:{...quality,method,render_failure:renderFailure},
+    quality:{...quality,method,render_failure:renderFailure,media_kind:data&&'source_media_kind' in data?data.source_media_kind:'unknown'},
     failure:data?.content?null:captureFailure(pageError,Boolean(html&&'restriction' in html&&html.restriction==='access')),
     notModified:false,etag:page?.etag,lastModified:page?.lastModified,
     source: data?.content ? {raw:raw.slice(0,1000000),mediaType:method==='browser'?'application/json':extra?.media_type||(page?'text/html':'text/plain'),truncated:raw.length>1000000||Boolean(extra?.source_truncated||!extra&&html?.contentTruncated)} : null,

@@ -8,7 +8,7 @@ import { EmptyState } from '../empty-state';
 import { CollectionSearch } from '../collection-search';
 import { RefreshCollection } from './refresh-collection';
 
-const columns = 'id,original_url,final_url,title,platform,cover_url,summary,ai_summary,tags,status,created_at';
+const columns = 'id,original_url,final_url,title,platform,cover_url,summary,ai_summary,tags,status,created_at,attributes,record_type';
 export async function BookmarkCollection({ db, params }: {
   db: Awaited<ReturnType<typeof database>>;
   params: { q?: string | string[]; page?: string | string[] };

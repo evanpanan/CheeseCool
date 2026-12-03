@@ -1,11 +1,12 @@
 'use client';
 import {useEffect,useId,useRef,useState} from 'react';
-import {downloadFilename,lightvidHandoff,videoDownloadLimit,videoSourceUrl,type VideoDownloadInfo} from '@/lib/video-download';
+import {downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo} from '@/lib/video-download';
 import './video-download.css';
-type Target={id:string;title:string;url:string};
+function LightvidBrand(){return <span className="lightvid-brand"><img src="/lightvid-mark.svg" width={14} height={14} alt=""/>LightVid</span>;}
+type Target={id:string;title:string;url:string;attributes?:Record<string,unknown>;record_type?:string};
 export function VideoDownloadButton({item}:{item:Target}){
  const [open,setOpen]=useState(false);
- if(!videoSourceUrl(item.url))return null;
+ if(!videoDownloadUrl(item))return null;
  return <><button type="button" className="video-download-trigger" onClick={()=>setOpen(true)}>下载视频</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
 }
 export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}){
@@ -15,7 +16,7 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
  const [file,setFile]=useState<File|null>(null),[fileUrl,setFileUrl]=useState(''),[shareable,setShareable]=useState(false);
  async function prepare(){
   abort.current?.abort();const controller=new AbortController();abort.current=controller;setPhase('loading');setError('');
-  try{const response=await fetch('/api/video-download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,operation:'prepare'}),signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.error||'视频解析暂时不可用');if(controller.signal.aborted)return;
+  try{const response=await fetch('/api/video-download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,operation:'prepare'}),signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.error||'暂时无法获取下载文件');if(controller.signal.aborted)return;
    setInfo(data);const first=data.formats.find((f:VideoDownloadInfo['formats'][number])=>!f.audioOnly)||data.formats[0];setSelected(first.id);setKind(first.audioOnly?'audio':'video');setPhase('ready');
   }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'读取失败，请重试');setPhase('error');}}
  }
@@ -47,12 +48,12 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
   <p className="video-download-title">{info?.title||item.title}</p>
   {phase==='loading'?<p className="video-download-state" role="status">正在读取可下载文件…</p>:<>
    {info&&<><div className="video-download-kinds" role="group" aria-label="下载类型"><button type="button" aria-pressed={kind==='video'} disabled={busy} onClick={()=>choose('video')}>视频</button><button type="button" aria-pressed={kind==='audio'} disabled={busy} onClick={()=>choose('audio')}>音频</button></div>
-    {formats.length>0?<label className="video-download-format">文件格式<select value={selected} disabled={busy} onChange={e=>{clearFile();setSelected(e.target.value);setPhase('ready');}}>{formats.map(f=><option key={f.id} value={f.id}>{f.label}</option>)}</select></label>:<p className="video-download-state">{kind==='audio'?'这个来源没有独立音频文件，可前往 LightVid 提取音频。':'这个来源没有可直接下载的完整视频，可前往 LightVid 继续处理。'}</p>}
+    {formats.length>0?<label className="video-download-format">文件格式<select value={selected} disabled={busy} onChange={e=>{clearFile();setSelected(e.target.value);setPhase('ready');}}>{formats.map(f=><option key={f.id} value={f.id}>{f.label}</option>)}</select></label>:<p className="video-download-state">{kind==='audio'?'这个来源没有独立音频文件。':'这个来源没有可直接下载的完整视频。'}</p>}
    </>}
-   {error&&<p className="video-download-error" role="alert">{error}</p>}
-   {phase==='error'&&<button type="button" className="video-download-primary" onClick={()=>void prepare()}>重新读取</button>}
+   {error&&<p className="video-download-error" role="alert">{phase==='error'?'暂时无法获取下载文件。':error.replace(/(?:可|请)前往.*$/,'').trim()}</p>}
+   {phase==='error'&&<div className="video-download-recovery"><a className="video-download-primary" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">前往 <LightvidBrand/> ↗</a><button type="button" onClick={()=>void prepare()}>重试</button></div>}
    {phase==='downloading'?<div className="video-download-progress" role="status"><p>正在准备文件{progress>0?` · ${progress}%`:progress<0?` · ${-progress} MB`: '…'}</p>{progress>0&&<progress max={100} value={progress}/>}<button type="button" onClick={()=>{abort.current?.abort();setPhase('ready');}}>取消下载</button></div>:phase==='prepared'?<div className="video-download-save"><p role="status">文件已准备，选择保存方式。</p><a className="video-download-primary" href={fileUrl} download={file?.name}>保存到设备</a>{shareable&&<button type="button" onClick={()=>void share()}>系统分享 / 存储到文件</button>}</div>:formats.length>0&&<button type="button" className="video-download-primary" onClick={()=>void download()}>准备{kind==='audio'?'音频':'视频'}下载</button>}
   </>}
-  <footer><a href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">{phase==='error'||error?'前往 LightVid 继续处理 ↗':'更多处理：压缩、转换与修复 ↗'}</a><a className="video-download-credit" href="https://www.lightvid.app/" target="_blank" rel="noopener noreferrer">由 <strong>LightVid</strong> 提供支持 ↗</a></footer>
+  {phase!=='error'&&<footer><a className="video-download-credit" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">由 <LightvidBrand/> 提供支持 ↗</a></footer>}
  </dialog>;
 }

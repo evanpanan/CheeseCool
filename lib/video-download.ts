@@ -20,6 +20,28 @@ export function videoSourceUrl(input:string):string|null{
   return supported?u.href:null;
  }catch{return null;}
 }
+/** Platform support is not proof of video. Ambiguous posts and short links stay hidden. */
+export function videoDownloadUrl(item:{url?:string;original_url?:string;final_url?:string|null;record_type?:string;attributes?:Record<string,unknown>}):string|null{
+ if(item.record_type&&item.record_type!=='web')return null;
+ const quality=item.attributes?.capture_quality;
+ const kind=item.attributes?.source_media_kind||(quality&&typeof quality==='object'?(quality as Record<string,unknown>).media_kind:undefined);
+ if(kind==='image'||kind==='text'||kind==='audio'||String(item.attributes?.capture_level||'').startsWith('homepage'))return null;
+ for(const input of [item.final_url,item.original_url,item.url]){
+  if(!input)continue;const source=videoSourceUrl(input);if(!source)continue;
+  const u=new URL(source),h=u.hostname.toLowerCase().replace(/^www\./,''),p=u.pathname;
+  // A known image-post route overrides legacy video-like capture labels.
+  if(/(^|\.)douyin\.com$/.test(h)&&/^\/note\//.test(p))continue;
+  if(kind==='video')return source;
+  if(/(^|\.)youtu\.be$/.test(h)&&/^\/[\w-]{11}\/?$/.test(p)
+   ||/(^|\.)youtube\.com$/.test(h)&&((p==='/watch'&&/^[\w-]{11}$/.test(u.searchParams.get('v')||''))||/^\/(shorts|live|embed)\/[\w-]{11}(?:\/|$)/.test(p))
+   ||/(^|\.)douyin\.com$/.test(h)&&/^\/video\/\d{10,30}(?:\/|$)/.test(p)
+   ||/(^|\.)iesdouyin\.com$/.test(h)&&/^\/share\/video\/\d{10,30}(?:\/|$)/.test(p)
+   ||/(^|\.)bilibili\.com$/.test(h)&&/^\/video\/(BV[a-zA-Z0-9]+|av\d+)(?:\/|$)/.test(p)
+   ||/(^|\.)tiktok\.com$/.test(h)&&/\/video\/\d+(?:\/|$)/.test(p)
+   ||/(^|\.)instagram\.com$/.test(h)&&/^\/(reel|reels|tv)\/[^/]+/.test(p))return source;
+ }
+ return null;
+}
 export function lightvidHandoff(input:string){
  const url=new URL('https://www.lightvid.app/video-downloader');
  const source=videoSourceUrl(input);if(source)url.searchParams.set('url',source);

@@ -8,7 +8,7 @@ import { AiSignal } from '../ai-signal';
 export type Bookmark = {
   id: string; original_url: string; final_url: string | null; title: string;
   platform: Platform; cover_url: string | null; summary: string;
-  ai_summary: string | null; tags: string[]; status: string; created_at: string;
+  ai_summary: string | null; tags: string[]; status: string; created_at: string; attributes?:Record<string,unknown>;record_type?:string;
 };
 
 export function BookmarkCard({ item, related, ai, canIndex }: { item: Bookmark; related: Bookmark[]; ai: boolean; canIndex: boolean }) {
@@ -24,7 +24,7 @@ export function BookmarkCard({ item, related, ai, canIndex }: { item: Bookmark; 
         <span>{item.status === 'limited' ? '链接已存好，正文暂时无法读取' : item.status === 'extracted' ? (item.ai_summary ? (canIndex ? '摘要已就绪，关联待整理' : '已自动整理') : ai ? '摘要和标签待整理' : '已提取内容') : '链接已存好，内容待整理'}</span>
         {(item.status !== 'extracted' || (item.ai_summary ? canIndex : ai)) && <Retry id={item.id}/>}
       </div>}
-      <VideoDownloadButton item={{id:item.id,title:item.title,url:item.final_url||item.original_url}}/>
+      <VideoDownloadButton item={{id:item.id,title:item.title,url:item.final_url||item.original_url,attributes:item.attributes,record_type:item.record_type}}/>
       {!!related.length && <details>
         <summary>相关收藏 <span>{related.length}</span><Icon name="chevron" size={15}/></summary>
         <ul>{related.map(other => <li key={other.id}>

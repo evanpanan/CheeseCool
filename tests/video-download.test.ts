@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {videoSourceUrl,lightvidHandoff,downloadFilename,videoDownloadLimit} from '../lib/video-download';
+import {videoSourceUrl,videoDownloadUrl,lightvidHandoff,downloadFilename,videoDownloadLimit} from '../lib/video-download';
 import {resolveLightvid,lightvidMedia} from '../lib/lightvid';
 const source='https://www.youtube.com/watch?v=jNQXAC9IVRw';
 const format={id:'18',label:'360p · MP4',ext:'mp4',audioOnly:false,url:'https://cdn.example.org/video.mp4'};
@@ -13,8 +13,8 @@ test('only supported individual works get an action; spoofed domains, homepages 
 test('provider preserves actual formats and rejects unsafe and unsupported targets',async()=>{
  let target='';const fetcher=(async(url,init)=>{target=String(url);assert.equal(init?.method,'POST');assert.deepEqual(JSON.parse(String(init?.body)),{url:source});return Response.json({ok:true,data:{title:'视频',formats:[format,{...format,id:'audio',audioOnly:true,ext:'m4a'},{...format,id:'bad',url:'http://cdn.example.org/video.mp4'},{...format,id:'html',ext:'html'}]}});}) as typeof fetch;
  const result=await resolveLightvid(source,undefined,fetcher);assert.equal(target,'https://www.lightvid.app/api/extract');assert.equal(result.formats.length,2);assert.equal(result.formats[1].ext,'m4a');
- await assert.rejects(resolveLightvid(source,undefined,provider({type:'image'})),/图集/);
- await assert.rejects(resolveLightvid(source,undefined,provider({},false)),/平台限制/);
+ await assert.rejects(resolveLightvid(source,undefined,provider({type:'image'})),/图文/);
+ await assert.rejects(resolveLightvid(source,undefined,provider({},false)),/无法获取下载文件/);
  await assert.rejects(resolveLightvid('https://localhost/private',undefined,fetcher),/单个公开视频/);
 });
 test('media streams only through LightVid, rejects nonmedia and applies bounded transfer',async()=>{
@@ -22,4 +22,15 @@ test('media streams only through LightVid, rejects nonmedia and applies bounded 
  const media=await lightvidMedia(format,undefined,fetcher);assert.deepEqual([...new Uint8Array(await new Response(media.body).arrayBuffer())],[1,2,3]);
  await assert.rejects(lightvidMedia(format,undefined,(async()=>new Response('login',{headers:{'content-type':'text/html'}})) as typeof fetch),/下载未能完成/);
  await assert.rejects(lightvidMedia(format,undefined,(async()=>new Response('big',{headers:{'content-type':'video/mp4','content-length':String(videoDownloadLimit+1)}})) as typeof fetch),/200 MB/);
+});
+
+test('download entry requires video evidence, not merely a supported social platform',()=>{
+ const mixed=['https://www.xiaohongshu.com/explore/64a123456789abcdef012345','https://xhslink.cn/a/123','https://v.douyin.com/abc/','https://www.douyin.com/note/7525082444551310602','https://x.com/user/status/123','https://www.instagram.com/p/123/','https://b23.tv/abc'];
+ for(const original_url of mixed)assert.equal(videoDownloadUrl({original_url}),null,original_url);
+ for(const original_url of [source,'https://www.douyin.com/video/7422259756443667775','https://www.bilibili.com/video/BV1xx411c7mD','https://www.instagram.com/reel/123/'])assert.ok(videoDownloadUrl({original_url}),original_url);
+ const original_url=mixed[0];assert.equal(videoDownloadUrl({original_url,attributes:{capture_quality:{media_kind:'image'}}}),null);
+ assert.equal(videoDownloadUrl({original_url,attributes:{capture_quality:{media_kind:'video'}}}),original_url);
+ assert.equal(videoDownloadUrl({original_url:source,attributes:{source_media_kind:'image'}}),null);
+ assert.equal(videoDownloadUrl({original_url:source,record_type:'note'}),null);
+ assert.equal(videoDownloadUrl({original_url:mixed[2],final_url:'https://www.douyin.com/video/7422259756443667775'}),'https://www.douyin.com/video/7422259756443667775');
 });

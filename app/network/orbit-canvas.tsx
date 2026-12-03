@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {VideoDownloadPanel} from '../video-download';
-import {videoSourceUrl} from '@/lib/video-download';
+import {videoDownloadUrl} from '@/lib/video-download';
 import { orbitDocument } from '@/lib/orbit-document';
 import {topicsPreferenceKey,readTopicsCollapsed} from '@/lib/orbit-preferences';
 import {orbitEntryOrigin} from '@/lib/orbit-handoff';
@@ -84,7 +84,7 @@ export function OrbitCanvas(props: Props) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
       if(event.data?.type==='cheesecool:video-download'){
-        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoSourceUrl(item.final_url||'')||videoSourceUrl(item.original_url));
+        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoDownloadUrl(item));
         if(item&&url&&(!item.record_type||item.record_type==='web'))setDownloadItem({id:item.id,title:item.title,url});
       }
       if(event.data?.type==='cheesecool:recapture'){
