@@ -10,11 +10,14 @@ test('mobile topic picker dismisses after choosing or tapping outside, without c
  const toggle=w.document.querySelector<HTMLButtonElement>('#topics-toggle')!;toggle.click();assert.equal(w.eval('topicsCollapsed'),false);w.document.querySelector<HTMLButtonElement>('[data-g="0"]')!.click();assert.equal(w.eval('topicsCollapsed'),true);assert.equal(w.eval('filter'),0);assert.equal(w.eval('selected'),null);
  toggle.click();w.document.querySelector('canvas')!.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert.equal(w.eval('topicsCollapsed'),true);assert(messages.some(m=>m.type==='cheesecool:topics-preference'&&m.collapsed));assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
-test('mobile sheet follows a handle drag, settles short gestures and dismisses a deliberate pull',()=>{const{dom,w,errors}=fixture(true,390);try{
+test('mobile sheet follows a handle drag, settles short gestures and moves between reading, preview and dismissal',()=>{const{dom,w,errors}=fixture(true,390);try{
  w.eval('show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-sheet-handle')!;(panel as any).setPointerCapture=()=>{};
  const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);};
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'translateY(20px)');pointer(panel,'pointerup',120);handle.click();assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);handle.click();assert.equal(panel.hidden,false);
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',140);pointer(panel,'pointercancel',140);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
+ pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek');
+ pointer(handle,'pointerdown',140);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.dataset.detent,'reading');
+ pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.dataset.detent,'peek');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,true);assert.equal(panel.style.transform,'');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
