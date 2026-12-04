@@ -150,3 +150,9 @@ npm run eval:capture -- https://123.box/ https://bencho.dev/
 登录卡片的粒子变形参考 [Dissolve ThinkingOrb](https://dissolve.rselmi.com/components/thinking-orb/)，许可说明见 [docs/licenses/dissolve.txt](docs/licenses/dissolve.txt)。芝士形状和主题配色为本项目适配。
 
 公开首页提供 canonical、结构化数据与分享图；站点地图只包含公开首页，认证、管理及原文页面不收录。正式域名以部署配置为准，未注册的候选域名不作为已上线地址。
+
+### 轻影授权视频转写
+
+服务端配置 `LIGHTVID_API_BASE_URL=https://www.lightvid.app/api/v1` 与 `LIGHTVID_API_KEY` 后，视频的“补充原文 → 提取视频文案”直接使用授权异步接口。每条作品复用稳定请求键；刷新、网络重试不会自动换键新建计费任务。界面每 3 秒查询真实进度，支持停止，完整/部分结果保存到服务端任务记录；现有维护任务每 5 分钟保留已提交任务的结果，不发起新转写。授权信息及外部任务编号不发送给浏览器。
+
+提取结果追加到草稿，用户核对并保存后才更新原文与摘要，不自动覆盖资料或手动标题。失败/取消任务不会自动新建，超过安全重试窗口的未确认提交需人工核查。运行前应用 `lightvid_transcriptions` 数据库迁移。

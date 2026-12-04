@@ -30,6 +30,6 @@ export async function lightvidTranscript(info:{subtitles?:LightvidSubtitle[];lan
   const result=parseVideoCaptions(await new Blob(parts).text(),track.ext);if(!result.text||result.text.length>500000)continue;
   return {text:result.text,source:'lightvid-subtitles',coverage:info.duration?(result.end>=info.duration*.9?'complete':'partial'):'unknown',language:track.language};
  }catch(error){if(signal?.aborted)throw error;}}
- // LightVid's ASR endpoint currently allows only its own web origin. Do not spoof that origin.
+ // Legacy subtitle-only path. Authorized ASR uses the asynchronous /api/video-transcript flow.
  return {text:'',source:'lightvid-subtitles',coverage:'none',handoff:true};
 }
