@@ -1,7 +1,7 @@
 /** Complete current reference data. No task editor or instructions to the receiving AI. */
 export type ExportItem={id:string;title:string;originalTitle?:string;url?:string;tags:string[];summary:string;summaryKind:'ai'|'source';sourceSummary?:string;original?:string;notes?:string;scope:string;recordType?:string;canonical?:string;platform?:string;hash?:string;captureLevel?:string;titleEdited?:boolean};
-export type ExportBundle={items:ExportItem[];warnings:string[];relations?:{source:string;target:string;score:number;kind:string}[];rootId?:string};
-export type CollectionScope={kind:'all'}|{kind:'tag';key:string}|{kind:'items';ids:string[]}|{kind:'neighborhood';id:string;ids:string[];links:{source:string;target:string;score:number;kind:string}[]};
+export type ExportBundle={items:ExportItem[];warnings:string[];relations?:{source:string;target:string;score:number;kind:string}[];rootId?:string;exactLinks?:boolean};
+export type CollectionScope={kind:'all'}|{kind:'tag';key:string}|{kind:'items';ids:string[]}|{kind:'category';key:string;ids:string[];links:{source:string;target:string;score:number;kind:string}[]}|{kind:'neighborhood';id:string;ids:string[];links:{source:string;target:string;score:number;kind:string}[]};
 const line=(value:string)=>value.replace(/[\r\n\u0000-\u001f\u007f\u2028\u2029]+/g,' ').trim();
 const quoted=(value:string)=>value.replace(/\r\n?|\u2028|\u2029/g,'\n').split('\n').map(text=>'> '+text).join('\n');
 export function exportSourceUrl(value:unknown){try{if(typeof value!=='string')return;const url=new URL(value);if(!['http:','https:'].includes(url.protocol)||url.username||url.password||url.href.length>4096)return;return url.href;}catch{return;}}

@@ -6,3 +6,8 @@ export function neighborhoodScope(graph:Graph,id:string):CollectionScope|null{
  for(const e of graph.links){if(e.source_id===id&&known.has(e.target_id))ids.add(e.target_id);if(e.target_id===id&&known.has(e.source_id))ids.add(e.source_id);}
  return{kind:'neighborhood',id,ids:[...ids],links:graph.links.filter(e=>ids.has(e.source_id)&&ids.has(e.target_id)).map(e=>({source:e.source_id,target:e.target_id,score:e.score,kind:e.kind||'semantic'}))};
 }
+/** Category shares include only the category's members and links within that category. */
+export function categoryScope(graph:Graph&{groups:{key:string;label:string;nodes:{id:string}[]}[]},key:string):CollectionScope|null{
+ const group=graph.groups.find(g=>g.key===key);if(!group?.nodes.length)return null;const ids=group.nodes.map(n=>n.id),known=new Set(ids);
+ return{kind:'category',key,ids,links:graph.links.filter(e=>known.has(e.source_id)&&known.has(e.target_id)).map(e=>({source:e.source_id,target:e.target_id,score:e.score,kind:e.kind||'semantic'}))};
+}

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {CollectionSharePanel} from '../collection-share-panel';
-import {neighborhoodScope} from '@/lib/share-neighborhood';
+import {setShareCategories} from '@/lib/share-categories';
+import {neighborhoodScope,categoryScope} from '@/lib/share-neighborhood';
 import type {CollectionScope} from '@/lib/bookmark-export';
 import {useReferenceCopy} from '../copy-ai';
 import {exportSourceUrl} from '@/lib/bookmark-export';
@@ -44,6 +45,7 @@ export function OrbitCanvas(props: Props) {
   const icons = useRef<Record<string,string>>({});
   const siteIconRequests=useRef(new Map<string,Promise<string|null>>());
   latest.current = props;
+  useEffect(()=>{setShareCategories(props.graph.groups.map(group=>({scope:categoryScope(props.graph,group.key)!,title:group.label,count:group.nodes.length,items:group.nodes.map(n=>({id:n.id,title:n.display_title||n.title}))})));return()=>setShareCategories(null);},[props.graph]);
   // Keep one iframe alive while metadata and inferred links arrive.
   const [document] = useState(() => orbitDocument.replace('__PAYLOAD__',
     'window.__cheesecool=' + JSON.stringify(props.graph).replace(/</g, '\\u003c') + ';'));
@@ -107,6 +109,7 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
+      if(event.data?.type==='cheesecool:share-category'){const graph=latest.current.graph,group=graph.groups.find(g=>g.key===event.data.key),scope=categoryScope(graph,event.data.key);if(group&&scope)setSharing({scope,title:group.label,count:group.nodes.length,items:group.nodes.map(n=>({id:n.id,title:n.display_title||n.title}))});}
       if(event.data?.type==='cheesecool:share-neighborhood'){const graph=latest.current.graph,item=graph.nodes.find(node=>node.id===event.data.id),scope=neighborhoodScope(graph,event.data.id);if(item&&scope&&scope.kind==='neighborhood')setSharing({scope,title:item.display_title||item.title,count:scope.ids.length,items:scope.ids.map(id=>({id,title:graph.nodes.find(n=>n.id===id)?.display_title||graph.nodes.find(n=>n.id===id)?.title||''}))});}
       if(event.data?.type==='cheesecool:copy-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.copy(async()=>url,'原文链接');}
       if(event.data?.type==='cheesecool:export'){
