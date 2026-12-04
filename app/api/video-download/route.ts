@@ -1,3 +1,4 @@
+import {lightvidTranscript} from '@/lib/lightvid-transcript';
 import {mp3Download} from '@/lib/mp3-download';
 import {needsXMediaInspection} from '@/lib/x-media';
 import {sourceXMedia} from '@/lib/x-media-source';
@@ -7,8 +8,9 @@ import {downloadMediaType,downloadFilename,videoDownloadUrl,videoSourceUrl,mp3Fo
 export const maxDuration=300;
 export async function POST(request:Request){try{
  const {db,user}=await apiUser(request,true),body=await jsonBody(request),id=bookmarkId(body.id);
- if(body.operation!=='prepare'&&body.operation!=='download')throw new ApiError(400,'下载操作无效');
+ if(body.operation!=='prepare'&&body.operation!=='download'&&body.operation!=='transcript')throw new ApiError(400,'下载操作无效');
  const info=await ownedVideo({db,user},id,request.signal);
+ if(body.operation==='transcript')return Response.json(await lightvidTranscript(info,request.signal),{headers:{'Cache-Control':'private, no-store'}});
  if(body.operation==='prepare')return Response.json(lightvidDownloadOptions(await lightvidFormatSizes(info,request.signal)),{headers:{'Cache-Control':'private, no-store'}});
  const asMp3=body.format===mp3FormatId,format=asMp3?lightvidAudioSource(info):info.formats.find(f=>f.id===body.format);if(!format)throw new ApiError(409,'文件格式已变化，请重新读取下载选项');
  const original=await lightvidMedia(format,request.signal),media=asMp3&&!(format.audioOnly&&format.ext==='mp3')?await mp3Download(original.body,request.signal):original,filename=downloadFilename(info.title,asMp3?'mp3':format.ext);

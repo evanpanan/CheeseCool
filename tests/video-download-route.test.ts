@@ -20,3 +20,9 @@ test('metadata reads remain authenticated, owner-scoped and range-limited',async
  h.state.owner='other';assert.equal((await get()).status,404);assert.equal(h.state.mediaRequests,1);
  h.state.user=null;assert.equal((await get()).status,401);assert.equal(h.state.mediaRequests,1);
 });
+
+test('transcript extraction shares video ownership and origin validation, returns no media URLs and writes nothing',async()=>{
+ const h=await fixture();const post=(origin='https://cheese.test')=>h.api.POST(new Request('https://cheese.test/api/video-download',{method:'POST',headers:{origin},body:JSON.stringify({id,operation:'transcript'})}));
+ let response=await post();assert.equal(response.status,200);assert.deepEqual(await response.json(),{text:'',source:'lightvid-subtitles',coverage:'none',handoff:true});assert.equal(h.state.mediaRequests,0);assert.equal((await post('https://other.test')).status,403);
+ h.state.owner='other';assert.equal((await post()).status,404);h.state.user=null;assert.equal((await post()).status,401);
+});

@@ -2,7 +2,8 @@ import {ApiError} from './knowledge-api';
 import {videoSourceUrl,type VideoDownloadInfo,videoDownloadLimit,mp3FormatId,estimateMp3Bytes} from './video-download';
 const origin='https://www.lightvid.app';
 type ResolvedFormat=VideoDownloadInfo['formats'][number]&{url:string};
-type ResolvedInfo={title:string;duration?:number;formats:ResolvedFormat[]};
+export type LightvidSubtitle={url:string;language:string;ext:string;source:string};
+type ResolvedInfo={title:string;duration?:number;formats:ResolvedFormat[];subtitles?:LightvidSubtitle[];language?:string};
 export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:typeof fetch=fetch):Promise<ResolvedInfo>{
  const url=videoSourceUrl(source);if(!url)throw new ApiError(400,'请使用单个公开视频链接');
  const response=await fetcher(origin+'/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(45000),...(signal?[signal]:[])])});
@@ -22,7 +23,8 @@ export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:
  }
  if(!formats.length)throw new ApiError(422,'没有可直接下载的音视频文件');
  const duration=data.metadata?.duration??data.duration;
- return {title:typeof data.title==='string'?data.title.slice(0,240):'芝士视频',...(typeof duration==='number'&&Number.isFinite(duration)&&duration>0?{duration}:{}),formats};
+ const subtitles:LightvidSubtitle[]=(Array.isArray(data.subtitles)?data.subtitles:[]).slice(0,64).filter((t:LightvidSubtitle)=>{try{const u=new URL(t.url);return u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&u.href.length<=16384&&typeof t.language==='string'&&['vtt','srt','json3'].includes(t.ext);}catch{return false;}});
+ return {subtitles,language:typeof data.metadata?.language==='string'?data.metadata.language:undefined,title:typeof data.title==='string'?data.title.slice(0,240):'芝士视频',...(typeof duration==='number'&&Number.isFinite(duration)&&duration>0?{duration}:{}),formats};
 }
 export async function lightvidMedia(format:ResolvedFormat,signal?:AbortSignal,fetcher:typeof fetch=fetch,range?:string){
  if(range&&(range.length>90||!/^bytes=(?:\d+-\d*|-\d+)$/.test(range)))throw new ApiError(416,'媒体读取范围无效');

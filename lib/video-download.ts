@@ -53,6 +53,7 @@ export function lightvidHandoff(input:string){
  const source=videoSourceUrl(input);if(source)url.searchParams.set('url',source);
  url.searchParams.set('from','cheesecool');return url.href;
 }
+export function lightvidTranscriptHandoff(input:string){const url=new URL(lightvidHandoff(input));url.pathname='/video-to-text';return url.href;}
 export function downloadFilename(title:string,ext:string){return (title.replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'').trim().slice(0,100)||'芝士视频')+'.'+ext;}
 
 /** Unknown and converted sizes stay explicit rather than guessing from the resolution. */

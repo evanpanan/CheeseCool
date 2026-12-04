@@ -101,7 +101,7 @@ export function OrbitCanvas(props: Props) {
       }
       if(event.data?.type==='cheesecool:supplement'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
-        if(item&&(!item.record_type||item.record_type==='web'))setSourceItem({id:item.id,title:item.title,url:item.final_url||item.original_url});
+        if(item&&(!item.record_type||item.record_type==='web'))setSourceItem({id:item.id,title:item.title,url:item.final_url||item.original_url,video:Boolean(videoDownloadUrl(item)||videoPresence.current[item.id])});
       }
       if(event.data?.type==='cheesecool:edit-title'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)setTitleItem({id:item.id,title:item.detail_title});
@@ -194,7 +194,7 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.selected, props.saved]);
   useEffect(()=>{if(props.selected)inspectVideo(props.selected);},[props.selected,props.graph]);
-  return <>{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">

@@ -43,7 +43,7 @@ export function VideoDownloadButton({item}:{item:Target}){
  if(!known&&(!inspect||verified!==key))return inspect?<span ref={slot} className="video-download-slot"/>:null;
  return <><button type="button" className="video-download-trigger app-action" onClick={()=>setOpen(true)}><DownloadGlyph name="download"/>下载视频</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
 }
-export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}){
+export function VideoDownloadPanel({item,onClose,onTranscript}:{item:Target;onClose:()=>void;onTranscript?:()=>void}){
  const panel=useRef<HTMLElement>(null),overlay=useRef<HTMLDivElement>(null),abort=useRef<AbortController|null>(null),objectUrl=useRef(''),closeTimer=useRef<ReturnType<typeof setTimeout>|null>(null),close=useRef(onClose);
  const sheetTouch=useRef<{id:number;y:number}|null>(null);
  close.current=onClose;
@@ -117,6 +117,7 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
      </div>
     </>}
    </div>
+   {onTranscript&&<button type="button" className="video-download-secondary" disabled={phase==='downloading'} onClick={onTranscript}>提取视频文案</button>}
    {phase!=='error'&&<footer><a className="video-download-credit" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">由 <LightvidBrand/> 提供支持<DownloadGlyph name="arrow"/></a></footer>}
   </section>
  </div>,document.body);
