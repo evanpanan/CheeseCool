@@ -91,3 +91,11 @@ test('mobile explicit reading toggle complements gestures and long text remains 
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}}
 });
+
+test('AI copy and sharing keep the current selection, expose only IDs and are available for personal records too',()=>{
+ const{dom,w,messages,errors}=fixture(true,390);try{
+  w.eval('payload.nodes[0].record_type="note";show(nodes[0])');const id=w.eval('selected.id'),camera=w.eval('[scale,ox,oy].join()');const share=w.document.querySelector<HTMLButtonElement>('.detail-toolbar [data-share]')!;assert(share);share.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id&&m.mode==='share'));
+  w.document.querySelector<HTMLButtonElement>('[data-more]')!.click();w.document.querySelector<HTMLButtonElement>('[data-copy-ai]')!.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id&&m.mode==='ai'));assert.equal(w.document.querySelector('#detail-more-menu [data-supplement]'),null);
+  assert.equal(w.eval('selected.id'),id);assert.equal(w.eval('[scale,ox,oy].join()'),camera);w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:export-close',id}}));assert.equal(w.document.activeElement,w.document.querySelector('[data-more]'));assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
