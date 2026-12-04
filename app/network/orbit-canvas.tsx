@@ -1,6 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {CollectionSharePanel} from '../collection-share-panel';
+import {neighborhoodScope} from '@/lib/share-neighborhood';
+import type {CollectionScope} from '@/lib/bookmark-export';
 import {useReferenceCopy} from '../copy-ai';
 import {exportSourceUrl} from '@/lib/bookmark-export';
 import {loadReference} from '@/lib/copy-reference';
@@ -30,6 +33,7 @@ export function OrbitCanvas(props: Props) {
   const router=useRouter();
   const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),sourceDrafts=useRef(new Map<string,string>());
   const copier=useReferenceCopy();
+  const [sharing,setSharing]=useState<{scope:CollectionScope;title:string;count:number;items?:{id:string;title:string}[]}|null>(null);
   const [titleItem,setTitleItem]=useState<{id:string;title:string}|null>(null);
   const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
   const videoPresence=useRef<Record<string,string>>({});
@@ -103,10 +107,10 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
-      if(event.data?.type==='cheesecool:share-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.shareLink(url,item.title);}
+      if(event.data?.type==='cheesecool:share-neighborhood'){const graph=latest.current.graph,item=graph.nodes.find(node=>node.id===event.data.id),scope=neighborhoodScope(graph,event.data.id);if(item&&scope&&scope.kind==='neighborhood')setSharing({scope,title:item.display_title||item.title,count:scope.ids.length,items:scope.ids.map(id=>({id,title:graph.nodes.find(n=>n.id===id)?.display_title||graph.nodes.find(n=>n.id===id)?.title||''}))});}
       if(event.data?.type==='cheesecool:copy-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.copy(async()=>url,'原文链接');}
       if(event.data?.type==='cheesecool:export'){
-        const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item)void copier.copy(()=>loadReference({kind:'items',ids:[item.id]}));
+        const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(()=>loadReference(scope));}
       }
       if(event.data?.type==='cheesecool:supplement'||event.data?.type==='cheesecool:video-transcript'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
@@ -204,7 +208,7 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.selected, props.saved]);
   useEffect(()=>{if(props.selected)inspectVideo(props.selected);},[props.selected,props.graph]);
-  return <>{copier.feedback}{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">

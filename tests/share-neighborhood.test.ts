@@ -1,0 +1,8 @@
+import test from'node:test';import assert from'node:assert/strict';import{neighborhoodScope}from'../lib/share-neighborhood';import{collectionScope}from'../lib/collection-material';
+const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000000002',c='00000000-0000-0000-0000-000000000003',d='00000000-0000-0000-0000-000000000004';
+test('a node shares exactly its direct visible constellation, preserving both inferred tag links and links among neighbors',()=>{
+ const graph={nodes:[a,b,c,d].map(id=>({id})),links:[{source_id:a,target_id:b,score:.8},{source_id:b,target_id:c,score:.7},{source_id:d,target_id:a,score:.43,kind:'tag'},{source_id:b,target_id:d,score:.5},{source_id:a,target_id:'not-visible',score:.9}]};const scope=neighborhoodScope(graph,a)!;assert.equal(scope.kind,'neighborhood');if(scope.kind!=='neighborhood')throw Error();assert.deepEqual(scope.ids,[a,b,d]);assert.equal(scope.links.length,3);assert(scope.links.some(e=>e.kind==='tag'));assert(!scope.ids.includes(c));assert.deepEqual(collectionScope(scope),scope);assert.equal(neighborhoodScope(graph,'missing'),null);
+});
+test('isolated nodes become one-node CheeseCool pages and malformed neighborhoods cannot add indirect nodes or foreign links',()=>{
+ const scope=neighborhoodScope({nodes:[{id:a}],links:[]},a)!;assert.deepEqual(collectionScope(scope),scope);assert.throws(()=>collectionScope({kind:'neighborhood',id:a,ids:[a,b,c],links:[{source:a,target:b,score:.8,kind:'semantic'}]}),/直接关联/);assert.throws(()=>collectionScope({kind:'neighborhood',id:a,ids:[a,b],links:[{source:a,target:b,score:Infinity,kind:'semantic'}]}),/连线无效/);assert.throws(()=>collectionScope({kind:'neighborhood',id:a,ids:[a],links:[{source:a,target:c,score:.8,kind:'tag'}]}),/连线无效/);
+});

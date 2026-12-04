@@ -24,7 +24,7 @@ export type NetworkEdge = { source_id: string; target_id: string; score: number;
 const palette = ['#7761d8', '#168f97', '#3682ce', '#cf8b35', '#b362a7', '#cc6c85', '#6f9c42'];
 const ungrouped = 'untagged';
 
-export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[], portrait = false) {
+export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[], portrait = false, inferLinks = true) {
   const ids = new Set(bookmarks.map(bookmark => bookmark.id));
   const links = edges.filter(edge => ids.has(edge.source_id) && ids.has(edge.target_id));
   const tagNames = new Map<string, string>();
@@ -44,7 +44,7 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
   const addedPerNode = new Map<string, number>();
   const taggedItems=new Map<string,NetworkBookmark[]>(),bookmarkOrder=new Map(bookmarks.map((item,i)=>[item.id,i]));
   for(const item of bookmarks)for(const tag of tagsById.get(item.id)??[]){const list=taggedItems.get(tag)??[];list.push(item);taggedItems.set(tag,list);}
-  for (const item of bookmarks) {
+  for (const item of inferLinks?bookmarks:[]) {
     if((addedPerNode.get(item.id)??0)>=2)continue;
     const tags = tagsById.get(item.id) ?? [];
     if (!tags.length) continue;

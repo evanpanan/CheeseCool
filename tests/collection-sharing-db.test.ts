@@ -16,5 +16,8 @@ test('sharing isolates owners and imports independent complete copies idempotent
  let batchResult=(await db.query<any>('select import_collection_share($1,$2,0) result',[batchToken,outsider])).rows[0].result;assert.equal(batchResult.next,10);assert.equal(batchResult.done,false);
  batchResult=(await db.query<any>('select import_collection_share($1,$2,0) result',[batchToken,outsider])).rows[0].result;assert.equal(batchResult.next,20,'restart resumes from the first missing item');assert.equal(batchResult.added,10);
  batchResult=(await db.query<any>('select import_collection_share($1,$2,20) result',[batchToken,outsider])).rows[0].result;assert.equal(batchResult.next,23);assert.equal(batchResult.done,true);assert.equal((await db.query<any>('select count(*)::int n from bookmarks where user_id=$1',[outsider])).rows[0].n,23);
+ const subset=(await db.query<any>('select import_collection_share_subset($1,$2,$3,0) result',[batchToken,owner,['batch-0','batch-1']])).rows[0].result;assert.equal(subset.added,2);assert.equal(subset.total,2);assert.equal(subset.done,true);assert.equal((await db.query<any>('select count(*)::int n from bookmarks where user_id=$1',[owner])).rows[0].n,2);
+ assert.equal((await db.query<any>('select import_collection_share_subset($1,$2,$3,0) result',[batchToken,owner,['batch-0','batch-1']])).rows[0].result.added,0);await assert.rejects(db.query('select import_collection_share_subset($1,$2,$3,0)',[batchToken,owner,['foreign-key']]),/invalid share subset/);
+ await db.exec('reset role;set role authenticated');await assert.rejects(db.query('select import_collection_share_subset($1,$2,$3,0)',[batchToken,owner,['batch-0']]),/permission denied/);
  }finally{await db.close();}
 });
