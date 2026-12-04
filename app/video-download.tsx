@@ -18,6 +18,8 @@ function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];v
  const selected=formats.find(f=>f.id===value)||formats[0];
  useEffect(()=>{if(!open)return;function outside(e:PointerEvent){if(!root.current?.contains(e.target as Node))setOpen(false);}document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
  useEffect(()=>{if(open)root.current?.querySelector<HTMLButtonElement>('[data-format-index="'+active+'"]')?.focus();},[open,active]);
+ // The menu participates in panel layout; reveal its full scroll area even in short windows.
+ useEffect(()=>{if(open)root.current?.querySelector<HTMLElement>('[role=listbox]')?.scrollIntoView?.({block:'nearest'});},[open]);
  function choose(id:string){onChange(id);setOpen(false);trigger.current?.focus();}
  const description=<><span className="video-format-icon"><DownloadGlyph name={selected.audioOnly?'audio':'file'}/></span><span className="video-format-copy"><strong>{selected.label}</strong><small>{selected.audioOnly?'音频文件':'视频文件'} · {selected.ext.toUpperCase()} · {videoFormatSize(selected)}</small></span></>;
  return <div ref={root} className="video-format-picker"><span id={label} className="video-download-label">文件格式{formats.length>1&&<small>{formats.length} 种可选</small>}</span>

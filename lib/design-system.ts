@@ -1,7 +1,7 @@
 /** Shared product primitives used by the application and the isolated graph document. */
 export const productFontFamily='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 export const productThemes={
- light:{bg:'#f7f8fb',surface:'#ffffff',elevated:'#fffffff5',soft:'#f0f2f7',selected:'#ffffff',text:'#282e3c',body:'#525d70',muted:'#687184',line:'#dfe3ec',chrome:'#ffffffeb',chromeShadow:'0 4px 24px #2630470d',sheetShadow:'0 -8px 40px #2630470a',accent:'#f2cb66',accentText:'#806329',accentSoft:'#faf4e5',onAccent:'#302817',error:'#ad4948',success:'#39785d',shadow:'0 1px 0 #fff inset,0 12px 36px #303b550a'},
+ light:{bg:'#fafafa',surface:'#ffffff',elevated:'#ffffff',soft:'#f3f3f3',selected:'#ffffff',text:'#242424',body:'#4a4a4a',muted:'#686868',line:'#e3e3e3',chrome:'#ffffffeb',chromeShadow:'0 4px 24px #00000008',sheetShadow:'0 -8px 40px #00000008',accent:'#f2cb66',accentText:'#806329',accentSoft:'#faf4e5',onAccent:'#302817',error:'#ad4948',success:'#39785d',shadow:'0 1px 0 #fff inset,0 12px 36px #00000008'},
  dark:{bg:'#111116',surface:'#191b23',elevated:'#191b23f5',soft:'#242731',selected:'#363945',text:'#eef0f6',body:'#c6cbd5',muted:'#969faf',line:'#ffffff16',chrome:'#20222ce8',chromeShadow:'0 6px 24px #00000026,0 1px 0 #ffffff0a inset',sheetShadow:'0 -8px 40px #00000024',accent:'#efd18a',accentText:'#dfcb94',accentSoft:'#efd18a10',onAccent:'#302817',error:'#efa5a3',success:'#8bc9aa',shadow:'0 1px 0 #ffffff06 inset,0 16px 48px #00000030'},
 } as const;
 const variables=(theme:typeof productThemes.light|typeof productThemes.dark)=>Object.entries(theme).map(([key,value])=>'--ui-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+value+';').join('');
