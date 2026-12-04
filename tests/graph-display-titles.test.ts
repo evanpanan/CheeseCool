@@ -78,7 +78,14 @@ test('actual canvas labels fit mobile edges, stay anchored below nodes and keep 
    assert.equal(w.document.querySelector('#panel h2')!.textContent,graph.nodes.find(node=>node.id==='0')!.display_title,'detail heading uses the complete compact subject');
    const titleToggle=w.document.querySelector<HTMLButtonElement>('[data-full-title]');
    if(titleToggle){
-    titleToggle.click();assert.equal(w.document.querySelector('#detail-original-title')!.textContent,titles[0]);
+    const fullSummary='这是完整摘要中的一段说明，需要保留所有句子。'.repeat(40);(w as any).__expandedSummary=fullSummary;
+    w.eval('payload.nodes.find(n=>n.id==="0").ai_summary=window.__expandedSummary;renderPanel()');
+    w.document.querySelector<HTMLButtonElement>('[data-full-title]')!.click();assert.equal(w.document.querySelector('#detail-original-title p')!.textContent,titles[0]);
+    assert.equal(w.document.querySelector('#detail-original-title')!.parentElement,w.document.querySelector('.detail-viewport'),'original title belongs to the reading area, not the header');
+    assert.equal(w.document.querySelector('.detail-header #detail-original-title'),null);
+    assert.equal(w.document.querySelector('.detail-page-text')!.textContent!.replace(/\s/gu,''),fullSummary.replace(/\s/gu,''),'expanded reading retains the complete summary');
+    assert.equal(w.getComputedStyle(w.document.querySelector('.detail-viewport')!).overflowY,'auto');
+
     assert.equal(w.document.querySelector('[data-full-title]')!.getAttribute('aria-expanded'),'true');
     (w.document.querySelector('[data-full-title]') as HTMLButtonElement).click();assert(w.document.querySelector('#detail-original-title')!.hasAttribute('hidden'));
    }else{
