@@ -62,3 +62,11 @@ test('mobile details open half-screen for every node and reopening; desktop keep
   }finally{dom.window.close();}
  }
 });
+
+test('supplement opens in-place without navigation or camera changes and reports processing on the same node',()=>{
+ const {dom,w,messages,errors}=fixture(true,390);try{
+  w.eval('payload.nodes[0].attributes={capture_level:"video_description_partial"};show(nodes[0])');const camera=w.eval('[scale,ox,oy].join()'),node=w.eval('selected.id');const button=w.document.querySelector<HTMLButtonElement>('[data-supplement]')!;
+  assert.equal(button.tagName,'BUTTON');assert.equal(button.hasAttribute('href'),false);button.click();assert(messages.some(m=>m.type==='cheesecool:supplement'&&m.id===node));assert.equal(w.eval('selected.id'),node);assert.equal(w.eval('[scale,ox,oy].join()'),camera);
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:supplement-result',id:node}}));assert.match(w.document.querySelector('.detail-page-text')!.textContent!,/原文已保存/);assert.equal(w.eval('selected.id'),node);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});

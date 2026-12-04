@@ -42,8 +42,10 @@ test('upload finalization is idempotent, verifies storage pieces and rejects ano
   await db.exec(`set role authenticated;set request.jwt.claim.sub='${other}';`);await assert.rejects(db.query('select public.register_knowledge_upload_part($1,0,$2)',[id,'a'.repeat(64)]),/unavailable/);
   await db.exec(`set request.jwt.claim.sub='${owner}';`);await db.query('select public.register_knowledge_upload_part($1,0,$2)',[id,'a'.repeat(64)]);const record=await db.query<{id:string}>('select public.finalize_knowledge_upload($1,$2) id',[id,'b'.repeat(64)]);assert(record.rows[0].id);assert.equal((await db.query<{id:string}>('select public.finalize_knowledge_upload($1,$2) id',[id,'b'.repeat(64)])).rows[0].id,record.rows[0].id);assert.equal((await db.query('select * from public.bookmark_assets')).rows.length,1);
   const captured=await db.query<{id:string}>('select public.capture_browser_document($1,$1,$2,$3,$4) id',['https://example.org/browser','Browser original','完整的浏览器原文，保留登录后可阅读的正文。','<article>完整的浏览器原文，保留登录后可阅读的正文。</article>']);
+  await db.query("update public.bookmarks set title='我的人工标题 🧀',title_edited_at=now(),notes='本人笔记' where id=$1",[captured.rows[0].id]);
   await db.query('select public.capture_browser_document($1,$1,$2,$3,$4)',['https://example.org/browser','Browser original','新的浏览器原文版本，旧快照仍需保留。','<article>新的浏览器原文版本，旧快照仍需保留。</article>']);
   assert.equal((await db.query('select * from public.bookmark_sources where bookmark_id=$1',[captured.rows[0].id])).rows.length,2,'browser updates retain old sources');
+  const supplemented=(await db.query<{title:string;notes:string}>("select title,notes from public.bookmarks where id=$1",[captured.rows[0].id])).rows[0];assert.equal(supplemented.title,'我的人工标题 🧀');assert.equal(supplemented.notes,'本人笔记');
   await db.exec(`set request.jwt.claim.sub='${other}';`);assert.equal((await db.query('select * from public.knowledge_uploads')).rows.length,0);assert.equal((await db.query('select * from public.bookmark_assets')).rows.length,0);
  }finally{await db.close();}
 });
