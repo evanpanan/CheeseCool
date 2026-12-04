@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
-import {downloadMediaType,videoFormatSize,downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo,type VideoFormat} from '@/lib/video-download';
+import {mp3FormatId,estimateMp3Bytes,downloadMediaType,videoFormatSize,downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo,type VideoFormat} from '@/lib/video-download';
 import {needsXMediaInspection} from '@/lib/x-media';
 import {requestVideoPresence} from '@/lib/video-presence-client';
 import {AiSignal} from './ai-signal';
@@ -68,6 +68,16 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[mounted]);
  useEffect(()=>{if(mounted&&panel.current&&!panel.current.contains(document.activeElement))panel.current.focus({preventScroll:true});},[phase,mounted]);
+ // LightVid also derives MP3 estimates from media duration when the extractor has no duration.
+ const mp3=info?.formats.find(f=>f.id===mp3FormatId);
+ useEffect(()=>{
+  if(!mounted||!mp3||mp3.size||mp3.requiresConversion===false)return;
+  const media=document.createElement('video');media.preload='metadata';media.muted=true;media.playsInline=true;media.hidden=true;
+  let finished=false;const timer=setTimeout(cleanup,12000);
+  function cleanup(){if(finished)return;finished=true;clearTimeout(timer);media.onloadedmetadata=null;media.onerror=null;media.removeAttribute('src');media.load();media.remove();}
+  media.onloadedmetadata=()=>{const seconds=media.duration,bytes=estimateMp3Bytes(seconds);if(bytes)setInfo(current=>current?{...current,duration:seconds,formats:current.formats.map(f=>f.id===mp3FormatId&&!f.size?{...f,size:bytes,sizeEstimated:true}:f)}:current);cleanup();};
+  media.onerror=cleanup;media.src='/api/video-download?operation=metadata&id='+encodeURIComponent(item.id);panel.current?.appendChild(media);media.load();return cleanup;
+ },[mounted,mp3?.size,mp3?.requiresConversion,item.id,Boolean(mp3)]);
  function clearFile(){if(objectUrl.current)URL.revokeObjectURL(objectUrl.current);objectUrl.current='';setFile(null);setFileUrl('');}
  function choose(value:'video'|'audio'){if(value===kind)return;clearFile();setKind(value);setSelected(info?.formats.find(f=>f.audioOnly===(value==='audio'))?.id||'');setPhase('ready');setError('');}
  async function download(){
@@ -98,7 +108,7 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
    <p id={description} className="video-download-title" title={info?.title||item.title}>{info?.title||item.title}</p>
    <div className="video-download-content" aria-busy={busy}>
     {phase==='loading'?<div className="video-download-loading"><div className="video-download-state" role="status"><AiSignal state="thinking" size={22}/><span>正在读取视频<small>查找可用的下载格式</small></span></div><div className="video-download-skeleton" aria-hidden="true"><i/><i/></div></div>:phase==='error'?<div className="video-download-failure"><div className="video-download-state" role="alert"><span className="video-download-state-icon"><DownloadGlyph name="alert"/></span><span>暂时无法获取下载文件</span></div><div className="video-download-recovery"><a className="video-download-primary" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">前往 <LightvidBrand/><DownloadGlyph name="arrow"/></a><button type="button" className="video-download-secondary" onClick={()=>void prepare()}>重试</button></div></div>:<>
-     {info&&<><div className="video-download-kinds" role="group" aria-label="下载类型" data-kind={kind}><i aria-hidden="true"/><button type="button" aria-pressed={kind==='video'} disabled={busy} onClick={()=>choose('video')}><DownloadGlyph name="video"/>视频</button><button type="button" aria-pressed={kind==='audio'} disabled={busy} onClick={()=>choose('audio')}><DownloadGlyph name="audio"/>音频</button></div>
+     {info&&<><div className="video-download-kinds" role="group" aria-label="下载类型" data-kind={kind}><i aria-hidden="true"/><button type="button" aria-pressed={kind==='video'} disabled={busy} onClick={()=>choose('video')}><DownloadGlyph name="video"/>视频</button><button type="button" aria-pressed={kind==='audio'} disabled={busy} onClick={()=>choose('audio')}><DownloadGlyph name="audio"/>音频{mp3?.size&&<small>{videoFormatSize(mp3)}</small>}</button></div>
       {formats.length>0?<FormatPicker key={kind} formats={formats} value={selected} disabled={busy} onChange={id=>{clearFile();setSelected(id);setPhase('ready');setError('');}}/>:<p className="video-download-empty">{kind==='audio'?'这个来源没有独立音频文件。':'这个来源没有可直接下载的完整视频。'}</p>}
      </>}
      {error&&<p className="video-download-error" role="alert">{error.replace(/(?:可|请)前往.*$/,'').trim()}</p>}

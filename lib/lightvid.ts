@@ -1,8 +1,8 @@
 import {ApiError} from './knowledge-api';
-import {videoSourceUrl,type VideoDownloadInfo,videoDownloadLimit,mp3FormatId} from './video-download';
+import {videoSourceUrl,type VideoDownloadInfo,videoDownloadLimit,mp3FormatId,estimateMp3Bytes} from './video-download';
 const origin='https://www.lightvid.app';
 type ResolvedFormat=VideoDownloadInfo['formats'][number]&{url:string};
-type ResolvedInfo={title:string;formats:ResolvedFormat[]};
+type ResolvedInfo={title:string;duration?:number;formats:ResolvedFormat[]};
 export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:typeof fetch=fetch):Promise<ResolvedInfo>{
  const url=videoSourceUrl(source);if(!url)throw new ApiError(400,'请使用单个公开视频链接');
  const response=await fetcher(origin+'/api/extract',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url}),cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(45000),...(signal?[signal]:[])])});
@@ -21,26 +21,32 @@ export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:
   }catch{/* Invalid provider formats never become download targets. */}
  }
  if(!formats.length)throw new ApiError(422,'没有可直接下载的音视频文件');
- return {title:typeof data.title==='string'?data.title.slice(0,240):'芝士视频',formats};
+ const duration=data.metadata?.duration??data.duration;
+ return {title:typeof data.title==='string'?data.title.slice(0,240):'芝士视频',...(typeof duration==='number'&&Number.isFinite(duration)&&duration>0?{duration}:{}),formats};
 }
-export async function lightvidMedia(format:ResolvedFormat,signal?:AbortSignal,fetcher:typeof fetch=fetch){
+export async function lightvidMedia(format:ResolvedFormat,signal?:AbortSignal,fetcher:typeof fetch=fetch,range?:string){
+ if(range&&(range.length>90||!/^bytes=(?:\d+-\d*|-\d+)$/.test(range)))throw new ApiError(416,'媒体读取范围无效');
  const endpoint=new URL('/api/proxy',origin);endpoint.searchParams.set('url',format.url);
- const response=await fetcher(endpoint,{cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(110000),...(signal?[signal]:[])])});
+ const response=await fetcher(endpoint,{...(range?{headers:{Range:range}}:{}),cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(110000),...(signal?[signal]:[])])});
  const type=response.headers.get('content-type')||'',size=Number(response.headers.get('content-length')||0);
  if(!response.ok||!response.body||! /^(video\/|audio\/|application\/octet-stream)/i.test(type)){await response.body?.cancel();throw new ApiError(502,'下载未能完成，请重试');}
  if(size>videoDownloadLimit){await response.body.cancel();throw new ApiError(413,'文件超过 200 MB');}
  let bytes=0;const reader=response.body.getReader();
  const body=new ReadableStream<Uint8Array>({async pull(controller){try{const next=await reader.read();if(next.done){controller.close();return;}bytes+=next.value.byteLength;if(bytes>videoDownloadLimit){await reader.cancel();throw new Error('文件超过 200 MB');}controller.enqueue(next.value);}catch(error){controller.error(error);}},cancel:reason=>reader.cancel(reason)});
- return {body,type,size};
+ return {body,type,size,status:response.status,contentRange:response.headers.get('content-range')};
 }
 
-export function lightvidDownloadOptions(info:ResolvedInfo){return {title:info.title,formats:[...info.formats.filter(f=>!f.audioOnly).map(({url,...format})=>format),{id:mp3FormatId,label:'MP3 音频',ext:'mp3',audioOnly:true}]};}
+export function lightvidDownloadOptions(info:ResolvedInfo){
+ const native=info.formats.find(f=>f.audioOnly&&f.ext==='mp3'),estimate=estimateMp3Bytes(info.duration);
+ const size=native?.size?{size:native.size,...(native.sizeEstimated?{sizeEstimated:true}:{})}:!native&&estimate?{size:estimate,sizeEstimated:true}:{};
+ return {title:info.title,...(info.duration?{duration:info.duration}:{}),formats:[...info.formats.filter(f=>!f.audioOnly).map(({url,...format})=>format),{id:mp3FormatId,label:'MP3 音频',ext:'mp3',audioOnly:true,requiresConversion:!native,...size}]};
+}
 export function lightvidAudioSource(info:ResolvedInfo){return info.formats.find(f=>f.audioOnly&&f.ext==='mp3')||info.formats.find(f=>f.audioOnly)||info.formats.filter(f=>!f.audioOnly).at(-1);}
 
 function positiveSize(value:unknown){return typeof value==='number'&&Number.isSafeInteger(value)&&value>0?value:undefined;}
 /** Probe through the existing trusted proxy, never the untrusted media URL. HEAD transfers no media body. */
 export async function lightvidFormatSizes(info:ResolvedInfo,signal?:AbortSignal,fetcher:typeof fetch=fetch){
- const pending=info.formats.filter(f=>!f.audioOnly&&!f.size);let index=0;
+ const pending=info.formats.filter(f=>!f.size&&(!f.audioOnly||f.ext==='mp3'));let index=0;
  await Promise.all(Array.from({length:Math.min(3,pending.length)},async()=>{
   while(index<pending.length){const format=pending[index++];
    try{

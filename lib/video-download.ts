@@ -1,7 +1,12 @@
 /** Shared UI contract. Media URLs stay server-side and are resolved afresh per download. */
-export type VideoFormat={id:string;label:string;ext:string;audioOnly:boolean;size?:number;sizeEstimated?:boolean};
-export type VideoDownloadInfo={title:string;formats:VideoFormat[]};
+export type VideoFormat={id:string;label:string;ext:string;audioOnly:boolean;size?:number;sizeEstimated?:boolean;requiresConversion?:boolean};
+export type VideoDownloadInfo={title:string;duration?:number;formats:VideoFormat[]};
 export const mp3FormatId='cheesecool-mp3';
+export const mp3Bitrate=192000;
+export function estimateMp3Bytes(seconds:unknown){
+ if(typeof seconds!=='number'||!Number.isFinite(seconds)||seconds<=0)return undefined;
+ const bytes=Math.round(seconds*mp3Bitrate/8);return Number.isSafeInteger(bytes)&&bytes>0?bytes:undefined;
+}
 export const videoDownloadLimit=200*1024*1024;
 export function videoSourceUrl(input:string):string|null{
  try{
@@ -52,7 +57,7 @@ export function downloadFilename(title:string,ext:string){return (title.replace(
 
 /** Unknown and converted sizes stay explicit rather than guessing from the resolution. */
 export function videoFormatSize(format:VideoFormat){
- if(!format.size)return format.id===mp3FormatId?'转换后确定大小':'大小暂不可用';
+ if(!format.size)return format.id===mp3FormatId&&format.requiresConversion!==false?'转换后确定大小':'大小暂不可用';
  const size=format.size<1024*1024?Math.max(1,Math.round(format.size/1024))+' KB':(format.size/1024/1024).toFixed(1)+' MB';
  return (format.sizeEstimated?'约 ':'')+size;
 }

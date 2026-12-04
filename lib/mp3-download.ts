@@ -8,7 +8,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import ffmpegPath from 'ffmpeg-static';
 import {ApiError} from './knowledge-api';
-import {videoDownloadLimit} from './video-download';
+import {videoDownloadLimit,mp3Bitrate} from './video-download';
 const run=promisify(execFile);
 /** Convert locally downloaded media only. No provider URLs are passed to the decoder. */
 export async function mp3Download(input:ReadableStream<Uint8Array>,signal?:AbortSignal){
@@ -19,7 +19,7 @@ export async function mp3Download(input:ReadableStream<Uint8Array>,signal?:Abort
  try{
   await pipeline(Readable.fromWeb(input as import('node:stream/web').ReadableStream),new Transform({transform(chunk,_,done){bytes+=chunk.length;if(bytes>videoDownloadLimit)done(new ApiError(413,'文件超过 200 MB'));else done(null,chunk);}}),createWriteStream(source,{flags:'wx'}),{signal:workSignal});workSignal.throwIfAborted();
   sizeTimer=setInterval(()=>{void stat(output).then(s=>{if(s.size>videoDownloadLimit){exceeded=true;controller.abort();}}).catch(()=>{});},500);sizeTimer.unref();
-  await run(ffmpegPath,['-hide_banner','-nostdin','-loglevel','error','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp3,wav,ogg,flac,matroska,webm,aac,mpeg,mpegts','-i',source,'-map','0:a:0','-vn','-map_metadata','-1','-ac','2','-c:a','libmp3lame','-q:a','2','-id3v2_version','3','-y',output],{signal:workSignal,timeout:90000,maxBuffer:100000});
+  await run(ffmpegPath,['-hide_banner','-nostdin','-loglevel','error','-protocol_whitelist','file,pipe','-format_whitelist','mov,mp3,wav,ogg,flac,matroska,webm,aac,mpeg,mpegts','-i',source,'-map','0:a:0','-vn','-map_metadata','-1','-ac','2','-c:a','libmp3lame','-b:a',String(mp3Bitrate),'-id3v2_version','3','-y',output],{signal:workSignal,timeout:90000,maxBuffer:100000});
   clearInterval(sizeTimer);const info=await stat(output);if(!info.size)throw Error('empty audio');if(info.size>videoDownloadLimit)throw new ApiError(413,'音频文件超过 200 MB');
   const file=createReadStream(output);const cancel=()=>file.destroy(new Error('download cancelled'));signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
   let released=false;async function release(){if(released)return;released=true;signal?.removeEventListener('abort',cancel);await cleanup();}
