@@ -39,22 +39,24 @@ html[data-theme] .video-download-kinds button[aria-pressed=true]{color:var(--ui-
 .video-download-trigger.app-action{display:inline-flex;min-height:var(--ui-action-height);padding:10px 14px;border-radius:var(--ui-action-radius);background:var(--ui-soft);color:var(--ui-text);font-size:13px;gap:8px}.video-download-trigger.app-action svg{width:var(--ui-action-icon);height:var(--ui-action-icon)}
 @media(max-width:650px){.video-download-trigger.app-action{font-size:15px;padding:14px 16px}}
 @media(max-width:650px){
- html[data-theme] .video-download-panel{background:var(--ui-surface);border:0;border-radius:28px 28px 0 0;box-shadow:var(--ui-sheet-shadow);padding-inline:20px}
+ html[data-theme] .video-download-panel{background:var(--ui-elevated);border:1px solid var(--ui-line);border-radius:28px 28px 0 0;box-shadow:var(--ui-sheet-shadow);padding-inline:20px}
  .video-download-panel h2{font-size:21px;font-weight:600}
- .video-download-emblem{background:var(--ui-soft);border:0;color:var(--ui-body);border-radius:14px}
- .video-download-close{background:var(--ui-soft)}
+ .video-download-emblem{border-radius:14px}
  .video-download-title{font-size:15px;line-height:1.7;margin:20px 0 24px}
  .video-download-kinds{padding:4px;border-radius:16px;background:var(--ui-soft)}
- .video-download-kinds>i{border:0;border-radius:12px;background:var(--ui-selected);box-shadow:0 1px 3px #00000006}
+ .video-download-kinds>i{border:0;border-radius:12px;background:var(--ui-elevated);box-shadow:0 1px 3px #00000006}
  .video-download-kinds button{min-height:44px;font-size:15px}
- .video-format-single,.video-format-trigger{background:var(--ui-soft);border-color:transparent;border-radius:18px;min-height:80px}
- .video-format-icon{background:var(--ui-surface);color:var(--ui-body);border-radius:12px}
+ .video-format-single,.video-format-trigger{border-radius:18px;min-height:80px}
+ .video-format-icon{border-radius:12px}
  .video-format-copy strong{font-weight:500;font-size:16px}.video-format-copy small{font-size:13px}
- .video-download-primary{background:var(--ui-text);color:var(--ui-bg);min-height:52px;font-size:15px;font-weight:550}
+ .video-download-primary{min-height:52px;font-size:15px;font-weight:550}
  .video-download-primary:hover{filter:none;box-shadow:none;transform:none}
  .video-download-secondary{border:0;font-size:15px}
  .video-download-panel footer{border:0;padding-top:8px;margin-top:20px}
- .video-download-credit{font-size:12px;opacity:.85}
+ .video-download-credit{font-size:12px}
  .video-download-transfer>span,.video-download-state{font-size:15px}.video-download-transfer small,.video-download-state small{font-size:13px}
  .video-download-complete{font-size:15px}.video-download-complete small{font-size:13px}
 }
+
+.video-format-option-copy{display:grid;gap:4px}.video-format-option-copy strong{font-size:inherit;font-weight:500}.video-format-option-copy small{font-size:12px;color:var(--ui-muted);font-variant-numeric:tabular-nums}
+@media(max-width:650px){.video-format-options{position:relative;top:auto;margin-top:8px;box-shadow:none}}

@@ -34,3 +34,23 @@ test('download entry requires video evidence, not merely a supported social plat
  assert.equal(videoDownloadUrl({original_url:source,record_type:'note'}),null);
  assert.equal(videoDownloadUrl({original_url:mixed[2],final_url:'https://www.douyin.com/video/7422259756443667775'}),'https://www.douyin.com/video/7422259756443667775');
 });
+
+test('format sizes retain exact and estimated provider values and never expose media URLs',async()=>{
+ const {lightvidDownloadOptions}=await import('../lib/lightvid');const {videoFormatSize}=await import('../lib/video-download');
+ const info=await resolveLightvid(source,undefined,provider({formats:[{...format,filesize:35*1024*1024},{...format,id:'720',filesize_approx:12*1024*1024},{...format,id:'unknown',size:-1}]}));
+ const options=lightvidDownloadOptions(info);
+ assert.equal(videoFormatSize(options.formats[0]),'35.0 MB');assert.equal(videoFormatSize(options.formats[1]),'约 12.0 MB');assert.equal(videoFormatSize(options.formats[2]),'大小暂不可用');assert.equal(videoFormatSize(options.formats.at(-1)!),'转换后确定大小');
+ assert.ok(options.formats.every(f=>!('url'in f)));
+});
+test('missing format sizes use bounded trusted-proxy HEAD requests and size failures do not block downloading',async()=>{
+ const {lightvidFormatSizes}=await import('../lib/lightvid');
+ const info=await resolveLightvid(source,undefined,provider({formats:[{...format,id:'known',size:123},{...format,id:'head'},{...format,id:'unavailable'},{...format,id:'html'},{...format,id:'compressed'}]}));let calls=0;
+ await lightvidFormatSizes(info,undefined,(async(input,init)=>{
+  calls++;assert.equal(init?.method,'HEAD');const u=new URL(String(input));assert.equal(u.origin,'https://www.lightvid.app');assert.equal(u.pathname,'/api/proxy');
+  if(calls===1)return new Response(null,{headers:{'content-type':'video/mp4','content-length':'2048'}});
+  if(calls===2)throw new Error('HEAD unavailable');
+  if(calls===3)return new Response(null,{headers:{'content-type':'text/html','content-length':'999'}});
+  return new Response(null,{headers:{'content-type':'video/mp4','content-length':'0'}});
+ }) as typeof fetch);
+ assert.equal(calls,4);assert.equal(info.formats[0].size,123);assert.equal(info.formats[1].size,2048);assert.ok(info.formats.slice(2).every(f=>f.size===undefined));
+});

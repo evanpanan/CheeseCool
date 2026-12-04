@@ -1,5 +1,5 @@
 /** Shared UI contract. Media URLs stay server-side and are resolved afresh per download. */
-export type VideoFormat={id:string;label:string;ext:string;audioOnly:boolean};
+export type VideoFormat={id:string;label:string;ext:string;audioOnly:boolean;size?:number;sizeEstimated?:boolean};
 export type VideoDownloadInfo={title:string;formats:VideoFormat[]};
 export const mp3FormatId='cheesecool-mp3';
 export const videoDownloadLimit=200*1024*1024;
@@ -49,3 +49,17 @@ export function lightvidHandoff(input:string){
  url.searchParams.set('from','cheesecool');return url.href;
 }
 export function downloadFilename(title:string,ext:string){return (title.replace(/[\x00-\x1f\x7f<>:"/\\|?*]/g,'').trim().slice(0,100)||'芝士视频')+'.'+ext;}
+
+/** Unknown and converted sizes stay explicit rather than guessing from the resolution. */
+export function videoFormatSize(format:VideoFormat){
+ if(!format.size)return format.id===mp3FormatId?'转换后确定大小':'大小暂不可用';
+ const size=format.size<1024*1024?Math.max(1,Math.round(format.size/1024))+' KB':(format.size/1024/1024).toFixed(1)+' MB';
+ return (format.sizeEstimated?'约 ':'')+size;
+}
+
+/** Media MIME matters to the iOS share sheet's Save Video action. */
+export function downloadMediaType(format:VideoFormat,header:string|null){
+ const type=(header||'').split(';')[0].trim();if(/^(video|audio)\//i.test(type))return type;
+ const types:Record<string,string>={mp4:'video/mp4',mov:'video/quicktime',m4v:'video/mp4',webm:'video/webm',mkv:'video/x-matroska',mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',flac:'audio/flac',opus:'audio/ogg',ogg:'audio/ogg'};
+ return types[format.ext]||'application/octet-stream';
+}

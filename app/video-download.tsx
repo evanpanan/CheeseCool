@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
-import {downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo,type VideoFormat} from '@/lib/video-download';
+import {downloadMediaType,videoFormatSize,downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo,type VideoFormat} from '@/lib/video-download';
 import {needsXMediaInspection} from '@/lib/x-media';
 import {requestVideoPresence} from '@/lib/video-presence-client';
 import {AiSignal} from './ai-signal';
@@ -19,7 +19,7 @@ function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];v
  useEffect(()=>{if(!open)return;function outside(e:PointerEvent){if(!root.current?.contains(e.target as Node))setOpen(false);}document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
  useEffect(()=>{if(open)root.current?.querySelector<HTMLButtonElement>('[data-format-index="'+active+'"]')?.focus();},[open,active]);
  function choose(id:string){onChange(id);setOpen(false);trigger.current?.focus();}
- const description=<><span className="video-format-icon"><DownloadGlyph name={selected.audioOnly?'audio':'file'}/></span><span className="video-format-copy"><strong>{selected.label}</strong><small>{selected.audioOnly?'音频文件':'视频文件'} · {selected.ext.toUpperCase()}</small></span></>;
+ const description=<><span className="video-format-icon"><DownloadGlyph name={selected.audioOnly?'audio':'file'}/></span><span className="video-format-copy"><strong>{selected.label}</strong><small>{selected.audioOnly?'音频文件':'视频文件'} · {selected.ext.toUpperCase()} · {videoFormatSize(selected)}</small></span></>;
  return <div ref={root} className="video-format-picker"><span id={label} className="video-download-label">文件格式{formats.length>1&&<small>{formats.length} 种可选</small>}</span>
   {formats.length===1?<div className="video-format-single">{description}<span className="video-format-check"><DownloadGlyph name="check"/></span></div>:<>
    <button type="button" className="video-format-trigger" ref={trigger} aria-haspopup="listbox" aria-expanded={open} aria-controls={list} aria-labelledby={label+' '+list+'-value'} disabled={disabled} onClick={()=>{setActive(Math.max(0,formats.findIndex(f=>f.id===value)));setOpen(v=>!v);}} onKeyDown={e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();setActive(Math.max(0,formats.findIndex(f=>f.id===value)));setOpen(true);}}}><span id={list+'-value'} className="video-format-value">{description}</span><DownloadGlyph name="chevron"/></button>
@@ -27,7 +27,7 @@ function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];v
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setOpen(false);trigger.current?.focus();}
     else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();setActive(i=>e.key==='Home'?0:e.key==='End'?formats.length-1:(i+(e.key==='ArrowDown'?1:-1)+formats.length)%formats.length);}
     else if(e.key==='Tab')setOpen(false);
-   }}>{formats.map((f,index)=><button type="button" role="option" key={f.id} data-format-index={index} aria-selected={value===f.id} tabIndex={active===index?0:-1} onFocus={()=>setActive(index)} onClick={()=>choose(f.id)}><span>{f.label}</span>{value===f.id&&<DownloadGlyph name="check"/>}</button>)}</div>}
+   }}>{formats.map((f,index)=><button type="button" role="option" key={f.id} data-format-index={index} aria-selected={value===f.id} tabIndex={active===index?0:-1} onFocus={()=>setActive(index)} onClick={()=>choose(f.id)}><span className="video-format-option-copy"><strong>{f.label}</strong><small>{videoFormatSize(f)}</small></span>{value===f.id&&<DownloadGlyph name="check"/>}</button>)}</div>}
   </>}
  </div>;
 }
@@ -47,7 +47,7 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
  close.current=onClose;
  const heading=useId(),description=useId(),[mounted,setMounted]=useState(false),[closing,setClosing]=useState(false),[info,setInfo]=useState<VideoDownloadInfo|null>(null),[selected,setSelected]=useState(''),[kind,setKind]=useState<'video'|'audio'>('video');
  const [phase,setPhase]=useState<'loading'|'ready'|'downloading'|'prepared'|'error'>('loading'),[error,setError]=useState(''),[received,setReceived]=useState(0),[total,setTotal]=useState(0);
- const [file,setFile]=useState<File|null>(null),[fileUrl,setFileUrl]=useState(''),[shareable,setShareable]=useState(false);
+ const [file,setFile]=useState<File|null>(null),[fileUrl,setFileUrl]=useState(''),[shareable,setShareable]=useState(false),[mobile,setMobile]=useState(false);
  function dismiss(){if(closeTimer.current!==null)return;abort.current?.abort();setClosing(true);closeTimer.current=setTimeout(()=>close.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:160);}
  async function prepare(){
   abort.current?.abort();const controller=new AbortController();abort.current=controller;setPhase('loading');setError('');
@@ -55,7 +55,7 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
    setInfo(data);const first=data.formats.find((f:VideoFormat)=>!f.audioOnly)||data.formats[0];setSelected(first.id);setKind(first.audioOnly?'audio':'video');setPhase('ready');
   }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'读取失败，请重试');setPhase('error');}}
  }
- useEffect(()=>{setMounted(true);},[]);
+ useEffect(()=>{setMobile(matchMedia('(hover: none) and (pointer: coarse)').matches);setMounted(true);},[]);
  useEffect(()=>{
   if(!mounted)return;
   const previous=document.activeElement as HTMLElement|null,overflow=document.body.style.overflow;
@@ -77,11 +77,11 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
    while(true){const next=await reader.read();if(next.done)break;bytes+=next.value.byteLength;if(bytes>videoDownloadLimit){await reader.cancel();throw Error('文件超过 200 MB');}parts.push(new Uint8Array(next.value));setReceived(bytes);}
    if(controller.signal.aborted)return;if(!bytes)throw Error('文件为空，请重试');
    const format=info?.formats.find(f=>f.id===selected);if(!format)throw Error('请重新选择格式');
-   const value=new File(parts,downloadFilename(info?.title||item.title,format.ext),{type:response.headers.get('content-type')||'application/octet-stream'});
-   objectUrl.current=URL.createObjectURL(value);setFileUrl(objectUrl.current);setFile(value);setShareable(Boolean(navigator.canShare?.({files:[value]})));setPhase('prepared');
+   const value=new File(parts,downloadFilename(info?.title||item.title,format.ext),{type:downloadMediaType(format,response.headers.get('content-type'))});
+   objectUrl.current=URL.createObjectURL(value);setFileUrl(objectUrl.current);setFile(value);setShareable(Boolean(navigator.canShare?.({files:[value]})));setInfo(current=>current?{...current,formats:current.formats.map(f=>f.id===selected?{...f,size:value.size,sizeEstimated:false}:f)}:current);setPhase('prepared');
   }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'下载未能完成，请重试');setPhase('ready');}}
  }
- async function share(){if(!file)return;try{await navigator.share({files:[file],title:file.name});}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setError('系统分享未能打开，请使用“保存到本地”。');}}
+ async function share(){if(!file)return;setError('');try{await navigator.share({files:[file],title:file.name});}catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setError(kind==='video'?'未能打开系统保存面板，请重试。打开后选择“存储视频”保存到相册。':'未能打开系统保存面板，请重试。');}}
  const formats=info?.formats.filter(f=>f.audioOnly===(kind==='audio'))||[],busy=phase==='loading'||phase==='downloading',progress=total>0?Math.min(100,Math.round(received/total*100)):undefined;
  if(!mounted)return null;
  return createPortal(<div ref={overlay} className="video-download-overlay" data-closing={closing} onClick={e=>{if(e.target===e.currentTarget)dismiss();}}>
@@ -101,7 +101,7 @@ export function VideoDownloadPanel({item,onClose}:{item:Target;onClose:()=>void}
      </>}
      {error&&<p className="video-download-error" role="alert">{error.replace(/(?:可|请)前往.*$/,'').trim()}</p>}
      <div className="video-download-actions" key={phase}>
-      {phase==='downloading'?<div className="video-download-progress"><div className="video-download-transfer"><AiSignal state="thinking" size={20}/><span role="status">{received?'正在传输文件':kind==='audio'?'正在提取 MP3 音频':'正在连接视频来源'}<small>{received?fileSize(received)+(total?' / '+fileSize(total):''):kind==='audio'?'提取完成后即可保存到本地':'正在建立下载连接'}</small></span><b>{progress!==undefined?progress+'%':''}</b></div><div role="progressbar" aria-label="文件传输进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="video-download-track" data-indeterminate={progress===undefined}><i style={{'--download-progress':(progress||0)+'%'} as CSSProperties}/></div><button type="button" className="video-download-cancel" onClick={()=>{abort.current?.abort();setPhase('ready');}}>取消下载</button></div>:phase==='prepared'?<div className="video-download-save"><div className="video-download-complete" role="status"><span><DownloadGlyph name="check"/></span><div>下载完成<small>{file?fileSize(file.size)+' · '+file.name.split('.').at(-1)?.toUpperCase():''}</small></div></div><a className="video-download-primary" href={fileUrl} download={file?.name}><DownloadGlyph name="download"/>保存到本地</a>{shareable&&<button type="button" className="video-download-share" onClick={()=>void share()}>系统分享 / 存储到文件<DownloadGlyph name="arrow"/></button>}</div>:formats.length>0&&<button type="button" className="video-download-primary" onClick={()=>void download()}><DownloadGlyph name="download"/>下载{kind==='audio'?'音频':'视频'}</button>}
+      {phase==='downloading'?<div className="video-download-progress"><div className="video-download-transfer"><AiSignal state="thinking" size={20}/><span role="status">{received?'正在传输文件':kind==='audio'?'正在提取 MP3 音频':'正在连接视频来源'}<small>{received?fileSize(received)+(total?' / '+fileSize(total):''):kind==='audio'?'提取完成后即可保存到本地':'正在建立下载连接'}</small></span><b>{progress!==undefined?progress+'%':''}</b></div><div role="progressbar" aria-label="文件传输进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="video-download-track" data-indeterminate={progress===undefined}><i style={{'--download-progress':(progress||0)+'%'} as CSSProperties}/></div><button type="button" className="video-download-cancel" onClick={()=>{abort.current?.abort();setPhase('ready');}}>取消下载</button></div>:phase==='prepared'?<div className="video-download-save"><div className="video-download-complete" role="status"><span><DownloadGlyph name="check"/></span><div>下载完成<small>{file?fileSize(file.size)+' · '+file.name.split('.').at(-1)?.toUpperCase():''}</small></div></div>{mobile&&shareable?<button type="button" className="video-download-primary" onClick={()=>void share()}><DownloadGlyph name="download"/>{kind==='video'?'保存到相册':'保存音频'}</button>:mobile&&kind==='video'?<><a className="video-download-primary" href={fileUrl} target="_blank" rel="noopener noreferrer"><DownloadGlyph name="video"/>打开视频</a><p className="video-download-error" role="status">当前浏览器不支持系统相册分享。打开视频后，可使用浏览器的分享菜单保存。</p></>:<a className="video-download-primary" href={fileUrl} download={file?.name}><DownloadGlyph name="download"/>保存到本地</a>}</div>:formats.length>0&&<button type="button" className="video-download-primary" onClick={()=>void download()}><DownloadGlyph name="download"/>下载{kind==='audio'?'音频':'视频'}</button>}
      </div>
     </>}
    </div>

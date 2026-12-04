@@ -15,7 +15,8 @@ export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:
  for(const item of Array.isArray(data?.formats)?data.formats.slice(0,16):[]){
   if(typeof item?.id!=='string'||item.id.length>160||typeof item.label!=='string'||typeof item.ext!=='string'||!/^(mp4|mov|webm|mkv|m4v|mp3|m4a|ogg|opus|wav|flac|aac)$/.test(item.ext)||typeof item.audioOnly!=='boolean')continue;
   try{const media=new URL(item.url);if(media.protocol!=='https:'||media.username||media.password||media.port||media.href.length>16384)continue;
-   if(!formats.some(f=>f.id===item.id))formats.push({id:item.id,label:item.label.slice(0,80),ext:item.ext,audioOnly:item.audioOnly,url:media.href});
+   const exact=positiveSize(item.filesize)??(item.sizeEstimated?undefined:positiveSize(item.size)),approx=positiveSize(item.filesize_approx)??(item.sizeEstimated?positiveSize(item.size):undefined);
+   if(!formats.some(f=>f.id===item.id))formats.push({id:item.id,label:item.label.slice(0,80),ext:item.ext,audioOnly:item.audioOnly,url:media.href,...(exact?{size:exact}:approx?{size:approx,sizeEstimated:true}:{})});
   }catch{/* Invalid provider formats never become download targets. */}
  }
  if(!formats.length)throw new ApiError(422,'没有可直接下载的音视频文件');
@@ -34,3 +35,20 @@ export async function lightvidMedia(format:ResolvedFormat,signal?:AbortSignal,fe
 
 export function lightvidDownloadOptions(info:ResolvedInfo){return {title:info.title,formats:[...info.formats.filter(f=>!f.audioOnly).map(({url,...format})=>format),{id:mp3FormatId,label:'MP3 音频',ext:'mp3',audioOnly:true}]};}
 export function lightvidAudioSource(info:ResolvedInfo){return info.formats.find(f=>f.audioOnly&&f.ext==='mp3')||info.formats.find(f=>f.audioOnly)||info.formats.filter(f=>!f.audioOnly).at(-1);}
+
+function positiveSize(value:unknown){return typeof value==='number'&&Number.isSafeInteger(value)&&value>0?value:undefined;}
+/** Probe through the existing trusted proxy, never the untrusted media URL. HEAD transfers no media body. */
+export async function lightvidFormatSizes(info:ResolvedInfo,signal?:AbortSignal,fetcher:typeof fetch=fetch){
+ const pending=info.formats.filter(f=>!f.audioOnly&&!f.size);let index=0;
+ await Promise.all(Array.from({length:Math.min(3,pending.length)},async()=>{
+  while(index<pending.length){const format=pending[index++];
+   try{
+    const endpoint=new URL('/api/proxy',origin);endpoint.searchParams.set('url',format.url);
+    const response=await fetcher(endpoint,{method:'HEAD',cache:'no-store',redirect:'error',signal:AbortSignal.any([AbortSignal.timeout(4000),...(signal?[signal]:[])])});
+    try{if(response.ok&&/^(video\/|audio\/|application\/octet-stream)/i.test(response.headers.get('content-type')||'')){
+     const raw=response.headers.get('content-length')||'';if(/^\d+$/.test(raw)){const size=positiveSize(Number(raw));if(size)format.size=size;}
+    }}finally{await response.body?.cancel();}
+   }catch{if(signal?.aborted)throw signal.reason;/* Optional size discovery must not block an otherwise valid download. */}
+  }
+ }));return info;
+}
