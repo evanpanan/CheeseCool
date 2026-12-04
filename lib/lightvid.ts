@@ -15,7 +15,8 @@ export async function resolveLightvid(source:string,signal?:AbortSignal,fetcher:
  for(const item of Array.isArray(data?.formats)?data.formats.slice(0,16):[]){
   if(typeof item?.id!=='string'||item.id.length>160||typeof item.label!=='string'||typeof item.ext!=='string'||!/^(mp4|mov|webm|mkv|m4v|mp3|m4a|ogg|opus|wav|flac|aac)$/.test(item.ext)||typeof item.audioOnly!=='boolean')continue;
   try{const media=new URL(item.url);if(media.protocol!=='https:'||media.username||media.password||media.port||media.href.length>16384)continue;
-   const exact=positiveSize(item.filesize)??(item.sizeEstimated?undefined:positiveSize(item.size)),approx=positiveSize(item.filesize_approx)??(item.sizeEstimated?positiveSize(item.size):undefined);
+   // LightVid web uses filesizeApprox; keep the raw yt-dlp alias for compatibility.
+   const exact=positiveSize(item.filesize)??(item.sizeEstimated?undefined:positiveSize(item.size)),approx=positiveSize(item.filesizeApprox)??positiveSize(item.filesize_approx)??(item.sizeEstimated?positiveSize(item.size):undefined);
    if(!formats.some(f=>f.id===item.id))formats.push({id:item.id,label:item.label.slice(0,80),ext:item.ext,audioOnly:item.audioOnly,url:media.href,...(exact?{size:exact}:approx?{size:approx,sizeEstimated:true}:{})});
   }catch{/* Invalid provider formats never become download targets. */}
  }

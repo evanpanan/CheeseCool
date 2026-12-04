@@ -54,3 +54,20 @@ test('missing format sizes use bounded trusted-proxy HEAD requests and size fail
  }) as typeof fetch);
  assert.equal(calls,4);assert.equal(info.formats[0].size,123);assert.equal(info.formats[1].size,2048);assert.ok(info.formats.slice(2).every(f=>f.size===undefined));
 });
+
+
+test('LightVid deployed contract preserves camel-case filesizeApprox before any HEAD fallback',async()=>{
+ const {lightvidFormatSizes,lightvidDownloadOptions}=await import('../lib/lightvid');const {videoFormatSize}=await import('../lib/video-download');
+ // Mirrors video-compressor/api/extract.py and src/lib/download-format-size.ts in LightVid.
+ const result=await resolveLightvid(source,undefined,provider({type:'video',title:'新版解析',formats:[
+  {...format,id:'1080',label:'1080p · MP4',filesize:36909875,filesizeApprox:40000000},
+  {...format,id:'720',label:'720p · MP4',filesize:null,filesizeApprox:18979225},
+  {...format,id:'360',label:'360p · MP4',filesize:0,filesizeApprox:6396313},
+  {...format,id:'legacy',filesize_approx:1048576}
+ ]}));
+ let probes=0;await lightvidFormatSizes(result,undefined,(async()=>{probes++;throw new Error('unexpected HEAD request');}) as typeof fetch);assert.equal(probes,0,'LightVid sizes must be used without re-probing media');
+ const options=lightvidDownloadOptions(result);
+ assert.equal(options.formats[0].size,36909875);assert.equal(options.formats[0].sizeEstimated,undefined);assert.equal(videoFormatSize(options.formats[0]),'35.2 MB');
+ assert.equal(options.formats[1].size,18979225);assert.equal(options.formats[1].sizeEstimated,true);assert.equal(videoFormatSize(options.formats[1]),'约 18.1 MB');
+ assert.equal(videoFormatSize(options.formats[2]),'约 6.1 MB');assert.equal(videoFormatSize(options.formats[3]),'约 1.0 MB');
+});
