@@ -103,6 +103,7 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
+      if(event.data?.type==='cheesecool:share-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.shareLink(url,item.title);}
       if(event.data?.type==='cheesecool:copy-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.copy(async()=>url,'原文链接');}
       if(event.data?.type==='cheesecool:export'){
         const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item)void copier.copy(()=>loadReference({kind:'items',ids:[item.id]}));

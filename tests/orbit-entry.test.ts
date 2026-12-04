@@ -98,3 +98,7 @@ test('single-item AI copy is direct, has no share composer, and works for person
 test('public shared diagrams expose read-only material with copy and original links, without private mutation actions',()=>{
  const{dom,w,errors}=fixture(true,390);try{w.eval('payload.readOnly=true;payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";payload.nodes[0].attributes={capture_level:"video_description_partial"};show(nodes[0])');for(const selector of ['[data-edit-title]','[data-video-download]','[data-supplement]','[data-source-retry]','[data-video-transcript]'])assert.equal(w.document.querySelector(selector),null,selector);assert(w.document.querySelector('[data-copy-ai]'));assert.deepEqual(errors,[]);}finally{dom.window.close();}
 });
+
+test('the share arrow shares an original URL while AI copy remains a separate labeled action',()=>{
+ const{dom,w,messages,errors}=fixture(true,390);try{w.eval('show(nodes[0])');const id=w.eval('selected.id');const share=w.document.querySelector<HTMLButtonElement>('.detail-toolbar [data-share-source]')!;assert(share);assert.equal(share.getAttribute('aria-label'),'分享原文链接');assert.equal(w.document.querySelector('.detail-toolbar [data-copy-ai]'),null);share.click();assert(messages.some(m=>m.type==='cheesecool:share-source'&&m.id===id));assert(!messages.some(m=>m.type==='cheesecool:export'));assert(w.document.querySelector('[data-copy-ai]'));assert.deepEqual(errors,[]);}finally{dom.window.close();}
+});

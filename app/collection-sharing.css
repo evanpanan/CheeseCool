@@ -5,3 +5,4 @@
 .collection-share-trigger{position:relative;flex:none}.collection-share-trigger:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}.collection-share-trigger:active{opacity:.7}
 @media(max-width:650px){.workspace-topbar .workspace-home{display:none}}
 @media(max-width:360px){.workspace-topbar .topbar-inner{padding-inline:12px;gap:8px}.workspace-header-actions{gap:4px}.workspace-brand .brand{font-size:18px;gap:6px}.workspace-brand .brand>img{width:28px;height:28px}}
+.collection-recipient{display:flex;flex:none;gap:4px;padding:4px;margin:0 0 20px;background:var(--ui-soft);border-radius:14px}.collection-recipient button{flex:1;min-height:44px;border:0;border-radius:11px;background:transparent;color:var(--ui-muted);font:inherit;font-size:14px;cursor:pointer}.collection-recipient button[aria-pressed=true]{background:var(--ui-surface);color:var(--ui-text);box-shadow:0 1px 4px #0000000d}.collection-share-panel footer>.app-action{width:100%}
