@@ -70,3 +70,24 @@ test('supplement opens in-place without navigation or camera changes and reports
   w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:supplement-result',id:node}}));assert.match(w.document.querySelector('.detail-page-text')!.textContent!,/原文已保存/);assert.equal(w.eval('selected.id'),node);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
+
+test('secondary actions stay disclosed, keyboard-accessible, selection-bound and do not alter the selected node or camera',()=>{
+ const{dom,w,messages,errors}=fixture(true,390);try{
+  w.eval('payload.nodes[0].attributes={capture_level:"video_description_partial"};payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";show(nodes[0])');
+  const camera=w.eval('[scale,ox,oy].join()'),id=w.eval('selected.id'),menu=w.document.querySelector<HTMLElement>('#detail-more-menu')!,toggle=w.document.querySelector<HTMLButtonElement>('[data-more]')!;
+  assert(menu.hidden);assert.equal(w.document.querySelector('.panel>.source-retry'),null);assert.equal(w.document.querySelector('.panel>.source-supplement'),null);
+  toggle.click();assert(!menu.hidden);assert.equal(toggle.getAttribute('aria-expanded'),'true');assert.equal(w.document.activeElement,menu.querySelector('button'));
+  menu.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert.equal(w.document.activeElement,menu.querySelector('button:last-child'));
+  menu.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert(menu.hidden);assert.equal(w.document.activeElement,toggle);assert.equal(w.eval('selected.id'),id);
+  toggle.click();menu.querySelector<HTMLButtonElement>('[data-video-transcript]')!.click();assert(menu.hidden);assert(messages.some(m=>m.type==='cheesecool:video-transcript'&&m.id===id));
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:supplement-close',id}}));assert.equal(w.document.activeElement,toggle,'closing an editor restores focus to its visible menu trigger');
+  toggle.click();w.document.querySelector('canvas')!.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert(menu.hidden);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
+test('mobile explicit reading toggle complements gestures and long text remains in one scroll surface on desktop too',()=>{
+ for(const width of [390,1280]){const{dom,w,errors}=fixture(true,width);try{
+  const raw='完整的正文内容，不应被拆成多个翻页。'.repeat(80);(w as any).__text=raw;w.eval('payload.nodes[0].ai_summary=__text;show(nodes[0])');assert.equal(w.document.querySelector('.detail-page-text')!.textContent!.replace(/\s/gu,''),raw.replace(/\s/gu,''));assert(w.document.querySelector<HTMLButtonElement>('[data-page="1"]')!.hidden);
+  if(width===390){const toggle=w.document.querySelector<HTMLButtonElement>('[data-sheet-expand]')!;assert.equal(toggle.getAttribute('aria-expanded'),'false');toggle.click();assert.equal(w.document.querySelector<HTMLElement>('.panel')!.dataset.detent,'reading');assert.equal(toggle.getAttribute('aria-expanded'),'true');toggle.click();assert.equal(w.document.querySelector<HTMLElement>('.panel')!.dataset.detent,'peek');}
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}}
+});

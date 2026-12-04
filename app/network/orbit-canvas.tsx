@@ -99,8 +99,9 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
-      if(event.data?.type==='cheesecool:supplement'){
+      if(event.data?.type==='cheesecool:supplement'||event.data?.type==='cheesecool:video-transcript'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
+        if(event.data.type==='cheesecool:video-transcript'&&!(item&&(videoDownloadUrl(item)||videoPresence.current[item.id])))return;
         if(item&&(!item.record_type||item.record_type==='web'))setSourceItem({id:item.id,title:item.title,url:item.final_url||item.original_url,video:Boolean(videoDownloadUrl(item)||videoPresence.current[item.id])});
       }
       if(event.data?.type==='cheesecool:edit-title'){

@@ -87,3 +87,21 @@
  .capture-page[data-detail-open=true]{position:fixed;inset:0;z-index:70;height:100dvh;min-height:0;padding-top:env(safe-area-inset-top);background:var(--ui-bg)}
  .capture-page[data-detail-open=true] .reference-library-page .orbit-library-frame{height:calc(100dvh - env(safe-area-inset-top))}
 }
+
+/* One reading and control rhythm across library, settings and capture screens. */
+@media(max-width:650px){
+ html[data-theme] :is(.knowledge-manager,.settings-page){padding-inline:var(--ui-space-6)}
+ html[data-theme] :is(.km-list article,.km-provenance,.admin-card){padding:var(--ui-space-5);border-radius:var(--ui-radius-card)}
+ html[data-theme] .km-list form{display:grid;gap:var(--ui-space-4)}
+ html[data-theme] .km-list form>label{display:grid;gap:var(--ui-space-2);margin:0;font-size:var(--ui-text-label);line-height:1.5;color:var(--ui-body)}
+ html[data-theme] .km-title{font-size:var(--ui-text-section);line-height:1.5;overflow-wrap:anywhere}
+ html[data-theme] .km-domain{margin:8px 0 24px;color:var(--ui-muted);font-size:var(--ui-text-sm)}
+ html[data-theme] :is(.km-list,.settings-page,.capture-review) p{line-height:var(--ui-leading-reading)}
+ html[data-theme] .km-row-actions{margin-top:var(--ui-space-2);gap:var(--ui-space-2)}
+ html[data-theme] .km-row-actions>*{min-height:var(--ui-action-height);border-radius:var(--ui-action-radius)}
+ html[data-theme] :is(.km-row-actions,.km-tabs,.settings-form) button:not(:disabled):active{opacity:.7}
+}
+@media(max-width:650px){
+ html[data-theme] .knowledge-manager .km-list>article:has(form){padding:24px 0;border:0;border-bottom:1px solid var(--ui-line);border-radius:0;background:transparent}
+ html[data-theme] .knowledge-manager .km-list:has(form){gap:8px}
+}

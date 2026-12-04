@@ -101,8 +101,8 @@ test('actual canvas labels fit mobile edges, stay anchored below nodes and keep 
    w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:relation-result',token:'stale',data}}));assert.ok(w.document.querySelector('.detail-viewport')!.textContent!.includes('正在对照'));
    w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:relation-result',token,data}}));assert.ok(w.document.querySelector('.detail-viewport')!.textContent!.includes('共同主题'));
    assert.equal(w.document.querySelector('[data-tab="relations"]')!.getAttribute('aria-pressed'),'true');
-   assert.equal(w.getComputedStyle(w.document.querySelector('.detail-viewport')!).overflow,'clip');
-   assert.ok(w.document.querySelector('[data-page="1"]')!.hasAttribute('hidden')===false,'long explanations paginate');
+   assert.equal(w.getComputedStyle(w.document.querySelector('.detail-viewport')!).overflowY,'auto');
+   assert.ok(w.document.querySelector('[data-page="1"]')!.hasAttribute('hidden'),'long explanations remain in one scrollable reading surface');assert.ok(w.document.querySelector('.detail-viewport')!.textContent!.includes('逐字原文证据，保留来源。'));
    (w.document.querySelector('[data-relation-back]') as HTMLButtonElement).click();assert.ok(w.document.querySelector('[data-evidence]'));
    assert.deepEqual(errors,[]);
   }finally{dom.window.close();}
