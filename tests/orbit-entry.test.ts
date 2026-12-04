@@ -92,10 +92,9 @@ test('mobile explicit reading toggle complements gestures and long text remains 
  }finally{dom.window.close();}}
 });
 
-test('AI copy and sharing keep the current selection, expose only IDs and are available for personal records too',()=>{
- const{dom,w,messages,errors}=fixture(true,390);try{
-  w.eval('payload.nodes[0].record_type="note";show(nodes[0])');const id=w.eval('selected.id'),camera=w.eval('[scale,ox,oy].join()');const share=w.document.querySelector<HTMLButtonElement>('.detail-toolbar [data-share]')!;assert(share);share.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id&&m.mode==='share'));
-  w.document.querySelector<HTMLButtonElement>('[data-more]')!.click();w.document.querySelector<HTMLButtonElement>('[data-copy-ai]')!.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id&&m.mode==='ai'));assert.equal(w.document.querySelector('#detail-more-menu [data-supplement]'),null);
-  assert.equal(w.eval('selected.id'),id);assert.equal(w.eval('[scale,ox,oy].join()'),camera);w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:export-close',id}}));assert.equal(w.document.activeElement,w.document.querySelector('[data-more]'));assert.deepEqual(errors,[]);
- }finally{dom.window.close();}
+test('single-item AI copy is direct, has no share composer, and works for personal records',()=>{
+ const{dom,w,messages,errors}=fixture(true,390);try{w.eval('payload.nodes[0].record_type="note";show(nodes[0])');const id=w.eval('selected.id'),camera=w.eval('[scale,ox,oy].join()');const button=w.document.querySelector<HTMLButtonElement>('.detail-toolbar [data-copy-ai]')!;assert(button);assert.equal(w.document.querySelector('[data-share]'),null);button.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id));assert.equal(w.eval('selected.id'),id);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);}finally{dom.window.close();}
+});
+test('public shared diagrams expose read-only material with copy and original links, without private mutation actions',()=>{
+ const{dom,w,errors}=fixture(true,390);try{w.eval('payload.readOnly=true;payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";payload.nodes[0].attributes={capture_level:"video_description_partial"};show(nodes[0])');for(const selector of ['[data-edit-title]','[data-video-download]','[data-supplement]','[data-source-retry]','[data-video-transcript]'])assert.equal(w.document.querySelector(selector),null,selector);assert(w.document.querySelector('[data-copy-ai]'));assert.deepEqual(errors,[]);}finally{dom.window.close();}
 });

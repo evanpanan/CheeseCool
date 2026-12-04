@@ -1,0 +1,16 @@
+import {randomBytes} from 'node:crypto';
+import {apiUser,apiFailure,jsonBody,bookmarkId,ApiError} from '@/lib/knowledge-api';
+import {collectionRows,collectionGroups,collectionScope,collectionMaterial} from '@/lib/collection-material';
+import {shareService} from '@/lib/collection-shares';
+import {normalizedTag} from '@/lib/bookmark-export';
+import {siteOrigin} from '@/lib/site-metadata';
+export const maxDuration=120;
+export async function GET(request:Request){try{const{db,user}=await apiUser(request),rows=await collectionRows(db,user.id),{data,error}=await db.from('collection_shares').select('id,token,title,item_count,created_at,revoked_at').eq('user_id',user.id).is('revoked_at',null).order('created_at',{ascending:false}).limit(50);if(error)throw error;return Response.json({total:rows.length,groups:collectionGroups(rows),shares:data?.map(share=>({...share,url:(siteOrigin()?.origin||new URL(request.url).origin)+'/s/'+share.token}))},{headers:{'Cache-Control':'private, no-store'}});}catch(e){return apiFailure(e);}}
+export async function POST(request:Request){try{const{db,user}=await apiUser(request,true),body=await jsonBody(request);
+ if(body.operation==='revoke'){const{data,error}=await db.from('collection_shares').update({revoked_at:new Date().toISOString()}).eq('id',bookmarkId(body.id)).eq('user_id',user.id).select('id').maybeSingle();if(error)throw error;if(!data)throw new ApiError(404,'分享不存在');return Response.json({ok:true});}
+ const scope=collectionScope(body.scope,false);if(typeof body.includeNotes!=='boolean')throw new ApiError(400,'分享选项无效');
+ const{count,error:countError}=await db.from('collection_shares').select('id',{count:'exact',head:true}).eq('user_id',user.id).is('revoked_at',null);if(countError)throw countError;if((count||0)>=50)throw new ApiError(429,'请先关闭不再使用的分享链接');
+ const material=await collectionMaterial(db,user.id,scope,body.includeNotes),title=scope.kind==='tag'?(scope.key==='untagged'?'未分类':material.items.flatMap(item=>item.tags).find(tag=>normalizedTag(tag)===scope.key)||scope.key.slice(4)):'我的芝士星群',snapshot={...material,title,createdAt:new Date().toISOString()};if(Buffer.byteLength(JSON.stringify(snapshot))>16*1024*1024)throw new ApiError(413,'这个星群的正文过大，请选择一个组别分享');
+ const token=randomBytes(32).toString('base64url'),{data,error}=await shareService().from('collection_shares').insert({user_id:user.id,token,title,scope,item_count:material.items.length,snapshot}).select('id').single();if(error)throw error;
+ const origin=siteOrigin()?.origin||new URL(request.url).origin;return Response.json({id:data.id,url:origin+'/s/'+token,count:material.items.length},{headers:{'Cache-Control':'private, no-store'}});
+ }catch(e){return apiFailure(e);}}

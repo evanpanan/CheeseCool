@@ -1,7 +1,7 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
 import Link from 'next/link';
-import {BookmarkExport,type ExportTarget} from '../bookmark-export';
+import {CopyAiButton} from '../copy-ai';
 import {KnowledgeChat} from './knowledge-chat';
 import {KnowledgeStudio} from './knowledge-studio';
 import {OperationalStats} from './operational-stats';
@@ -12,7 +12,6 @@ type Detail={bookmark:Bookmark;assets:{id:string;filename:string}[];sources:{id:
 const states:Record<string,string>={queued:'排队中',running:'处理中',waiting:'等待继续',complete:'已完成',failed:'需重试',limited:'读取受限',cancelled:'已取消'};
 async function responseData(response:Response){const data=await response.json();if(!response.ok)throw new Error(data.error||'操作失败');return data;}
 export function KnowledgeManager(){
- const [exportItem,setExportItem]=useState<ExportTarget|null>(null);
  const [tab,setTab]=useState<'library'|'jobs'|'ask'|'studio'>('library'),[trash,setTrash]=useState(false),[page,setPage]=useState(0);
  const [rows,setRows]=useState<Bookmark[]>([]),[jobs,setJobs]=useState<Job[]>([]),[total,setTotal]=useState(0);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(''),[error,setError]=useState(''),[detail,setDetail]=useState<Detail|null>(null);
@@ -53,14 +52,13 @@ export function KnowledgeManager(){
  }catch(e){setError(e instanceof Error?e.message:'导入失败；已成功的条目会保留，可重新导入');}finally{setBusy(false);}}
 
  return <>
-  {exportItem&&<BookmarkExport key={exportItem.id} item={exportItem} candidates={rows.map(row=>({id:row.id,title:row.title}))} initialMode="ai" onClose={()=>setExportItem(null)}/>}
   <header className="km-heading"><div><span className="km-eyebrow"><AiSignal size={18}/>你的知识资产</span><h1>内容管理</h1></div><Link href="/">返回芝士库</Link></header>
   <nav className="km-tabs" aria-label="管理内容">{([['library','收藏'],['jobs','处理任务'],['ask','知识问答'],['studio','记录与分析']] as const).map(([key,label])=><button key={key} aria-pressed={tab===key} onClick={()=>{setTab(key);setError('');}}>{label}</button>)}</nav>
   {error&&<p className="error" role="alert">{error}</p>}{notice&&<p role="status" className="km-notice">{notice}</p>}
   {tab==='library'&&<>
    <div className="km-toolbar"><button aria-pressed={!trash} onClick={()=>{setTrash(false);setPage(0);}}>全部收藏</button><button aria-pressed={trash} onClick={()=>{setTrash(true);setPage(0);}}>回收站</button><span/><button disabled={busy} onClick={exportBackup}>导出备份</button><label className="km-import">导入备份<input type="file" accept="application/json,.json" disabled={busy} onChange={e=>{const f=e.target.files?.[0];if(f)void importBackup(f);e.target.value='';}}/></label></div>
    {!rows.length&&<p className="km-notice">这里还没有收藏</p>}
-   <div className="km-list">{rows.map(row=><article key={row.id}><div className="km-item-heading"><a href={row.original_url} target="_blank" rel="noopener noreferrer" className="km-title">{row.title}</a>{!trash&&<button type="button" className="app-icon-button km-share" aria-label={'复制或分享：'+row.title} title="复制给 AI / 分享" onClick={()=>setExportItem({id:row.id,title:row.title})}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V3m-4 4 4-4 4 4M8 11H5v10h14V11h-3"/></svg></button>}</div><p className="km-domain">{new URL(row.original_url).hostname}</p>
+   <div className="km-list">{rows.map(row=><article key={row.id}><div className="km-item-heading"><a href={row.original_url} target="_blank" rel="noopener noreferrer" className="km-title">{row.title}</a>{!trash&&<CopyAiButton scope={{kind:'items',ids:[row.id]}}/>}</div><p className="km-domain">{new URL(row.original_url).hostname}</p>
     {!trash?<form onSubmit={async e=>{e.preventDefault();const values=new FormData(e.currentTarget);await mutate({operation:'update',id:row.id,title:values.get('title'),tags:String(values.get('tags')).split(/[,，]/),notes:values.get('notes')});}}>
      <label>标题<input name="title" defaultValue={row.title}/></label><label>标签<input name="tags" defaultValue={row.tags.join('，')} placeholder="多个标签用逗号分隔"/></label><label>我的笔记<textarea name="notes" defaultValue={row.notes} maxLength={10000} rows={2}/></label>
      <div className="km-row-actions"><button disabled={busy} type="submit">保存修改</button><button disabled={busy} type="button" onClick={()=>inspect(row.id)}>来源与版本</button><button disabled={busy} type="button" onClick={()=>mutate({operation:'recapture',id:row.id})}>重新采集</button><button disabled={busy} type="button" onClick={()=>mutate({operation:'delete',id:row.id})}>移入回收站</button></div>

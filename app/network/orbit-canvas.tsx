@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import {BookmarkExport,type ExportTarget} from '../bookmark-export';
+import {useReferenceCopy} from '../copy-ai';
+import {exportSourceUrl} from '@/lib/bookmark-export';
+import {loadReference} from '@/lib/copy-reference';
 import {TitleEditor,type RenamedBookmark} from '../title-editor';
 import {SourceEditor,type SourceEditorItem} from '../source-editor';
 import {useRouter} from 'next/navigation';
@@ -27,7 +29,7 @@ type Props = {
 export function OrbitCanvas(props: Props) {
   const router=useRouter();
   const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),sourceDrafts=useRef(new Map<string,string>());
-  const [exportItem,setExportItem]=useState<{item:ExportTarget;candidates:ExportTarget[];mode:'ai'|'share'}|null>(null);
+  const copier=useReferenceCopy();
   const [titleItem,setTitleItem]=useState<{id:string;title:string}|null>(null);
   const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
   const videoPresence=useRef<Record<string,string>>({});
@@ -101,11 +103,9 @@ export function OrbitCanvas(props: Props) {
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
-      if(event.data?.type==='cheesecool:export'&&['ai','share'].includes(event.data.mode)){
-        const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(!item)return;
-        const related=new Set(item.connections.map(connection=>connection.id));
-        const candidates=[...latest.current.graph.nodes].sort((a,b)=>Number(related.has(b.id))-Number(related.has(a.id))).map(node=>({id:node.id,title:node.title}));
-        setExportItem({item:{id:item.id,title:item.detail_title||item.title},candidates,mode:event.data.mode});
+      if(event.data?.type==='cheesecool:copy-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.copy(async()=>url,'原文链接');}
+      if(event.data?.type==='cheesecool:export'){
+        const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item)void copier.copy(()=>loadReference({kind:'items',ids:[item.id]}));
       }
       if(event.data?.type==='cheesecool:supplement'||event.data?.type==='cheesecool:video-transcript'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
@@ -203,7 +203,7 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.selected, props.saved]);
   useEffect(()=>{if(props.selected)inspectVideo(props.selected);},[props.selected,props.graph]);
-  return <>{exportItem&&<BookmarkExport key={'export:'+exportItem.item.id} item={exportItem.item} candidates={exportItem.candidates} initialMode={exportItem.mode} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:export-close',id:exportItem.item.id},'*');setExportItem(null);}}/>}{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{copier.feedback}{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">
