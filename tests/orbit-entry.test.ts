@@ -13,7 +13,7 @@ test('mobile topic picker dismisses after choosing or tapping outside, without c
 test('mobile sheet follows a title drag, settles short gestures and moves between reading, preview and dismissal',()=>{const{dom,w,errors}=fixture(true,390);try{
  w.eval('show(nodes[0]);setSheetDetent("reading")');const panel=w.document.querySelector<HTMLElement>('.panel')!,handle=panel.querySelector<HTMLElement>('.detail-title-row')!;(panel as any).setPointerCapture=()=>{};
  const pointer=(target:Element,type:string,y:number)=>{const event=new w.MouseEvent(type,{bubbles:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});target.dispatchEvent(event);if(type==='pointermove')w.eval('if(sheetStart)sheetStart.velocity=0');};
- pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'translateY(20px)');pointer(panel,'pointerup',120);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
+ pointer(handle,'pointerdown',100);pointer(panel,'pointermove',120);assert.equal(panel.style.transform,'');assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),768);assert.equal(panel.dataset.sheetDragging,'true');pointer(panel,'pointerup',120);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',80);pointer(panel,'pointerup',80);assert.equal(panel.hidden,false);
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',140);pointer(panel,'pointercancel',140);assert.equal(panel.hidden,false);assert.equal(panel.style.transform,'');
  pointer(handle,'pointerdown',100);pointer(panel,'pointermove',220);pointer(panel,'pointerup',220);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek');
@@ -40,12 +40,22 @@ test('mobile original title is visible in scrolling content with no disclosure o
  w.eval('payload.nodes[0].detail_title=__rawTitle;renderPanel()');assert.equal(w.document.querySelector('.detail-source-title'),null);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
 
-test('the half-screen detent is stable regardless of speed; only a panel near the bottom dismisses',()=>{const{dom,w,errors}=fixture(true,390);try{
- const release=(delta:number,velocity:number,y=400,detent='reading')=>w.eval('sheetReleaseDestination('+JSON.stringify(detent)+','+delta+','+velocity+',844,'+y+',true)');
- for(const speed of [0,.2,.8,1.5,4]){assert.equal(release(120,speed),'peek');assert.equal(release(300,speed),'peek');assert.equal(release(100,speed,820),'peek');assert.equal(release(100,speed,500,'peek'),'settle');}
- assert.equal(release(650,0),'close');assert.equal(release(300,0,700,'peek'),'close');assert.equal(release(20,4),'settle');assert.equal(release(-90,-1,400,'peek'),'reading');assert.deepEqual(errors,[]);
+test('sheet release distinguishes a stopped middle detent from a decisive downward flick',()=>{const{dom,w,errors}=fixture(true,390);try{
+ const release=(detent:string,delta:number,velocity:number,height=844)=>w.eval('sheetReleaseDestination('+JSON.stringify(detent)+','+delta+','+velocity+','+height+')');
+ for(const height of [568,667,800,844,932]){
+  const peekHeight=Math.min(height*.58,480),peekTop=height-peekHeight,travel=peekTop-12;
+  for(const speed of [0,.2,.5])assert.equal(release('reading',travel,speed,height),'peek','slowing or stopping at the middle stays open');
+  assert.equal(release('reading',travel,2,height),'close','a continued downward flick can pass through the middle');
+  assert.equal(release('peek',100,0,height),'settle','a small slow pull returns to half screen');
+  assert.equal(release('peek',140,1.8,height),'close');
+  assert.equal(release('reading',20,4,height),'settle','short high-speed noise must not close');
+  assert.equal(release('peek',20,4,height),'settle');
+  assert.equal(release('reading',height-60,0,height),'close');
+  assert.equal(release('reading',height-60,-1,height),'peek','reversing upward cancels the closing intent');
+  assert.equal(release('peek',-90,-1,height),'reading');
+ }
+ assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
-
 
 test('mobile details open half-screen for every node and reopening; desktop keeps its normal layout',()=>{
  for(const width of [320,390,650,768,1280]){
@@ -104,3 +114,18 @@ test('the share arrow opens a constellation share rather than sending an origina
 });
 
 test('sidebar category sharing does not select, navigate, or move the camera',()=>{const{dom,w,messages,errors}=fixture(true,390);try{w.document.querySelector<HTMLButtonElement>('#topics-toggle')!.click();const before=w.eval('[filter,scale,ox,oy,selected?.id].join()');const button=w.document.querySelector<HTMLButtonElement>('[data-share-category="0"]')!;assert(button);const key=w.eval('payload.groups[0].key');button.click();assert(messages.some(m=>m.type==='cheesecool:share-category'&&m.key===key));assert.equal(w.eval('[filter,scale,ox,oy,selected?.id].join()'),before);assert.equal(w.eval('topicsCollapsed'),false);w.eval('payload.readOnly=true;renderFilters()');assert.equal(w.document.querySelector('[data-share-category]'),null);assert.deepEqual(errors,[]);}finally{dom.window.close();}});
+
+test('mobile sheet continuously resizes with the finger and a pause cancels flick projection',()=>{const{dom,w,errors}=fixture(true,390);try{
+ w.eval('show(nodes[0]);setSheetDetent("reading")');const panel=w.document.querySelector<HTMLElement>('.panel')!;(panel as any).setPointerCapture=()=>{};
+ let clock=1000;Object.defineProperty(w.performance,'now',{value:()=>clock});
+ const pointer=(type:string,y:number,advance=0)=>{clock+=advance;const event=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientY:y});Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});(type==='pointerdown'?panel.querySelector('h2')!:panel).dispatchEvent(event);};
+ pointer('pointerdown',100);pointer('pointermove',260,80);assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),628);assert.equal(panel.style.transform,'');
+ pointer('pointermove',424,80);assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),464);pointer('pointerup',424,150);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek','pause at the middle must settle there');assert.equal(panel.dataset.sheetDragging,undefined);
+ pointer('pointerdown',440,200);pointer('pointermove',380,100);assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),524,'dragging upwards increases the actual panel height');pointer('pointerup',380,150);assert.equal(panel.dataset.detent,'reading');
+ pointer('pointerdown',100,200);pointer('pointermove',260,80);pointer('pointermove',424,80);pointer('pointerup',424,5);assert.equal(panel.hidden,true,'the same travel without slowing can dismiss');
+ w.eval('show(nodes[0])');pointer('pointerdown',420,200);pointer('pointermove',440,80);pointer('pointerup',440,150);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek');
+ pointer('pointerdown',440,200);pointer('pointermove',580,70);pointer('pointerup',580,5);assert.equal(panel.hidden,true,'a deliberate half-screen downward flick dismisses');
+ w.eval('show(nodes[0]);setSheetDetent("reading")');pointer('pointerdown',100,200);pointer('pointermove',780,240);pointer('pointermove',720,40);pointer('pointerup',720,5);assert.equal(panel.hidden,false);assert.equal(panel.dataset.detent,'peek','reversing upwards restores the half-screen state instead of closing');
+ w.eval('setSheetDetent("reading")');pointer('pointerdown',100,200);pointer('pointermove',220,100);panel.dispatchEvent(new w.Event('lostpointercapture'));assert.equal(panel.dataset.sheetDragging,undefined);assert.equal(panel.style.transform,'');assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),788);
+ assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}});
