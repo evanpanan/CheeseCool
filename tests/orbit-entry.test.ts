@@ -94,10 +94,13 @@ test('secondary actions stay disclosed, keyboard-accessible, selection-bound and
   toggle.click();w.document.querySelector('canvas')!.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert(menu.hidden);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
-test('mobile explicit reading toggle complements gestures and long text remains in one scroll surface on desktop too',()=>{
+test('mobile sheets use gestures without close or detent buttons while desktop retains closing and continuous reading',()=>{
  for(const width of [390,1280]){const{dom,w,errors}=fixture(true,width);try{
   const raw='完整的正文内容，不应被拆成多个翻页。'.repeat(80);(w as any).__text=raw;w.eval('payload.nodes[0].ai_summary=__text;show(nodes[0])');assert.equal(w.document.querySelector('.detail-page-text')!.textContent!.replace(/\s/gu,''),raw.replace(/\s/gu,''));assert(w.document.querySelector<HTMLButtonElement>('[data-page="1"]')!.hidden);
-  if(width===390){const toggle=w.document.querySelector<HTMLButtonElement>('[data-sheet-expand]')!;assert.equal(toggle.getAttribute('aria-expanded'),'false');toggle.click();assert.equal(w.document.querySelector<HTMLElement>('.panel')!.dataset.detent,'reading');assert.equal(toggle.getAttribute('aria-expanded'),'true');toggle.click();assert.equal(w.document.querySelector<HTMLElement>('.panel')!.dataset.detent,'peek');}
+  const panel=w.document.querySelector<HTMLElement>('.panel')!;
+  assert.equal(panel.querySelector('[data-sheet-expand]'),null);
+  if(width===390){assert.equal(panel.querySelector('[data-close]'),null);w.eval('setSheetDetent("reading");renderPanel()');assert.equal(panel.querySelector('[data-close]'),null);assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(!/展开阅读|收起详情/.test(panel.textContent!));assert(panel.querySelector('[data-share-neighborhood]'));assert(panel.querySelector('[data-edit-title]'));}
+  else{panel.querySelector<HTMLButtonElement>('[data-close]')!.click();assert.equal(panel.hidden,true);}
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}}
 });
@@ -129,3 +132,5 @@ test('mobile sheet continuously resizes with the finger and a pause cancels flic
  w.eval('setSheetDetent("reading")');pointer('pointerdown',100,200);pointer('pointermove',220,100);panel.dispatchEvent(new w.Event('lostpointercapture'));assert.equal(panel.dataset.sheetDragging,undefined);assert.equal(panel.style.transform,'');assert.equal(parseFloat(panel.style.getPropertyValue('--detail-height')),788);
  assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
+
+test('mobile-only detail controls stay absent on public shares and restore after a desktop resize',()=>{for(const width of[320,390,650]){const{dom,w,errors}=fixture(true,width);try{w.eval('payload.readOnly=true;show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!;assert.equal(panel.querySelector('[data-close]'),null);assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(panel.querySelector('[data-share-neighborhood]'));w.eval('setSheetDetent("reading");renderPanel()');assert.equal(panel.querySelector('[data-close]'),null);w.eval('w=1024;renderPanel()');assert(panel.querySelector('[data-close]'));w.eval('w=390;renderPanel()');assert.equal(panel.querySelector('[data-close]'),null);assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert.deepEqual(errors,[]);}finally{dom.window.close();}}});
