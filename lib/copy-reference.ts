@@ -7,3 +7,5 @@ export async function copyReference(load:()=>Promise<string>){
  }catch(error){const text=await get();return{ok:false as const,text,error};}
 }
 export async function loadReference(scope:unknown){const response=await fetch('/api/bookmark-export',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope})});const data=await response.json();if(!response.ok||typeof data.text!=='string')throw Error(data.error||'资料读取失败，请重试');return data.text;}
+/** Search and canvas limits are presentation only; resolve public nodes on the server. */
+export async function loadSharedReference(token:string,node:string){const response=await fetch('/api/collection-shares/'+encodeURIComponent(token)+'/reference?node='+encodeURIComponent(node),{cache:'no-store'});const data=await response.json();if(!response.ok||typeof data.text!=='string')throw Error(data.error||'资料读取失败，请重试');return data.text;}

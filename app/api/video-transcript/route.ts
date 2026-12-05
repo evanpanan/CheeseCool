@@ -30,8 +30,12 @@ export async function POST(request:Request){try{
   if(typeof created.id!=='string'||!created.id||created.id.length>4096)throw new ApiError(502,'轻影未返回有效任务编号');
   task.task_id=created.id;const saved=await service.from('video_transcriptions').update({task_id:created.id}).eq('id',task.id).eq('user_id',user.id);if(saved.error)throw saved.error;
  }
- const raw=await transcriptionRequest(body.operation==='cancel'?'DELETE':'GET',{task:task.task_id},request.signal),result=normalizeTranscript(raw);
- const saved=await service.from('video_transcriptions').update({task_result:result,finished_at:transcriptFinished(result)?new Date().toISOString():null}).eq('id',task.id).eq('user_id',user.id).is('finished_at',null);if(saved.error)throw saved.error;
+ let raw;try{raw=await transcriptionRequest(body.operation==='cancel'?'DELETE':'GET',{task:task.task_id},request.signal);}catch(error){
+  if(cached?.text)return Response.json({...cached,status:'failed',coverage:'partial',error:(error instanceof ApiError?error.message:'原任务查询暂未完成')+'；已保留部分文案，可继续查询原任务'},{headers:{'Cache-Control':'private, no-store'}});
+  throw error;
+ }
+ const result=normalizeTranscript(raw);
+ const saved=await service.rpc('save_video_transcription_result',{record_id:task.id,owner_id:user.id,result});if(saved.error)throw saved.error;
  const latest=await read();if(latest.error)throw latest.error;
  return Response.json(latest.data?.task_result||result,{headers:{'Cache-Control':'private, no-store'}});
  }catch(error){return apiFailure(error);}}
