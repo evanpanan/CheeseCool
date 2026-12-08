@@ -42,7 +42,7 @@ export function CollectionSharePanel({onClose,selection}:{onClose:()=>void;selec
  useEffect(()=>{if(manual){manualField.current?.focus();manualField.current?.select();}},[manual]);
  function selectTab(next:'people'|'ai'|'manage'){setRecipient(next);setConfirm(null);setManual('');setNotice('');setScopeOpen(false);if(data)setError('');if(scroll.current)scroll.current.scrollTop=0;}
  function choose(next:string){setKey(next);setUrl('');setNotice('');setError('');setPreview(false);setScopeOpen(false);scopeTrigger.current?.focus({preventScroll:true});}
- async function copyUrl(value=url){try{await navigator.clipboard.writeText(value);if(alive.current){setCopiedUrl(value);setNotice('链接已复制');}}catch{if(!alive.current)return;if(value===url){urlField.current?.focus();urlField.current?.select();}else setManual(value);setNotice('请长按或使用快捷键复制链接');}}
+ async function copyUrl(value=url){setManual('');setCopiedUrl('');setNotice('');try{await navigator.clipboard.writeText(value);if(alive.current){setManual('');setCopiedUrl(value);setNotice('链接已复制');}}catch{if(!alive.current)return;const field=urlField.current;if(field?.isConnected&&field.value===value){field.focus();field.select();}else setManual(value);setNotice('请长按或使用快捷键复制链接');}}
  async function create(){
   if(locked.current)return;locked.current=true;setBusy(true);setOperation('create');setError('');setNotice('');
   try{const r=await fetch('/api/collection-shares',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope,includeNotes:notes})}),d=await r.json();if(!r.ok)throw Error(d.error||'创建失败，请重试');if(alive.current){setUrl(d.url);void reload().catch(()=>{if(alive.current)setNotice('链接已创建，管理列表稍后更新');});}}
@@ -51,7 +51,7 @@ export function CollectionSharePanel({onClose,selection}:{onClose:()=>void;selec
  }
  async function revoke(share:SharedLink){
   if(locked.current)return;locked.current=true;setBusy(true);setOperation('revoke');setError('');
-  try{const r=await fetch('/api/collection-shares',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'revoke',id:share.id})}),d=await r.json();if(!r.ok)throw Error(d.error||'停用失败，请重试');if(alive.current){if(url===share.url)setUrl('');setData(old=>old?{...old,shares:old.shares.filter(s=>s.id!==share.id)}:old);setConfirm(null);setNotice('链接已停用');}}
+  try{const r=await fetch('/api/collection-shares',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operation:'revoke',id:share.id})}),d=await r.json();if(!r.ok)throw Error(d.error||'停用失败，请重试');if(alive.current){if(url===share.url)setUrl('');setManual(old=>old===share.url?'':old);setCopiedUrl(old=>old===share.url?'':old);setData(old=>old?{...old,shares:old.shares.filter(s=>s.id!==share.id)}:old);setConfirm(null);setNotice('链接已停用');}}
   catch(e){if(alive.current)setError(e instanceof Error?e.message:'停用失败，请重试');}
   finally{locked.current=false;if(alive.current){setBusy(false);setOperation(null);}}
  }
@@ -79,7 +79,7 @@ export function CollectionSharePanel({onClose,selection}:{onClose:()=>void;selec
     {manual&&<input ref={manualField} className="collection-manual-link" aria-label="手动复制分享链接" value={manual} readOnly onFocus={e=>e.currentTarget.select()}/>}
     {loading&&!data&&(!selection||recipient==='manage')&&<p className="collection-loading" role="status">{recipient==='manage'?'正在读取分享链接…':'正在读取芝士…'}</p>}
     {error&&<div className="collection-error" role="alert"><p>{error}</p>{!data&&<button type="button" onClick={()=>{setError('');void reload().catch(e=>setError(e.message));}}>重新读取</button>}</div>}
-    <p className="collection-notice" role="status">{notice==='链接已复制'&&copiedUrl===url?'':notice}</p>
+    <p className="collection-notice" role="status">{recipient==='people'&&notice==='链接已复制'&&copiedUrl===url?'':notice}</p>
    </div>
    {recipient!=='manage'&&<footer>{recipient==='people'&&<p>对方无需登录即可浏览，也能收藏到自己的芝士库</p>}{recipient==='ai'?<CopyAiButton scope={scope} className="app-action collection-primary"/>:<button type="button" className="app-action collection-primary" data-emphasis="primary" disabled={!count||busy} aria-busy={busy} onClick={()=>void (url?shareHumanLink(url,title||'芝士星群',navigator.share?.bind(navigator),copyUrl):create())}><Glyph name={busy?'spinner':url?'share':'link'}/>{busy?(operation==='revoke'?'正在停用链接…':'正在生成链接…'):url?'分享链接':'创建分享链接'}</button>}</footer>}
   </section>

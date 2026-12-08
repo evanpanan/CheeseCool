@@ -1,8 +1,8 @@
 import test from'node:test';import assert from'node:assert/strict';import{build}from'esbuild';import{JSDOM,VirtualConsole}from'jsdom';
 const bundle=build({stdin:{contents:`import React from'react';import{createRoot}from'react-dom/client';import{CollectionSharePanel}from'./app/collection-share-panel';import{setShareCategories}from'./lib/share-categories';if(window.__categories)setShareCategories(window.__categories);createRoot(document.getElementById('root')).render(<CollectionSharePanel onClose={()=>window.__closed=true} selection={window.__selection}/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'iife',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'}});
-async function fixture(options:{selection?:boolean;history?:boolean;failLoad?:boolean;failCreate?:boolean;hold?:boolean;categories?:boolean}={}){
- const calls:any[]=[],copies:string[]=[],errors:string[]=[],state={closed:false,failLoad:options.failLoad,failCreate:options.failCreate,hold:options.hold,release:()=>{},shares:options.history?[{id:'old',url:'https://cheese.test/s/old',title:'以前分享的星群',item_count:9,revoked_at:null}]:[]as any[]};const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
- const dom=new JSDOM('<div id="root"></div>',{url:'https://cheese.test',runScripts:'dangerously',virtualConsole:vc,beforeParse(w){if(options.categories)(w as any).__categories=[{scope:{kind:'category',key:'tag:设计',ids:['a','b'],links:[]},title:'设计',count:2,items:[{id:'a',title:'分类第一条'},{id:'b',title:'分类第二条'}]}];if(options.selection)(w as any).__selection={scope:{kind:'neighborhood',id:'root',ids:['root','neighbor'],links:[{source:'root',target:'neighbor',score:.8,kind:'semantic'}]},title:'中心芝士',count:2,items:[{id:'root',title:'中心芝士'},{id:'neighbor',title:'直接关联'}]};w.matchMedia=()=>({matches:false})as any;Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async(text:string)=>{copies.push(text);}}});w.fetch=(async(url,init)=>{const body=init?.body?JSON.parse(String(init.body)):null;calls.push({url,body});if(String(url).includes('bookmark-export'))return Response.json({text:'完整资料\n正文：完整的已保存内容'});if(body?.operation==='revoke'){state.shares=state.shares.filter(s=>s.id!==body.id);return Response.json({ok:true});}if(init?.method==='POST'){if(state.failCreate){state.failCreate=false;return Response.json({error:'暂时无法生成链接，请重试'},{status:503});}if(state.hold)await new Promise<void>(r=>{state.release=r;state.hold=false;});const share={id:'new',url:'https://cheese.test/s/new',title:'刚创建的星群',item_count:body.scope.kind==='all'?100:2,revoked_at:null};state.shares.push(share);return Response.json({url:share.url,count:share.item_count});}if(state.failLoad){state.failLoad=false;return Response.json({error:'暂时无法读取星群'},{status:503});}return Response.json({total:100,groups:[{key:'tag:设计',label:'设计',count:12}],shares:state.shares});})as typeof fetch;}});
+async function fixture(options:{selection?:boolean;history?:boolean;failLoad?:boolean;failCreate?:boolean;hold?:boolean;categories?:boolean;denyClipboard?:boolean;missingClipboard?:boolean;failRevoke?:boolean}={}){
+ const calls:any[]=[],copies:string[]=[],errors:string[]=[],state={closed:false,failLoad:options.failLoad,failCreate:options.failCreate,hold:options.hold,denyClipboard:options.denyClipboard,failRevoke:options.failRevoke,release:()=>{},shares:options.history?[{id:'old',url:'https://cheese.test/s/old',title:'以前分享的星群',item_count:9,revoked_at:null}]:[]as any[]};const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://cheese.test',runScripts:'dangerously',virtualConsole:vc,beforeParse(w){if(options.categories)(w as any).__categories=[{scope:{kind:'category',key:'tag:设计',ids:['a','b'],links:[]},title:'设计',count:2,items:[{id:'a',title:'分类第一条'},{id:'b',title:'分类第二条'}]}];if(options.selection)(w as any).__selection={scope:{kind:'neighborhood',id:'root',ids:['root','neighbor'],links:[{source:'root',target:'neighbor',score:.8,kind:'semantic'}]},title:'中心芝士',count:2,items:[{id:'root',title:'中心芝士'},{id:'neighbor',title:'直接关联'}]};w.matchMedia=()=>({matches:false})as any;Object.defineProperty(w.navigator,'clipboard',{value:options.missingClipboard?undefined:{writeText:async(text:string)=>{if(state.denyClipboard)throw new w.DOMException('Permission denied','NotAllowedError');copies.push(text);}}});w.fetch=(async(url,init)=>{const body=init?.body?JSON.parse(String(init.body)):null;calls.push({url,body});if(String(url).includes('bookmark-export'))return Response.json({text:'完整资料\n正文：完整的已保存内容'});if(body?.operation==='revoke'){if(state.failRevoke){state.failRevoke=false;return Response.json({error:'停用失败，请重试'},{status:503});}state.shares=state.shares.filter(s=>s.id!==body.id);return Response.json({ok:true});}if(init?.method==='POST'){if(state.failCreate){state.failCreate=false;return Response.json({error:'暂时无法生成链接，请重试'},{status:503});}if(state.hold)await new Promise<void>(r=>{state.release=r;state.hold=false;});const share={id:'new',url:'https://cheese.test/s/new',title:'刚创建的星群',item_count:body.scope.kind==='all'?100:2,revoked_at:null};state.shares.push(share);return Response.json({url:share.url,count:share.item_count});}if(state.failLoad){state.failLoad=false;return Response.json({error:'暂时无法读取星群'},{status:503});}return Response.json({total:100,groups:[{key:'tag:设计',label:'设计',count:12}],shares:state.shares});})as typeof fetch;}});
  const w=dom.window;w.eval((await bundle).outputFiles[0].text);async function wait(check:()=>boolean){for(let i=0;i<150;i++){if(check())return;await new Promise(r=>setTimeout(r,10));}throw Error('sharing did not settle: '+errors.join()+w.document.body.textContent);}
  await wait(()=>!!w.document.querySelector('[role=dialog]'));const primary=()=>w.document.querySelector<HTMLButtonElement>('footer button')!,click=async(selector:string)=>{w.document.querySelector<HTMLButtonElement>(selector)!.click();await new Promise(r=>setTimeout(r,10));};return{dom,w,calls,copies,state,errors,wait,primary,click};
 }
@@ -16,3 +16,82 @@ test('loading and generation failures are recoverable, note choices persist, and
 test('the top-level picker uses the sidebar category membership rather than broader shared-tag counts',async()=>{const h=await fixture({categories:true});try{await h.wait(()=>!h.primary().disabled);await h.click('.collection-section-label button');const option=[...h.w.document.querySelectorAll<HTMLButtonElement>('.collection-scope-list button')].find(b=>b.textContent!.includes('设计'))!;assert.match(option.textContent!,/2 条/);assert(!option.textContent!.includes('12 条'));option.click();await h.wait(()=>h.w.document.querySelector('.collection-scope-card')!.textContent!.includes('2 条芝士'));await h.click('.collection-selection-items button');assert.match(h.w.document.querySelector('.collection-selection-items ul')!.textContent!,/分类第二条/);h.primary().click();await h.wait(()=>h.calls.some(c=>c.body?.scope?.kind==='category'));const body=h.calls.find(c=>c.body?.scope?.kind==='category')!.body;assert.equal(body.scope.key,'tag:设计');assert.deepEqual(body.scope.ids,['a','b']);}finally{h.dom.window.close();}});
 
 test('management tabs support keyboard navigation, preserve creation choices and show a useful empty state',async()=>{const h=await fixture({selection:true});try{await h.wait(()=>!h.primary().disabled);await h.click('[role=switch]');const tabs=[...h.w.document.querySelectorAll<HTMLButtonElement>('[role=tab]')];assert.equal(tabs.length,3);tabs[0].focus();tabs[0].dispatchEvent(new h.w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));await h.wait(()=>!!h.w.document.querySelector('.collection-management-empty'));assert.equal(h.w.document.activeElement,tabs[2]);assert.equal(tabs[2].getAttribute('aria-selected'),'true');assert.equal(tabs[2].tabIndex,0);assert.equal(tabs[0].tabIndex,-1);assert.equal(h.w.document.querySelector('[role=tabpanel]')!.getAttribute('aria-labelledby'),tabs[2].id);assert.equal(h.w.document.querySelector('footer'),null);await h.click('.collection-management-empty button');await h.wait(()=>!!h.w.document.querySelector('[role=switch]'));assert.equal(h.w.document.querySelector('[role=switch]')!.getAttribute('aria-checked'),'true');assert.match(h.w.document.querySelector('.collection-scope-card')!.textContent!,/中心芝士/);tabs[0].focus();tabs[0].dispatchEvent(new h.w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true,cancelable:true}));await h.wait(()=>h.primary().textContent==='复制给 AI');assert.equal(h.w.document.activeElement,tabs[1]);assert.equal(h.w.document.querySelector('.collection-management'),null);assert.deepEqual(h.errors,[]);}finally{h.dom.window.close();}});
+
+
+test('denied copying of the current link selects the rendered creation field and a later success clears the fallback notice',async()=>{
+ const h=await fixture({denyClipboard:true});try{
+  await h.wait(()=>!h.primary().disabled);h.primary().click();
+  await h.wait(()=>!!h.w.document.querySelector('.collection-created input'));
+  const field=h.w.document.querySelector<HTMLInputElement>('[aria-label="分享链接"]')!;
+  await h.click('[aria-label="复制链接"]');
+  await h.wait(()=>h.w.document.querySelector('.collection-notice')!.textContent!.includes('请长按'));
+  assert.equal(h.w.document.activeElement,field);assert.equal(field.selectionStart,0);assert.equal(field.selectionEnd,field.value.length);
+  assert.equal(h.w.document.querySelector('.collection-manual-link'),null);assert.equal(h.copies.length,0);
+  assert.match(h.w.document.querySelector('.collection-created-heading')!.textContent!,/链接已就绪/);
+  h.state.denyClipboard=false;await h.click('[aria-label="复制链接"]');
+  await h.wait(()=>h.w.document.querySelector('.collection-created-heading')!.textContent!.includes('链接已复制'));
+  assert.equal(h.w.document.querySelector('.collection-notice')!.textContent,'');assert.deepEqual(h.copies,['https://cheese.test/s/new']);
+ }finally{h.dom.window.close();}
+});
+
+for(const missingClipboard of [false,true])test(`management copying the just-created link has a focused fallback and visible success notice (clipboard missing: ${missingClipboard})`,async()=>{
+ const h=await fixture({denyClipboard:true,missingClipboard});try{
+  await h.wait(()=>!h.primary().disabled);h.primary().click();
+  await h.wait(()=>!!h.w.document.querySelector('.collection-created input'));
+  await h.click('[role=tab]:nth-child(3)');
+  assert.equal(h.w.document.querySelector('[aria-label="分享链接"]'),null);
+  await h.click('[aria-label="复制链接：刚创建的星群"]');
+  await h.wait(()=>!!h.w.document.querySelector('.collection-manual-link'));
+  const field=h.w.document.querySelector<HTMLInputElement>('.collection-manual-link')!;
+  assert.equal(field.value,'https://cheese.test/s/new');assert.equal(h.w.document.activeElement,field);
+  assert.equal(field.selectionStart,0);assert.equal(field.selectionEnd,field.value.length);
+  assert.match(h.w.document.querySelector('.collection-notice')!.textContent!,/请长按/);assert.equal(h.copies.length,0);
+  if(!missingClipboard){
+   h.state.denyClipboard=false;await h.click('[aria-label="复制链接：刚创建的星群"]');
+   await h.wait(()=>h.w.document.querySelector('.collection-notice')!.textContent==='链接已复制');
+   assert.equal(h.w.document.querySelector('.collection-manual-link'),null);assert.deepEqual(h.copies,['https://cheese.test/s/new']);
+   h.state.denyClipboard=true;await h.click('[aria-label="复制链接：刚创建的星群"]');
+   await h.wait(()=>!!h.w.document.querySelector('.collection-manual-link'));
+   assert.match(h.w.document.querySelector('.collection-notice')!.textContent!,/请长按/);
+  }
+  await h.click('[aria-label="停用链接：刚创建的星群"]');await h.click('.collection-revoke button:last-child');
+  await h.wait(()=>h.w.document.querySelector('.collection-notice')!.textContent==='链接已停用');
+  assert.equal(h.w.document.querySelector('.collection-manual-link'),null);
+  assert.equal(h.w.document.querySelector('.collection-existing'),null);
+  await h.click('[role=tab]:first-child');assert.equal(h.w.document.querySelector('.collection-created'),null);
+  assert.equal(h.primary().textContent,'创建分享链接');assert.equal(h.w.document.querySelectorAll('[role=tab]').length,3);assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});
+
+test('historical link fallback retains the exact URL on failed revocation and clears it only after successful revocation',async()=>{
+ const h=await fixture({history:true,denyClipboard:true,failRevoke:true});try{
+  await h.wait(()=>!h.primary().disabled);await h.click('[role=tab]:nth-child(3)');
+  await h.click('[aria-label="复制链接：以前分享的星群"]');
+  await h.wait(()=>!!h.w.document.querySelector('.collection-manual-link'));
+  const field=h.w.document.querySelector<HTMLInputElement>('.collection-manual-link')!;
+  assert.equal(field.value,'https://cheese.test/s/old');assert.equal(h.w.document.activeElement,field);
+  assert.equal(field.selectionEnd,field.value.length);assert.match(h.w.document.querySelector('.collection-notice')!.textContent!,/请长按/);
+  await h.click('[aria-label="停用链接：以前分享的星群"]');await h.click('.collection-revoke button:last-child');
+  await h.wait(()=>!!h.w.document.querySelector('[role=alert]'));
+  assert.equal(h.w.document.querySelector<HTMLInputElement>('.collection-manual-link')!.value,field.value);
+  assert(h.w.document.querySelector('.collection-history-row'));
+  await h.click('.collection-revoke button:last-child');
+  await h.wait(()=>h.w.document.querySelector('.collection-notice')!.textContent==='链接已停用');
+  assert.equal(h.w.document.querySelector('.collection-manual-link'),null);assert.equal(h.w.document.querySelector('.collection-history-row'),null);
+  assert.equal(h.w.document.querySelector('[role=alert]'),null);assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});
+
+test('successful management copies announce both current and historical URLs without relying on the hidden creation card',async()=>{
+ const h=await fixture({history:true});try{
+  await h.wait(()=>!h.primary().disabled);h.primary().click();
+  await h.wait(()=>!!h.w.document.querySelector('.collection-created input'));
+  await h.click('[role=tab]:nth-child(3)');
+  for(const title of ['刚创建的星群','以前分享的星群']){
+   await h.click(`[aria-label="复制链接：${title}"]`);
+   await h.wait(()=>h.w.document.querySelector('.collection-notice')!.textContent==='链接已复制');
+   assert.equal(h.w.document.querySelector('.collection-created'),null);assert.equal(h.w.document.querySelector('.collection-manual-link'),null);
+  }
+  assert.deepEqual(h.copies,['https://cheese.test/s/new','https://cheese.test/s/old']);assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});
