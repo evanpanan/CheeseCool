@@ -1,3 +1,4 @@
+import {bookmarkMatchIndex} from './bookmark-search';
 /** Evidence from the same saved fields and expanded terms used by bookmark search.
  * These private previews belong to the search session, never the public graph snapshot. */
 export type SearchMatch={kind:'keyword'|'partial'|'expanded'|'semantic'|'candidate';field:string;term:string;excerpt:string;start:number;end:number;label:string};
@@ -7,7 +8,7 @@ export function explainSearchMatch(row:Source,query:string,expandedQuery:string,
  const terms=[...new Set(expandedQuery.toLowerCase().slice(0,240).split(/[\s\p{P}]+/u).filter(t=>Array.from(t).length>1||/^[\u3400-\u4dbf\u4e00-\u9fff]$/u.test(t)))];
  const fields:[string,string][]=[['标题',row.title],['标签',(row.tags||[]).join(' ')],['摘要',row.ai_summary??row.summary??''],['正文',row.content||''],['个人笔记',row.notes||''],['来源链接',row.canonical_url||'']];
  const matches=fields.flatMap(([field,text],order)=>terms.flatMap(term=>{
-  const index=text.toLowerCase().indexOf(term);if(index<0)return[];
+  const index=bookmarkMatchIndex(text,term);if(index<0)return[];
   const kind=term===original?'keyword':original.includes(term)?'partial':'expanded';
   return[{field,text,term,index,kind:kind as SearchMatch['kind'],order,priority:kind==='keyword'?0:kind==='partial'?1:2}];
  })).sort((a,b)=>a.priority-b.priority||b.term.length-a.term.length||a.order-b.order);

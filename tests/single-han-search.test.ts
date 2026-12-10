@@ -9,7 +9,7 @@ test('SQL single-character recall fixes the reported title, finds body/tags/note
  const db=new PGlite({extensions:{vector}}),owner='00000000-0000-0000-0000-000000000021',other='00000000-0000-0000-0000-000000000022';
  try{
   await db.exec(`create role authenticated;create role anon;create role service_role bypassrls;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as 'select nullif(current_setting(''request.jwt.claim.sub'',true),'''')::uuid';grant usage on schema auth to authenticated,service_role;insert into auth.users values('${owner}'),('${other}');`);
-  for(const f of (await readdir('supabase/migrations')).filter(f=>f.endsWith('.sql')&&f!==migration).sort())await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
+  for(const f of (await readdir('supabase/migrations')).filter(f=>f.endsWith('.sql')&&f<migration).sort())await db.exec(await readFile('supabase/migrations/'+f,'utf8'));
   const chosen:string[]=[];
   for(const [i,row]of[{title:'为什么牛只吃草就能长出一身肌肉呢？ #科普'},{title:'正文命中',content:'牛是反刍动物'},{title:'标签命中',tags:['牛科动物']},{title:'笔记命中',notes:'关于牛的记录'},{title:'无关文章'},{title:'牛的其他用户',user:other},{title:'牛的已删除资料',deleted:true},{title:'GPU 技术'}].entries()){
    const r=await db.query<{id:string}>("insert into bookmarks(user_id,original_url,canonical_url,platform,title,content,tags,notes,deleted_at)values($1,$2,$2,'web',$3,$4,$5,$6,$7) returning id",[row.user||owner,'https://example.org/han/'+i,row.title,row.content||'',row.tags||[],row.notes||'',row.deleted?new Date().toISOString():null]);if(i<4)chosen.push(r.rows[0].id);

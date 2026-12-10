@@ -6,7 +6,7 @@ import { after } from 'next/server';
 import { database } from '@/lib/supabase';
 import { canonical, identify, pastedUrl } from '@/lib/urls';
 import {explainSearchMatch,type SearchMatch} from '@/lib/search-match';
-import { expandRetrievalQuery } from '@/lib/knowledge-retrieval';
+import {bookmarkSearchQuery} from '@/lib/bookmark-search';
 import { embed } from '@/lib/ai';
 import { siteAiConfig } from '@/lib/site-ai';
 
@@ -91,7 +91,7 @@ export async function submitWorkspace(_state: WorkspaceResult, form: FormData): 
   const db = await authenticated();
   const config = await siteAiConfig().catch(() => null);
   const vector = config?.embedding ? await embed(query, config.embedding).catch(() => null) : null;
-  const expandedQuery=expandRetrievalQuery(query);
+  const expandedQuery=bookmarkSearchQuery(query);
   const { data, error } = await db.rpc('search_bookmarks_v2', {
     query_text: expandedQuery, query_embedding: vector ? JSON.stringify(vector) : null, query_space:config?.embedding?.space||'openai:text-embedding-3-small:1536',
   });
