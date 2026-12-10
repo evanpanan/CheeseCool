@@ -15,7 +15,7 @@ export function CaptureShell({ account, children }: { account: AccountMenuProps;
   const [detailOpen,setDetailOpen]=useState(false);
   useEffect(()=>{
     const stopViewport=trackWorkspaceViewport(window,document);
-    const select=(event:MessageEvent)=>{if(event.data?.type==='cheesecool:select'&&[...document.querySelectorAll('iframe')].some(frame=>frame.contentWindow===event.source))setDetailOpen(Boolean(event.data.id));};
+    const select=(event:MessageEvent)=>{if(event.data?.type==='cheesecool:select'&&[...document.querySelectorAll('iframe')].some(frame=>frame.contentWindow===event.source))setDetailOpen(Boolean(event.data.id||event.data.search));};
     window.addEventListener('message',select);
     return()=>{stopViewport();window.removeEventListener('message',select);};
   },[]);
@@ -31,7 +31,7 @@ export function CaptureShell({ account, children }: { account: AccountMenuProps;
   const onResult = useCallback((result: WorkspaceResult) => {
     if (result.kind === 'search') {
       setFocusTarget(null);
-      setSearch({ query: result.query!, bookmarks: result.bookmarks ?? [], edges: result.edges ?? [] });
+      setSearch({ query: result.query!, bookmarks: result.bookmarks ?? [], edges: result.edges ?? [],searchReasons:result.searchReasons??{} });
     } else if (result.id) {
       setSearch(null);
       setSavedBookmark({ id: result.id, event: ++sequence.current });
@@ -41,7 +41,7 @@ export function CaptureShell({ account, children }: { account: AccountMenuProps;
 
   return <WorkspaceActivity value={{ composing, savedBookmark, search, clearSearch,catalog,publishCatalog,focusTarget,locateBookmark }}>
     <WorkspaceHeader account={account} workspace/>
-    <main className="cheese-workspace capture-page" data-view="graph" data-detail-open={detailOpen}>
+    <main className="cheese-workspace capture-page" data-view="graph" data-detail-open={detailOpen} data-search-open={Boolean(search)}>
       <div className="workspace-composer" onFocusCapture={() => setComposing(true)}
         onBlurCapture={event => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setComposing(false);

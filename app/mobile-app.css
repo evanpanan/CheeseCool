@@ -105,3 +105,12 @@
  html[data-theme] .knowledge-manager .km-list>article:has(form){padding:24px 0;border:0;border-bottom:1px solid var(--ui-line);border-radius:0;background:transparent}
  html[data-theme] .knowledge-manager .km-list:has(form){gap:8px}
 }
+
+/* Search keeps its query reachable above the result sheet, including after blur. */
+@media(max-width:650px){
+ .capture-page[data-search-open=true] .workspace-composer,.capture-page[data-search-open=true] .workspace-composer:has(.unified-input[data-expanded=false]){top:calc(10px + env(safe-area-inset-top));opacity:1;translate:0;pointer-events:auto;visibility:visible}
+ .capture-page[data-search-open=true] .reference-library-page{padding-top:80px}
+ .capture-page[data-search-open=true] .reference-library-page .orbit-library-frame{height:calc(100dvh - 80px - env(safe-area-inset-top))}
+ .capture-page[data-search-open=true] .workspace-command-panel{top:calc(100% + 10px);bottom:auto}
+ .capture-page[data-search-open=true] .capture-feedback{display:none}
+}

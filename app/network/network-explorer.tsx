@@ -14,7 +14,7 @@ const emptyHeadlines = ['让第一个灵感落在这里', '把好东西都存起
 export function NetworkExplorer({ bookmarks, edges }: {
   bookmarks: NetworkBookmark[]; edges: NetworkEdge[]; relationMessage?: string;
 }) {
-  const { composing, savedBookmark, search,focusTarget,publishCatalog } = useWorkspaceActivity();
+  const { composing, savedBookmark, search,clearSearch,focusTarget,publishCatalog } = useWorkspaceActivity();
   const night = useAppearance() === 'dark';
   const [selected, setSelected] = useState('');
   const [renamed,setRenamed]=useState<Record<string,{title:string;title_edited_at:string}>>({});
@@ -50,7 +50,7 @@ export function NetworkExplorer({ bookmarks, edges }: {
   }
 
   return <section className="reference-library-page" aria-label="芝士库">
-    <OrbitCanvas graph={graph} night={night} query={search?.query ?? ''}
+    <OrbitCanvas graph={graph} night={night} query={search?.query ?? ''} searchIds={search?.bookmarks.map(n=>n.id)??null} onClearSearch={clearSearch} searchReasons={search?.searchReasons}
       selected={selected} saved={savedBookmark} onRename={item=>setRenamed(current=>({...current,[item.id]:{title:item.title,title_edited_at:item.title_edited_at}}))} onSelect={id => { if (!id || graph.nodes.some(node => node.id === id)) setSelected(id); }}/>
   </section>;
 }

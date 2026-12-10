@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { database } from '@/lib/supabase';
 import { canonical, identify, pastedUrl } from '@/lib/urls';
+import {explainSearchMatch,type SearchMatch} from '@/lib/search-match';
 import { expandRetrievalQuery } from '@/lib/knowledge-retrieval';
 import { embed } from '@/lib/ai';
 import { siteAiConfig } from '@/lib/site-ai';
@@ -72,6 +73,7 @@ export type WorkspaceResult = {
   error?: string;
   query?: string;
   searchMode?: 'semantic' | 'keyword';
+  searchReasons?:Record<string,SearchMatch>;
   bookmarks?: import('@/lib/knowledge-network').NetworkBookmark[];
   edges?: import('@/lib/knowledge-network').NetworkEdge[];
 };
@@ -89,16 +91,18 @@ export async function submitWorkspace(_state: WorkspaceResult, form: FormData): 
   const db = await authenticated();
   const config = await siteAiConfig().catch(() => null);
   const vector = config?.embedding ? await embed(query, config.embedding).catch(() => null) : null;
+  const expandedQuery=expandRetrievalQuery(query);
   const { data, error } = await db.rpc('search_bookmarks_v2', {
-    query_text: expandRetrievalQuery(query), query_embedding: vector ? JSON.stringify(vector) : null, query_space:config?.embedding?.space||'openai:text-embedding-3-small:1536',
+    query_text: expandedQuery, query_embedding: vector ? JSON.stringify(vector) : null, query_space:config?.embedding?.space||'openai:text-embedding-3-small:1536',
   });
   if (error) return { kind: 'search', error: '这次没能完成搜索，请稍后再试。' };
   const ids = (data ?? []).map((item: { id: string }) => item.id);
   if (!ids.length) return { kind: 'search', ok: true, query, searchMode: vector ? 'semantic' : 'keyword', bookmarks: [], edges: [] };
   const { data: rows, error: readError } = await db.from('bookmarks')
-    .select('id,title,title_edited_at,original_url,final_url,platform,summary,ai_summary,tags,status,source_hash,record_type,attributes').is('deleted_at',null).in('id', ids);
+    .select('id,title,title_edited_at,original_url,final_url,platform,summary,ai_summary,tags,status,source_hash,record_type,attributes,content,notes,canonical_url').is('deleted_at',null).in('id', ids);
   if (readError) return { kind: 'search', error: '搜索结果暂时没能加载，请再试一次。' };
-  const bookmarks = ids.flatMap((id: string) => (rows ?? []).find(item => item.id === id) ?? []);
+  const searchReasons:Record<string,SearchMatch>={};
+  const bookmarks = ids.flatMap((id: string) => {const row=(rows??[]).find(item=>item.id===id);if(!row)return[];searchReasons[id]=explainSearchMatch(row,query,expandedQuery,Boolean(vector));const {content,notes,canonical_url,...bookmark}=row;return[bookmark];});
   const edges: import('@/lib/knowledge-network').NetworkEdge[] = [];
   const idList = ids.join(',');
   for (let offset = 0; ; offset += 500) {
@@ -110,5 +114,5 @@ export async function submitWorkspace(_state: WorkspaceResult, form: FormData): 
     edges.push(...(links ?? []));
     if (!links || links.length < 500) break;
   }
-  return { kind: 'search', ok: true, query, searchMode: vector ? 'semantic' : 'keyword', bookmarks, edges };
+  return { kind: 'search', ok: true, query, searchMode: vector ? 'semantic' : 'keyword', searchReasons, bookmarks, edges };
 }

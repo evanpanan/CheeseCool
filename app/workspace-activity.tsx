@@ -1,9 +1,10 @@
 'use client';
 
 import { createContext, useContext } from 'react';
+import type {SearchMatch} from '@/lib/search-match';
 import type { NetworkBookmark, NetworkEdge } from '@/lib/knowledge-network';
 
-export type WorkspaceSearch = { query: string; bookmarks: NetworkBookmark[]; edges: NetworkEdge[] };
+export type WorkspaceSearch = { query: string; bookmarks: NetworkBookmark[]; edges: NetworkEdge[];searchReasons?:Record<string,SearchMatch> };
 export type WorkspaceCatalog={bookmarks:NetworkBookmark[];topics:{key:string;label:string;size:number}[]};
 export type WorkspaceFocus={id:string;event:number;bookmark?:NetworkBookmark};
 export const WorkspaceActivity = createContext<{
