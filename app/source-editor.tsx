@@ -5,10 +5,10 @@ import './title-editor.css';
 import './source-editor.css';
 import {waitTranscript,requestTranscript,transcriptProgress,type TranscriptProgress} from '@/lib/transcript-client';
 export type SourceEditorItem={id:string;title:string;url:string;video?:boolean};
-export function SourceEditor({item,draft,onDraft,onClose,onSaved,mode='supplement'}:{mode?:'supplement'|'notes';item:SourceEditorItem;draft:string;onDraft:(text:string)=>void;onClose:()=>void;onSaved:()=>void}){
- const [mounted,setMounted]=useState(false),[value,setValue]=useState(draft),[busy,setBusy]=useState(false),[error,setError]=useState(''),[extracting,setExtracting]=useState(false),[transcriptNote,setTranscriptNote]=useState('');
+export function SourceEditor({item,draft,onDraft,onClose,onSaved,titleDraft,onTitleDraft,mode='edit'}:{mode?:'supplement'|'notes'|'edit';titleDraft?:string;onTitleDraft?:(text:string)=>void;item:SourceEditorItem;draft:string;onDraft:(text:string)=>void;onClose:()=>void;onSaved:(data?:{id:string;title:string;title_edited_at:string;renamed?:boolean})=>void}){
+ const [mounted,setMounted]=useState(false),[value,setValue]=useState(draft),[title,setTitle]=useState(titleDraft??item.title),[busy,setBusy]=useState(false),[error,setError]=useState(''),[extracting,setExtracting]=useState(false),[transcriptNote,setTranscriptNote]=useState('');
  const overlay=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),field=useRef<HTMLTextAreaElement>(null),pending=useRef(false),alive=useRef(true),controller=useRef<AbortController|null>(null);
- const heading=useId(),label=useId(),help=useId(),errorId=useId(),isNotes=mode==='notes',limit=isNotes?10000:500000,valid=isNotes?value.length<=limit:value.trim().length>=8&&value.length<=limit;
+ const heading=useId(),label=useId(),help=useId(),errorId=useId(),isEdit=mode==='edit',isNotes=mode!=='supplement',limit=mode==='notes'?10000:500000,cleanTitle=title.replace(/\s+/gu,' ').trim(),titleCount=Array.from(cleanTitle).length,titleValid=!isEdit||title===item.title||(titleCount>0&&titleCount<=240),valid=titleValid&&(isNotes?value.length<=limit:value.trim().length>=8&&value.length<=limit);
  useEffect(()=>{alive.current=true;setMounted(true);return()=>{alive.current=false;controller.current?.abort();};},[]);
  useEffect(()=>{
   if(!mounted)return;
@@ -38,12 +38,12 @@ export function SourceEditor({item,draft,onDraft,onClose,onSaved,mode='supplemen
   finally{if(controller.current===abort){pending.current=false;if(alive.current)setExtracting(false);}}
  }
  async function save(){
-  if(pending.current)return;if(!valid){setError(value.length>limit?(isNotes?'我的笔记最多 10,000 个字符':'正文最多 50 万字符'):'请粘贴至少 8 个字符的原文');return;}
+  if(pending.current)return;if(!valid){setError(!titleValid?(titleCount?'标题最多 240 个字':'标题不能为空'):value.length>limit?'内容超过长度限制':'请粘贴至少 8 个字符的原文');return;}
   pending.current=true;setBusy(true);setError('');const abort=new AbortController();controller.current=abort;
   try{
-   const response=await fetch('/api/bookmarks/'+encodeURIComponent(item.id)+'/annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isNotes?{operation:'notes',notes:value}:{operation:'supplement',content:value}),signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
+   const response=await fetch('/api/bookmarks/'+encodeURIComponent(item.id)+'/annotations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isNotes?{operation:'notes',notes:value,...(isEdit&&title!==item.title?{title:cleanTitle}:{})}:{operation:'supplement',content:value}),signal:AbortSignal.any([abort.signal,AbortSignal.timeout(30000)])});
    const data=await response.json();if(!response.ok)throw Error(data.error||'内容未能保存，请重试');if(data.id!==item.id)throw Error('保存结果需要核对，请刷新后查看，当前草稿已保留');
-   if(alive.current)onSaved();
+   if(alive.current)onSaved(data);
   }catch(e){if(alive.current&&!abort.signal.aborted)setError(e instanceof Error?(e.name==='TimeoutError'?'保存超时，草稿已保留，请重试':e.name==='TypeError'?'连接暂时失败，草稿已保留，请重试':e.message):'内容未能保存，请重试');}
   finally{pending.current=false;if(alive.current)setBusy(false);}
  }
@@ -52,17 +52,18 @@ export function SourceEditor({item,draft,onDraft,onClose,onSaved,mode='supplemen
   <section ref={panel} className="title-editor-panel source-editor-panel" role="dialog" aria-modal="true" aria-labelledby={heading} tabIndex={-1} onKeyDown={e=>{
    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!busy)onClose();}
    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();void save();}
-   if(e.key==='Tab'){const controls=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),textarea:not(:disabled),a[href]')],first=controls[0],last=controls.at(-1);if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+   if(e.key==='Tab'){const controls=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),a[href]')],first=controls[0],last=controls.at(-1);if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   }}>
-   <header><h2 id={heading}>{isNotes?'我的笔记':'补充原文'}</h2><button type="button" className="title-editor-close app-icon-button" aria-label={isNotes?'关闭我的笔记':'关闭补充原文'} disabled={busy} onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
-   <p className="source-editor-context" title={item.title}>{item.title}</p>
+   <header><h2 id={heading}>{isEdit?'编辑芝士':isNotes?'我的笔记':'补充原文'}</h2><button type="button" className="title-editor-close app-icon-button" aria-label={isEdit?'关闭编辑':isNotes?'关闭我的笔记':'关闭补充原文'} disabled={busy} onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+   {!isEdit&&<p className="source-editor-context" title={item.title}>{item.title}</p>}
    <form onSubmit={e=>{e.preventDefault();void save();}}>
-    {item.video&&!isNotes&&<div className="source-transcript-tools"><button className="app-action" type="button" disabled={busy||extracting} aria-busy={extracting} onClick={()=>void extract()}><img src="/lightvid-mark.svg" width={16} height={16} alt=""/>{extracting?'正在提取文案…':'提取视频文案'}</button>{extracting&&<button className="app-action" type="button" onClick={()=>void cancelTranscript()}>停止转写</button>}<p role="status">{transcriptNote}</p></div>}
-    <label id={label} htmlFor={heading+'-content'}>{isNotes?'记录你的想法':'补充内容'}</label>
-    <textarea ref={field} id={heading+'-content'} aria-labelledby={label} aria-describedby={help+(error?' '+errorId:'')} aria-invalid={Boolean(error)} rows={9} placeholder={isNotes?'写下你的思考、重点或待办…':'粘贴你能阅读的正文、视频字幕或转写内容…'} value={value} disabled={busy||extracting} onChange={e=>{setValue(e.target.value);onDraft(e.target.value);setError('');}}/>
-    <div className="title-editor-hint" id={help}><span>{isNotes?'仅自己可见，分享时可主动包含':'追加到详情并保留日期，不重新读取链接'}</span><span data-invalid={value.length>limit}>{value.length.toLocaleString()} / {limit.toLocaleString()}</span></div>
+    {isEdit&&<div className="unified-title-field"><label htmlFor={heading+'-title'}>标题</label><input id={heading+'-title'} value={title} maxLength={1000} disabled={busy||extracting} onChange={e=>{setTitle(e.target.value);onTitleDraft?.(e.target.value);setError('');}}/><small>{titleCount} / 240</small></div>}
+    {item.video&&(isEdit||!isNotes)&&<div className="source-transcript-tools"><button className="app-action" type="button" disabled={busy||extracting} aria-busy={extracting} onClick={()=>void extract()}><img src="/lightvid-mark.svg" width={16} height={16} alt=""/>{extracting?'正在提取文案…':'提取视频文案'}</button>{extracting&&<button className="app-action" type="button" onClick={()=>void cancelTranscript()}>停止转写</button>}<p role="status">{transcriptNote}</p></div>}
+    <label id={label} htmlFor={heading+'-content'}>{isEdit?'我的笔记':isNotes?'记录你的想法':'补充内容'}</label>
+    <textarea ref={field} id={heading+'-content'} aria-labelledby={label} aria-describedby={help+(error?' '+errorId:'')} aria-invalid={Boolean(error)} rows={9} placeholder={isNotes?'记录想法、补充正文，或粘贴视频文案…':'粘贴你能阅读的正文、视频字幕或转写内容…'} value={value} disabled={busy||extracting} onChange={e=>{setValue(e.target.value);onDraft(e.target.value);setError('');}}/>
+    <div className="title-editor-hint" id={help}><span>{isNotes?'默认私密，分享时可选择包含；保存不会重新读取链接':'追加到详情并保留日期，不重新读取链接'}</span><span data-invalid={value.length>limit}>{value.length.toLocaleString()} / {limit.toLocaleString()}</span></div>
     <p className="title-editor-error" id={errorId} role="alert">{error}</p>
-    <footer><button type="button" className="app-action" disabled={busy} onClick={onClose}>取消</button><button type="submit" className="app-action" data-emphasis="primary" disabled={busy||extracting||!valid} aria-busy={busy}>{busy?'正在保存…':isNotes?'保存笔记':'添加补充'}</button></footer>
+    <footer><button type="button" className="app-action" disabled={busy} onClick={onClose}>取消</button><button type="submit" className="app-action" data-emphasis="primary" disabled={busy||extracting||!valid} aria-busy={busy}>{busy?'正在保存…':isEdit?'保存':isNotes?'保存笔记':'添加补充'}</button></footer>
    </form>
   </section>
  </div>,document.body);

@@ -9,7 +9,7 @@ import type {CollectionScope} from '@/lib/bookmark-export';
 import {useReferenceCopy} from '../copy-ai';
 import {exportSourceUrl} from '@/lib/bookmark-export';
 import {loadReference} from '@/lib/copy-reference';
-import {TitleEditor,type RenamedBookmark} from '../title-editor';
+import {type RenamedBookmark} from '../title-editor';
 import {SourceEditor,type SourceEditorItem} from '../source-editor';
 import {useRouter} from 'next/navigation';
 import {VideoDownloadPanel} from '../video-download';
@@ -36,12 +36,11 @@ type Props = {
 
 export function OrbitCanvas(props: Props) {
   const router=useRouter();
-  const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),[editorMode,setEditorMode]=useState<'supplement'|'notes'>('supplement'),sourceDrafts=useRef(new Map<string,string>());
+  const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),sourceDrafts=useRef(new Map<string,string>()),titleDrafts=useRef(new Map<string,string>());
   type Annotations={notes:string;supplements:{id:string;content:string;createdAt:string}[];next:number;hasMore:boolean};
   const annotationCache=useRef(new Map<string,Annotations>()),annotationRequests=useRef(new Map<string,Promise<Annotations|null>>());
   const copier=useReferenceCopy();
   const [sharing,setSharing]=useState<{scope:CollectionScope;title:string;count:number;items?:{id:string;title:string}[]}|null>(null);
-  const [titleItem,setTitleItem]=useState<{id:string;title:string}|null>(null);
   const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
   const videoPresence=useRef<Record<string,string>>({});
   const frame = useRef<HTMLIFrameElement>(null);
@@ -102,6 +101,7 @@ export function OrbitCanvas(props: Props) {
       const next:Annotations={...data,supplements:append?[...new Map([...(before?.supplements||[]),...data.supplements].map(n=>[n.id,n])).values()]:data.supplements};annotationCache.current.set(id,next);frame.current?.contentWindow?.postMessage({type:'cheesecool:annotations',id,data:next},'*');return next;
     }catch(error){frame.current?.contentWindow?.postMessage({type:'cheesecool:annotations',id,data:before||null,error:error instanceof Error?error.message:'暂时无法读取'},'*');return null;}finally{annotationRequests.current.delete(id);}})();annotationRequests.current.set(id,request);return request;
   }
+  async function openEditor(id:string){const item=latest.current.graph.nodes.find(n=>n.id===id);if(!item)return;const data=await loadAnnotations(id);if(!data||latest.current.selected!==id)return;if(!sourceDrafts.current.has(id))sourceDrafts.current.set(id,data.notes);setSourceItem({id,title:item.detail_title,url:item.final_url||item.original_url,video:Boolean(videoDownloadUrl(item)||videoPresence.current[id])});}
   function inspectVideo(id:string){
     const item=latest.current.graph.nodes.find(n=>n.id===id);if(!item||!needsXMediaInspection(item))return;
     const source=item.final_url||item.original_url;
@@ -132,15 +132,7 @@ export function OrbitCanvas(props: Props) {
         const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(()=>loadReference(scope));}
       }
       if(event.data?.type==='cheesecool:annotation-load'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))void loadAnnotations(event.data.id,event.data.more===true);}
-      if(event.data?.type==='cheesecool:edit-notes'){const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)void loadAnnotations(item.id).then(data=>{if(!data||latest.current.selected!==item.id)return;const key='notes:'+item.id;if(!sourceDrafts.current.has(key))sourceDrafts.current.set(key,data.notes);setEditorMode('notes');setSourceItem({id:item.id,title:item.detail_title,url:item.final_url||item.original_url});});}
-      if(event.data?.type==='cheesecool:supplement'||event.data?.type==='cheesecool:video-transcript'){
-        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
-        if(event.data.type==='cheesecool:video-transcript'&&!(item&&(videoDownloadUrl(item)||videoPresence.current[item.id])))return;
-        if(item&&(!item.record_type||item.record_type==='web')){setEditorMode('supplement');setSourceItem({id:item.id,title:item.title,url:item.final_url||item.original_url,video:Boolean(videoDownloadUrl(item)||videoPresence.current[item.id])});}
-      }
-      if(event.data?.type==='cheesecool:edit-title'){
-        const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)setTitleItem({id:item.id,title:item.detail_title});
-      }
+      if(['cheesecool:edit-notes','cheesecool:edit-title','cheesecool:supplement','cheesecool:video-transcript'].includes(event.data?.type))void openEditor(event.data.id);
       if(event.data?.type==='cheesecool:video-download'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id),url=item&&(videoDownloadUrl(item)||(needsXMediaInspection(item)?videoPresence.current[item.id]:null));
         if(item&&url&&(!item.record_type||item.record_type==='web'))setDownloadItem({id:item.id,title:item.title,url});
@@ -229,7 +221,7 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
-  return <>{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={editorMode+':'+sourceItem.id} mode={editorMode} item={sourceItem} draft={sourceDrafts.current.get(editorMode+':'+sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(editorMode+':'+sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:editorMode},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(editorMode+':'+sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setEditorMode('supplement');setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">

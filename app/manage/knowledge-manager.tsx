@@ -60,7 +60,7 @@ export function KnowledgeManager(){
    {!rows.length&&<p className="km-notice">这里还没有收藏</p>}
    <div className="km-list">{rows.map(row=><article key={row.id}><div className="km-item-heading"><a href={row.original_url} target="_blank" rel="noopener noreferrer" className="km-title">{row.title}</a>{!trash&&<CopyAiButton scope={{kind:'items',ids:[row.id]}}/>}</div><p className="km-domain">{new URL(row.original_url).hostname}</p>
     {!trash?<form onSubmit={async e=>{e.preventDefault();const values=new FormData(e.currentTarget);await mutate({operation:'update',id:row.id,title:values.get('title'),tags:String(values.get('tags')).split(/[,，]/),notes:values.get('notes')});}}>
-     <label>标题<input name="title" defaultValue={row.title}/></label><label>标签<input name="tags" defaultValue={row.tags.join('，')} placeholder="多个标签用逗号分隔"/></label><label>我的笔记<textarea name="notes" defaultValue={row.notes} maxLength={10000} rows={2}/></label>
+     <label>标题<input name="title" defaultValue={row.title}/></label><label>标签<input name="tags" defaultValue={row.tags.join('，')} placeholder="多个标签用逗号分隔"/></label><label>我的笔记<textarea name="notes" defaultValue={row.notes} maxLength={500000} rows={2}/></label>
      <div className="km-row-actions"><button disabled={busy} type="submit">保存修改</button><button disabled={busy} type="button" onClick={()=>inspect(row.id)}>来源与版本</button><button disabled={busy} type="button" onClick={()=>mutate({operation:'recapture',id:row.id})}>重新采集</button><button disabled={busy} type="button" onClick={()=>mutate({operation:'delete',id:row.id})}>移入回收站</button></div>
     </form>:<button disabled={busy} onClick={()=>mutate({operation:'restore',id:row.id})}>恢复收藏</button>}
    </article>)}</div>
