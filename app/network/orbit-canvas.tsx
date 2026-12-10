@@ -36,7 +36,9 @@ type Props = {
 
 export function OrbitCanvas(props: Props) {
   const router=useRouter();
-  const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),sourceDrafts=useRef(new Map<string,string>());
+  const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),[editorMode,setEditorMode]=useState<'supplement'|'notes'>('supplement'),sourceDrafts=useRef(new Map<string,string>());
+  type Annotations={notes:string;supplements:{id:string;content:string;createdAt:string}[];next:number;hasMore:boolean};
+  const annotationCache=useRef(new Map<string,Annotations>()),annotationRequests=useRef(new Map<string,Promise<Annotations|null>>());
   const copier=useReferenceCopy();
   const [sharing,setSharing]=useState<{scope:CollectionScope;title:string;count:number;items?:{id:string;title:string}[]}|null>(null);
   const [titleItem,setTitleItem]=useState<{id:string;title:string}|null>(null);
@@ -92,6 +94,14 @@ export function OrbitCanvas(props: Props) {
     for(const [id,url] of Object.entries(videoPresence.current)){const node=value.graph.nodes.find(n=>n.id===id);const allowed=node&&(videoDownloadUrl(node)||needsXMediaInspection(node));if(!allowed)delete videoPresence.current[id];frame.current?.contentWindow?.postMessage({type:'cheesecool:video-presence',id,url:allowed?url:null},'*');}
   }
 
+  function loadAnnotations(id:string,append=false):Promise<Annotations|null>{
+    const pending=annotationRequests.current.get(id);if(pending)return pending;
+    const before=annotationCache.current.get(id);
+    frame.current?.contentWindow?.postMessage({type:'cheesecool:annotations',id,data:before||null,loading:true},'*');
+    const request=(async()=>{try{const response=await fetch('/api/bookmarks/'+encodeURIComponent(id)+'/annotations?offset='+(append?before?.next||0:0),{cache:'no-store',signal:AbortSignal.timeout(30000)}),data=await response.json();if(!response.ok)throw Error(data.error||'笔记与补充暂未读取');if(data.id!==id||!Array.isArray(data.supplements)||typeof data.notes!=='string')throw Error('资料返回异常，请重试');if(!latest.current.graph.nodes.some(n=>n.id===id))return null;
+      const next:Annotations={...data,supplements:append?[...new Map([...(before?.supplements||[]),...data.supplements].map(n=>[n.id,n])).values()]:data.supplements};annotationCache.current.set(id,next);frame.current?.contentWindow?.postMessage({type:'cheesecool:annotations',id,data:next},'*');return next;
+    }catch(error){frame.current?.contentWindow?.postMessage({type:'cheesecool:annotations',id,data:before||null,error:error instanceof Error?error.message:'暂时无法读取'},'*');return null;}finally{annotationRequests.current.delete(id);}})();annotationRequests.current.set(id,request);return request;
+  }
   function inspectVideo(id:string){
     const item=latest.current.graph.nodes.find(n=>n.id===id);if(!item||!needsXMediaInspection(item))return;
     const source=item.final_url||item.original_url;
@@ -121,10 +131,12 @@ export function OrbitCanvas(props: Props) {
       if(event.data?.type==='cheesecool:export'){
         const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(()=>loadReference(scope));}
       }
+      if(event.data?.type==='cheesecool:annotation-load'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))void loadAnnotations(event.data.id,event.data.more===true);}
+      if(event.data?.type==='cheesecool:edit-notes'){const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)void loadAnnotations(item.id).then(data=>{if(!data||latest.current.selected!==item.id)return;const key='notes:'+item.id;if(!sourceDrafts.current.has(key))sourceDrafts.current.set(key,data.notes);setEditorMode('notes');setSourceItem({id:item.id,title:item.detail_title,url:item.final_url||item.original_url});});}
       if(event.data?.type==='cheesecool:supplement'||event.data?.type==='cheesecool:video-transcript'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
         if(event.data.type==='cheesecool:video-transcript'&&!(item&&(videoDownloadUrl(item)||videoPresence.current[item.id])))return;
-        if(item&&(!item.record_type||item.record_type==='web'))setSourceItem({id:item.id,title:item.title,url:item.final_url||item.original_url,video:Boolean(videoDownloadUrl(item)||videoPresence.current[item.id])});
+        if(item&&(!item.record_type||item.record_type==='web')){setEditorMode('supplement');setSourceItem({id:item.id,title:item.title,url:item.final_url||item.original_url,video:Boolean(videoDownloadUrl(item)||videoPresence.current[item.id])});}
       }
       if(event.data?.type==='cheesecool:edit-title'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);if(item)setTitleItem({id:item.id,title:item.detail_title});
@@ -151,7 +163,7 @@ export function OrbitCanvas(props: Props) {
           .catch(error=>{if(event.source===frame.current?.contentWindow)frame.current.contentWindow?.postMessage({type:'cheesecool:relation-result',token,error:error instanceof Error?error.message:'关联依据暂时不可用'},'*');});
       }
       if (event.data?.type === 'cheesecool:interact') window.dispatchEvent(new Event('cheesecool:workspace-outside'));
-      if (event.data?.type === 'cheesecool:select' && typeof event.data.id === 'string') {latest.current.onSelect(event.data.id);if(event.data.id)inspectVideo(event.data.id);}
+      if (event.data?.type === 'cheesecool:select' && typeof event.data.id === 'string') {latest.current.onSelect(event.data.id);if(event.data.id){inspectVideo(event.data.id);void loadAnnotations(event.data.id);}}
     }
     window.addEventListener('message', receive);
     // Theme chrome changes immediately; do not wait for a React passive effect.
@@ -216,8 +228,8 @@ export function OrbitCanvas(props: Props) {
   },[props.graph]);
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved]);
-  useEffect(()=>{if(props.selected)inspectVideo(props.selected);},[props.selected,props.graph]);
-  return <>{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={'source:'+sourceItem.id} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-close',id:sourceItem.id},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(sourceItem.id);frame.current?.contentWindow?.postMessage({type:'cheesecool:supplement-result',id:sourceItem.id},'*');setSourceItem(null);router.refresh();}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
+  return <>{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={editorMode+':'+sourceItem.id} mode={editorMode} item={sourceItem} draft={sourceDrafts.current.get(editorMode+':'+sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(editorMode+':'+sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:editorMode},'*');setSourceItem(null);}} onSaved={()=>{sourceDrafts.current.delete(editorMode+':'+sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{titleItem&&<TitleEditor key={titleItem.id} item={titleItem} onClose={()=>setTitleItem(null)} onSaved={item=>{latest.current.onRename(item);setTitleItem(null);router.refresh();}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{setEditorMode('supplement');setSourceItem({...downloadItem,video:true});setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">

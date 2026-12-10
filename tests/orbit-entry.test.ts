@@ -73,11 +73,11 @@ test('mobile details open half-screen for every node and reopening; desktop keep
  }
 });
 
-test('supplement opens in-place without navigation or camera changes and reports processing on the same node',()=>{
+test('supplement appends dated text in-place without replacing the summary, selected node or camera',()=>{
  const {dom,w,messages,errors}=fixture(true,390);try{
   w.eval('payload.nodes[0].attributes={capture_level:"video_description_partial"};show(nodes[0])');const camera=w.eval('[scale,ox,oy].join()'),node=w.eval('selected.id');const button=w.document.querySelector<HTMLButtonElement>('[data-supplement]')!;
   assert.equal(button.tagName,'BUTTON');assert.equal(button.hasAttribute('href'),false);button.click();assert(messages.some(m=>m.type==='cheesecool:supplement'&&m.id===node));assert.equal(w.eval('selected.id'),node);assert.equal(w.eval('[scale,ox,oy].join()'),camera);
-  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:supplement-result',id:node}}));assert.match(w.document.querySelector('.detail-page-text')!.textContent!,/原文已保存/);assert.equal(w.eval('selected.id'),node);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
+  const summary=w.document.querySelector('.detail-page-text')!.textContent;w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:annotations',id:node,data:{notes:'我的个人想法 <script>bad()</script>',supplements:[{id:'supplement-1',content:'追加的原文内容，不覆盖旧原文。',createdAt:'2026-12-11T01:02:03Z'}],hasMore:true,next:10}}}));assert.equal(w.document.querySelector('.detail-page-text')!.textContent,summary);assert.match(w.document.querySelector('.detail-supplements')!.textContent!,/追加的原文内容/);assert.equal(w.document.querySelector('.detail-supplements time')!.getAttribute('datetime'),'2026-12-11T01:02:03Z');assert.match(w.document.querySelector('.detail-personal-notes')!.textContent!,/我的个人想法/);assert.equal(w.document.querySelector('.detail-personal-notes script'),null);w.document.querySelector<HTMLButtonElement>('[data-edit-notes]')!.click();assert(messages.some(m=>m.type==='cheesecool:edit-notes'&&m.id===node));w.document.querySelector<HTMLButtonElement>('[data-annotation-more]')!.click();assert(messages.some(m=>m.type==='cheesecool:annotation-load'&&m.more===true));assert.equal(w.eval('selected.id'),node);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
 
