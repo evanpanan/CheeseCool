@@ -4,7 +4,7 @@ export type SearchMatch={kind:'keyword'|'partial'|'expanded'|'semantic'|'candida
 type Source={title:string;tags:string[];ai_summary:string|null;summary:string|null;content?:string|null;notes?:string|null;canonical_url?:string|null};
 export function explainSearchMatch(row:Source,query:string,expandedQuery:string,semantic=false):SearchMatch{
  const original=query.normalize('NFKC').toLowerCase().trim();
- const terms=[...new Set(expandedQuery.toLowerCase().slice(0,240).split(/[\s\p{P}]+/u).filter(t=>Array.from(t).length>1))];
+ const terms=[...new Set(expandedQuery.toLowerCase().slice(0,240).split(/[\s\p{P}]+/u).filter(t=>Array.from(t).length>1||/^[\u3400-\u4dbf\u4e00-\u9fff]$/u.test(t)))];
  const fields:[string,string][]=[['标题',row.title],['标签',(row.tags||[]).join(' ')],['摘要',row.ai_summary??row.summary??''],['正文',row.content||''],['个人笔记',row.notes||''],['来源链接',row.canonical_url||'']];
  const matches=fields.flatMap(([field,text],order)=>terms.flatMap(term=>{
   const index=text.toLowerCase().indexOf(term);if(index<0)return[];

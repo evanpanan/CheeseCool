@@ -19,6 +19,8 @@ export function validEvidence(content:string,values:unknown):string[]{
 }
 
 export function retrievalQuery(question:string){
+ const single=question.normalize('NFKC').trim().replace(/[\s\p{P}]/gu,'');
+ if(/^[\u3400-\u4dbf\u4e00-\u9fff]$/u.test(single))return single;
  const words=question.normalize('NFKC').toLowerCase().match(/[a-z\d_-]{2,}|[\u4e00-\u9fff]{2,}/g)||[];
  const stop=new Set(['如何','什么','哪些','可以','我的','我们','这个','那个','一个','以及','有关','介绍','一下','有没有']);
  const terms=words.flatMap(word=>/[\u4e00-\u9fff]/.test(word)?[word,...Array.from({length:Math.max(0,word.length-1)},(_,i)=>word.slice(i,i+2))]:[word]);
