@@ -103,7 +103,7 @@ test('search-result sharing keeps the entire explicit result set without adding 
   assert.match(h.w.document.querySelector('.collection-scope-card')!.textContent!,/搜索结果星群.*2 条芝士/);
   h.primary().click();await h.wait(()=>h.calls.some(c=>c.body?.includeNotes===false));
   const body=h.calls.find(c=>c.body?.includeNotes===false)!.body;
-  assert.equal(body.scope.kind,'items');assert.deepEqual(body.scope.ids,['root','neighbor']);assert.equal(body.includeNotes,false);
+  assert.equal(body.scope.kind,'items');assert.deepEqual(body.scope.ids,['root','neighbor']);assert.equal(body.title,'“马斯克”的搜索结果');assert.equal(body.includeNotes,false);
   await h.wait(()=>!!h.w.document.querySelector('.collection-created input')&&!h.primary().disabled);
   await h.click('[role=tab]:nth-child(2)');h.primary().click();
   await h.wait(()=>h.calls.some(c=>String(c.url).includes('bookmark-export')));

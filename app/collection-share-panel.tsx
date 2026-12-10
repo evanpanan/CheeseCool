@@ -45,7 +45,7 @@ export function CollectionSharePanel({onClose,selection}:{onClose:()=>void;selec
  async function copyUrl(value=url){setManual('');setCopiedUrl('');setNotice('');try{await navigator.clipboard.writeText(value);if(alive.current){setManual('');setCopiedUrl(value);setNotice('链接已复制');}}catch{if(!alive.current)return;const field=urlField.current;if(field?.isConnected&&field.value===value){field.focus();field.select();}else setManual(value);setNotice('请长按或使用快捷键复制链接');}}
  async function create(){
   if(locked.current)return;locked.current=true;setBusy(true);setOperation('create');setError('');setNotice('');
-  try{const r=await fetch('/api/collection-shares',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope,includeNotes:notes})}),d=await r.json();if(!r.ok)throw Error(d.error||'创建失败，请重试');if(alive.current){setUrl(d.url);void reload().catch(()=>{if(alive.current)setNotice('链接已创建，管理列表稍后更新');});}}
+  try{const r=await fetch('/api/collection-shares',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scope,includeNotes:notes,...(key==='selection'&&selection?.scope.kind==='items'?{title:Array.from(selection.title).slice(0,240).join('')}:{})})}),d=await r.json();if(!r.ok)throw Error(d.error||'创建失败，请重试');if(alive.current){setUrl(d.url);void reload().catch(()=>{if(alive.current)setNotice('链接已创建，管理列表稍后更新');});}}
   catch(e){if(alive.current)setError(e instanceof Error?e.message:'创建失败，请重试');}
   finally{locked.current=false;if(alive.current){setBusy(false);setOperation(null);}}
  }

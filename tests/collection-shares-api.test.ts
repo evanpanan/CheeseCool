@@ -49,3 +49,11 @@ test('public AI reference honors revocation and only exposes notes already prese
  assert.equal((await h.get('?node=not-published')).status,404);assert.equal((await h.get('')).status,400);assert.equal((await h.get('?node='+ 'x'.repeat(101))).status,400);assert.equal((await h.get('?node=item-1','invalid')).status,404);
  h.state.available=false;response=await h.get('?node=item-1');assert.equal(response.status,404);assert.equal(response.headers.get('cache-control'),'private, no-store');assert(!(await response.text()).includes('主动公开的笔记'));assert.equal(h.state.writes.length,0);
 });
+
+
+test('search result share titles remain the same in the persisted public page and reject invalid labels',async()=>{
+ const h=await fixture();assert.equal((await h.post({scope:{kind:'items',ids:[id]},title:'“马斯克”的搜索结果',includeNotes:false})).status,200);
+ assert.equal(h.state.writes[0].title,'“马斯克”的搜索结果');assert.equal(h.state.writes[0].snapshot.title,'“马斯克”的搜索结果');
+ for(const title of ['', '🧀'.repeat(241),42])assert.equal((await h.post({scope:{kind:'items',ids:[id]},title,includeNotes:false})).status,400);
+ assert.equal(h.state.writes.length,1);
+});

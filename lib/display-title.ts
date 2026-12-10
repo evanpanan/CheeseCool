@@ -41,3 +41,11 @@ export function detailTitle(item:{title:string;display_title?:string;title_edite
  if(/^(?:-?\s*)?YouTube\s*$/i.test(item.title))return 'YouTube 视频';
  return item.display_title||item.title;
 }
+
+/** One source of truth for canvas aliases, including version-bound generated titles. */
+export function bookmarkDisplayTitle(bookmark:{title:string;title_edited_at?:string|null;record_type?:string;platform?:string;tags:string[];attributes?:Record<string,unknown>;source_hash?:string|null;final_url?:string|null;original_url:string}){
+ if(bookmark.title_edited_at)return customDisplayTitle(bookmark.title);
+ if(String(bookmark.attributes?.capture_level||'').startsWith('homepage'))return homepageTitle(bookmark.title,bookmark.final_url||bookmark.original_url);
+ const label=bookmark.attributes?.node_title as {text?:unknown;source_hash?:string;original_title?:string}|undefined;
+ return label&&typeof label.text==='string'&&Array.from(label.text).length<=32&&label.source_hash===bookmark.source_hash&&label.original_title===bookmark.title?(fitsNodeTitle(label.text)?label.text:displayTitle(label.text,bookmark.record_type)):displayTitle(bookmark.title,bookmark.record_type,bookmark.platform,bookmark.tags);
+}

@@ -1,7 +1,7 @@
 import {videoDownloadUrl} from './video-download';
 import type { Platform } from './urls';
 import { layoutNetwork } from './network-layout';
-import { displayTitle,fitsNodeTitle,homepageTitle,customDisplayTitle,detailTitle } from './display-title';
+import { bookmarkDisplayTitle,detailTitle } from './display-title';
 
 export type NetworkBookmark = {
   id: string;
@@ -104,7 +104,7 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
     const color = key === ungrouped ? '#58646f' : palette[groupIndex % palette.length];
     const nodes = items.map(bookmark => {
       const connections = neighbors.get(bookmark.id) ?? [];
-      const display_title=(()=>{if(bookmark.title_edited_at)return customDisplayTitle(bookmark.title);if(String(bookmark.attributes?.capture_level||'').startsWith('homepage'))return homepageTitle(bookmark.title,bookmark.final_url||bookmark.original_url);const label=bookmark.attributes?.node_title as {text?:unknown;source_hash?:string;original_title?:string}|undefined;return label&&typeof label.text==='string'&&Array.from(label.text).length<=32&&label.source_hash===bookmark.source_hash&&label.original_title===bookmark.title?(fitsNodeTitle(label.text)?label.text:displayTitle(label.text,bookmark.record_type)):displayTitle(bookmark.title,bookmark.record_type,bookmark.platform,bookmark.tags);})();
+      const display_title=bookmarkDisplayTitle(bookmark);
       return {
         ...bookmark, video_download_url:videoDownloadUrl(bookmark), display_title, detail_title:detailTitle({...bookmark,display_title}), group: key, groupIndex, color, connections, degree: connections.length,
         x: 0, y: 0, radius: 7 + Math.min(10, Math.sqrt(connections.length) * 2.4),
