@@ -2,7 +2,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import {qualifiesForGalaxy} from './galaxy-policy';
 
 type Node = { group?:string; id: string; groupIndex: number; degree: number; radius: number; x: number; y: number };
-type Edge = { source_id: string; target_id: string; score: number; kind?: 'tag' };
+type Edge = { source_id: string; target_id: string; score: number; kind?: 'tag'|'semantic'|'manual' };
 const goldenAngle = Math.PI * (3 - Math.sqrt(5));
 
 export function layoutNetwork(nodes: Node[], edges: Edge[], portrait = false) {

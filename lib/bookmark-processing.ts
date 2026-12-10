@@ -24,6 +24,7 @@ export async function processBookmark(db:Client,id:string,onStage:(stage:string)
   const {data:updated,error:updateError}=await db.from('bookmarks').update({content:result.text,source_hash:hash,status:'extracted',attributes:{...source.attributes,...('attributes' in result?result.attributes:{}),extraction_method:result.method,processing_wait:null}}).eq('id',id).eq('user_id',row.user_id).is('deleted_at',null).select('*').single();
   if(updateError)throw new ProcessingError('extract_write','原件已保存，提取文本保存失败');source=updated;
  }
+ if(source.attributes?.workspace_kind==='collection'&&!source.content)return{waiting:false};
  if(!source.content||!source.source_hash){
   const {extract}=await import('./extract');
   const result=await extract(webUrl(source.original_url));

@@ -19,7 +19,7 @@ export type NetworkBookmark = {
   attributes?: Record<string, unknown>;
 };
 
-export type NetworkEdge = { source_id: string; target_id: string; score: number; kind?: 'tag' };
+export type NetworkEdge = { source_id: string; target_id: string; score: number; kind?: 'tag'|'semantic'|'manual' };
 
 const palette = ['#7761d8', '#168f97', '#3682ce', '#cf8b35', '#b362a7', '#cc6c85', '#6f9c42'];
 const ungrouped = 'untagged';
@@ -27,6 +27,8 @@ const ungrouped = 'untagged';
 export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[], portrait = false, inferLinks = true) {
   const ids = new Set(bookmarks.map(bookmark => bookmark.id));
   const links = edges.filter(edge => ids.has(edge.source_id) && ids.has(edge.target_id));
+  const manual=new Map<string,NetworkEdge>();for(const item of bookmarks)for(const ref of (Array.isArray(item.attributes?.workspace_refs)?item.attributes.workspace_refs:[]) as {target_id:string}[]){if(!ref||typeof ref.target_id!=='string'||ref.target_id===item.id||!ids.has(ref.target_id))continue;const pair=[item.id,ref.target_id].sort();manual.set(pair.join(':'),{source_id:pair[0],target_id:pair[1],score:1,kind:'manual'});}
+  for(const[pair,edge]of manual){const existing=links.findIndex(e=>[e.source_id,e.target_id].sort().join(':')===pair);if(existing>=0)links[existing]=edge;else links.push(edge);}
   const tagNames = new Map<string, string>();
   const tagCounts = new Map<string, number>();
   const tagsById = new Map(bookmarks.map(bookmark => {
@@ -69,7 +71,7 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
     }
   }
 
-  const neighbors = new Map<string, { id: string; score: number; kind?: 'tag' }[]>();
+  const neighbors = new Map<string, { id: string; score: number; kind?: 'tag'|'semantic'|'manual' }[]>();
   for (const { source_id, target_id, score, kind } of links) {
     for (const [id, other] of [[source_id, target_id], [target_id, source_id]]) {
       const adjacent = neighbors.get(id) ?? [];

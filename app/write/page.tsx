@@ -1,0 +1,3 @@
+import{redirect}from'next/navigation';import{database}from'@/lib/supabase';import{WorkspaceHeader}from'../workspace-header';import{KnowledgeWorkspace}from'./workspace';
+export const dynamic='force-dynamic';export const metadata={title:'我的创作 · CheeseCool',robots:{index:false,follow:false}};
+export default async function WritePage({searchParams}:{searchParams:Promise<{id?:string}>}){const db=await database(),{data:{user}}=await db.auth.getUser();if(!user)redirect('/login');const params=await searchParams;return <><WorkspaceHeader account={{email:user.email,displayName:user.user_metadata?.name,avatarUrl:user.user_metadata?.avatar_url}}/><KnowledgeWorkspace userId={user.id} initialId={params.id}/></>;}

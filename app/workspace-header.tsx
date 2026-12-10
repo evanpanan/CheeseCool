@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import './workspace-create.css';
 import {CollectionShareButton} from './collection-share-panel';
 import { ThemeSwitch } from './theme-switch';
 import { Brand } from './icons';
@@ -10,7 +11,7 @@ export function WorkspaceHeader({ account, workspace }: { account?: AccountMenuP
       {account ? <>
         <Link className="workspace-brand" href="/" aria-label="CheeseCool 首页"><Brand/></Link>
         {!workspace && <Link className="workspace-home" href="/">芝士库</Link>}
-        <div className="workspace-header-actions"><CollectionShareButton/><ThemeSwitch/><AccountMenu {...account}/></div>
+        <div className="workspace-header-actions"><Link href="/write" className="workspace-create app-icon-button" aria-label="新建芝士与专题" title="新建芝士与专题"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg></Link><CollectionShareButton/><ThemeSwitch/><AccountMenu {...account}/></div>
       </> : <>
         <Link href="/" aria-label="CheeseCool 首页"><Brand/></Link>
         <ThemeSwitch/>
