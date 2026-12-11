@@ -3,8 +3,8 @@
 .write-page-shell .workspace-topbar{background:var(--ui-bg);border-bottom:0}
 .write-page-shell .topbar-inner{min-height:64px}
 .write-page-shell .frame{width:min(calc(100% - 64px),1044px);max-width:none}
-.knowledge-workspace{max-width:1108px;margin:0 auto;padding:12px 32px 80px;color:var(--ui-text);font-family:var(--ui-font)}
-.write-toolbar{position:sticky;top:0;z-index:8;background:var(--ui-bg);padding:8px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin-bottom:28px}
+.knowledge-workspace{--write-border:color-mix(in srgb,var(--ui-line) 75%,var(--ui-muted));max-width:1108px;margin:0 auto;padding:12px 32px 80px;color:var(--ui-text);font-family:var(--ui-font)}
+.write-toolbar{position:sticky;top:0;z-index:8;background:var(--ui-bg);padding:8px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;margin-bottom:28px;border-bottom:1px solid var(--ui-line)}
 .knowledge-workspace .write-back{min-height:36px;padding:8px 0;background:transparent;color:var(--ui-muted);font-size:13px}
 .knowledge-workspace .write-back:hover{color:var(--ui-text)}
 .write-view-tabs{display:none;padding:3px;border-radius:11px;background:var(--ui-soft)}
@@ -13,7 +13,7 @@
 .knowledge-workspace .write-save{min-height:36px;min-width:72px;padding:8px 16px;border-radius:10px;font-size:13px;margin-left:auto}
 .knowledge-workspace .write-save:disabled{opacity:1;background:var(--ui-soft);color:var(--ui-muted)}
 .write-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:64px;align-items:start}
-.write-library{position:sticky;top:76px;max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;padding:16px 12px;border-radius:16px;background:color-mix(in srgb,var(--ui-soft) 58%,transparent)}
+.write-library{position:sticky;top:76px;max-height:calc(100dvh - 100px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0;padding:16px 12px;border:1px solid var(--ui-line);border-radius:16px;background:color-mix(in srgb,var(--ui-soft) 58%,transparent)}
 .write-library-heading,.write-reference-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .knowledge-workspace h2{font-size:14px;font-weight:600;line-height:1.6;margin:0}
 .write-library-heading{padding:0 8px}
@@ -37,21 +37,22 @@
 .write-status[data-state=saved]:before{background:var(--ui-success);opacity:.85}
 .write-status[data-state=failed]{color:var(--ui-error)}
 .write-status[data-state=failed]:before{background:var(--ui-error)}
-.write-title-block{position:relative;margin-bottom:22px;padding-bottom:18px}
+.write-title-block{position:relative;margin-bottom:16px;padding:16px 20px 20px;border:1px solid var(--write-border);border-radius:14px;background:var(--ui-surface);transition:border-color .15s,box-shadow .15s}
 .write-title-label,.write-body-label{position:absolute!important;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .knowledge-workspace .write-title{display:block;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--ui-text);font:600 30px/1.5 var(--ui-font);letter-spacing:-.03em;width:100%;padding:0;caret-color:var(--ui-text)}
 .write-title::placeholder{color:var(--ui-muted);opacity:.85}
-.write-title-count{position:absolute;right:0;bottom:-5px;opacity:0;margin:0;color:var(--ui-muted);font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums;transition:opacity .15s}
+.write-title-count{position:absolute;right:18px;bottom:5px;opacity:0;margin:0;color:var(--ui-muted);font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums;transition:opacity .15s}
 .write-title-block:focus-within .write-title-count,.write-title-block[data-limit=true] .write-title-count{opacity:1}
 .write-title-block[data-limit=true] .write-title-count{color:var(--ui-accent-text)}
-.write-document{position:relative;padding:0 0 18px}
-.knowledge-workspace #composition-body{display:block;width:100%;min-height:260px;resize:none;overflow-y:hidden;padding:0 0 24px;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--ui-body);font:400 16px/2 var(--ui-font);caret-color:var(--ui-text)}
+.write-document{position:relative;padding:18px 20px 16px;border:1px solid var(--write-border);border-radius:16px;background:var(--ui-surface);transition:border-color .15s,box-shadow .15s}
+.knowledge-workspace #composition-body{display:block;width:100%;min-height:220px;resize:none;overflow-y:hidden;padding:0 0 24px;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--ui-body);font:400 16px/2 var(--ui-font);caret-color:var(--ui-text)}
 #composition-body::placeholder{color:var(--ui-muted);opacity:1}
 html[data-theme] .knowledge-workspace :is(.write-title,#composition-body):focus-visible{outline:none;box-shadow:none}
 .write-composer-hint{margin:0;color:var(--ui-muted);font-size:11px;line-height:1.7;opacity:.7}
 .write-composer-hint kbd{display:inline-block;font:11px/1.4 ui-monospace,SFMono-Regular,monospace;padding:1px 4px;border:1px solid var(--ui-line);border-radius:4px;margin:0 2px}
 .write-document:focus-within .write-composer-hint{opacity:1}
-.write-reference-heading{border-top:1px solid var(--ui-line);padding-top:16px;margin:0 0 14px}
+.write-references{margin-top:24px;padding:16px 20px 18px;border:1px solid var(--write-border);border-radius:16px;background:var(--ui-surface)}
+.write-reference-heading{padding:0;margin:0 0 12px}
 .write-reference-heading h2 span{font-size:11px;font-weight:400;color:var(--ui-muted);margin-left:7px}
 .write-reference-heading>.app-action{min-height:36px;padding:7px 10px;background:transparent;color:var(--ui-muted);font-size:12px;border-radius:9px}
 .write-reference-heading>.app-action:hover{background:var(--ui-soft);color:var(--ui-text)}
@@ -68,7 +69,7 @@ html[data-theme] .knowledge-workspace :is(.write-title,#composition-body):focus-
 .write-relation-menu button{text-align:left;min-height:40px}
 .write-relation-menu [aria-checked=true]{background:var(--ui-soft);color:var(--ui-text)}
 .write-empty{font-size:12px;line-height:1.9;color:var(--ui-muted);margin:8px 0 22px}
-.write-backlinks{margin-top:28px}
+.write-backlinks{margin-top:24px;padding:18px 20px;border:1px solid var(--write-border);border-radius:16px;background:var(--ui-surface)}
 .write-backlinks button{display:flex;justify-content:space-between;gap:16px;width:100%;margin-top:8px;color:var(--ui-body)}
 .write-backlinks button:hover{background:var(--ui-soft)}
 .write-error{color:var(--ui-error);font-size:13px;line-height:1.8;margin:18px 0}
@@ -132,11 +133,13 @@ html[data-theme] .write-reference-search input:focus-visible{outline:none}
  .write-editor{padding:0}
  .write-kind{gap:12px;font-size:11px;margin-bottom:24px;align-items:start}
  .write-status{max-width:70%;font-size:11px;line-height:1.8}
- .write-title-block{margin-bottom:20px}
+ .write-title-block{margin-bottom:16px;padding:16px 16px 20px}
  .knowledge-workspace .write-title{font-size:27px;line-height:1.55}
- .knowledge-workspace #composition-body{min-height:260px;font-size:16px;line-height:2}
+ .write-document{padding:16px}
+ .write-references{padding:14px 16px 16px;margin-top:20px}
+ .knowledge-workspace #composition-body{min-height:180px;font-size:16px;line-height:2}
  .write-composer-hint{font-size:11px}
- .write-reference-heading{padding-top:14px;margin-bottom:10px}
+ .write-reference-heading{padding-top:0;margin-bottom:10px}
  .write-reference-heading>.app-action{min-height:44px;padding:9px 4px 9px 10px;font-size:13px}
  .write-reference-actions button{min-height:44px;font-size:12px;padding:10px 9px}
  .write-reference-title{font-size:15px}
@@ -161,3 +164,8 @@ html[data-theme] .write-reference-search input:focus-visible{outline:none}
 .write-picker-error{font-size:13px;line-height:1.8;color:var(--ui-error);margin:14px 0 0}
 @keyframes write-picker-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:no-preference){.write-picker{animation:write-picker-enter .16s cubic-bezier(.2,.8,.2,1)}}
+
+.write-title-block>.write-title-label,.write-document>.write-body-label{position:static!important;display:block;width:auto;height:auto;margin:0 0 12px;padding:0;overflow:visible;clip-path:none;white-space:normal;color:var(--ui-muted);font:500 12px/1.6 var(--ui-font)}
+.write-title-block:focus-within,.write-document:focus-within{border-color:var(--ui-muted);box-shadow:0 0 0 3px var(--ui-soft)}
+.write-title-block:focus-within>.write-title-label,.write-document:focus-within>.write-body-label{color:var(--ui-text)}
+.write-references>.write-empty{margin-bottom:0}
