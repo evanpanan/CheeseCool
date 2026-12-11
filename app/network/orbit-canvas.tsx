@@ -131,6 +131,7 @@ export function OrbitCanvas(props: Props) {
       if(event.data?.type==='cheesecool:export'){
         const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(()=>loadReference(scope));}
       }
+      if(event.data?.type==='cheesecool:read-source'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))router.push('/document/'+encodeURIComponent(event.data.id));}
       if(event.data?.type==='cheesecool:annotation-load'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))void loadAnnotations(event.data.id,event.data.more===true);}
       if(['cheesecool:edit-notes','cheesecool:edit-title','cheesecool:supplement','cheesecool:video-transcript'].includes(event.data?.type))void openEditor(event.data.id);
       if(event.data?.type==='cheesecool:video-download'){

@@ -6,3 +6,8 @@ node_modules/
 .vercel/
 
 supabase/.temp/
+
+# Generated public offline shell: built before Next.js, contains no user data.
+/public/offline-assets/
+/public/offline-shell.html
+/public/offline-sw.js

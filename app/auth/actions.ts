@@ -1,7 +1,7 @@
 'use server';
 import { headers } from 'next/headers';
 import { database, supabaseConfig } from '@/lib/supabase';
-export type AuthState = { error?: string; ok?: boolean; redirectTo?: string };
+export type AuthState = { error?: string; ok?: boolean; redirectTo?: string; offlinePending?:boolean };
 export async function oauthSignIn(_: AuthState, form: FormData): Promise<AuthState> {
   const provider=form.get('provider');
   if(provider!=='google' && provider!=='github') return {error:'请选择 Google 或 GitHub 登录。'};

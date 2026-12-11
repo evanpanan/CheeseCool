@@ -98,17 +98,18 @@ export function AccountMenu({ email, avatarUrl, displayName, showAdmin, adminPag
           <div><p className="account-name">{profileName || '我的账户'}</p>
             {email && <p className="account-email">{email}</p>}</div>
         </div>
-        <nav className="account-navigation" aria-label="账户管理">
-          <Link className="account-action" href="/manage" onClick={()=>panel.current?.close()}>
+        <nav className="account-navigation" aria-label="账户管理">          <Link className="account-action" href="/manage" onClick={()=>panel.current?.close()}>
             <Icon name="archive"/><span>内容管理</span><Icon name="chevron" size={16}/>
           </Link>
+<Link className="account-action" href="/offline" onClick={()=>panel.current?.close()}><Icon name="archive"/><span>离线资料</span><Icon name="chevron" size={16}/></Link><Link className="account-action" href="/connections" onClick={()=>panel.current?.close()}><Icon name="link"/><span>AI 连接</span><Icon name="chevron" size={16}/></Link>
+
           {showAdmin && <Link className="account-action" href="/settings" aria-current={adminPage ? 'page' : undefined}
             onClick={() => panel.current?.close()}><Icon name="adjust"/><span>站点管理</span><Icon name="chevron" size={16}/></Link>}
         </nav>
         <form action={action} className="account-signout">
           <button type="submit" className="account-action" disabled={pending || state.ok}>{state.ok ? '已退出 ✓' : pending ? '正在退出…' : '退出登录'}</button>
         </form>
-        {state.error && <p className="error" role="alert">{state.error}</p>}
+        {state.offlinePending&&<div><Link className="account-action" href="/offline" onClick={()=>panel.current?.close()}>处理离线修改</Link><Link className="account-action" href="/write" onClick={()=>panel.current?.close()}>处理创作草稿</Link><form action={action}><button className="account-action" name="clearOffline" value="yes" disabled={pending}>退出并清除此设备的未同步修改</button></form></div>}{state.error && <p className="error" role="alert">{state.error}</p>}
       </div>
     </dialog>
   </div>;
