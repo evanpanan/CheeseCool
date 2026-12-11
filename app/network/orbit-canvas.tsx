@@ -1,5 +1,5 @@
 'use client';
-import {requestLibrary,requestLibraryItem,type LibraryItem} from '@/lib/library-client';
+import {requestLibrary,requestLibraryItem,requestLibraryTags,type LibraryItem} from '@/lib/library-client';
 import {requestCaptureRetry} from '@/lib/capture-retry';
 
 import { useEffect, useRef, useState } from 'react';
@@ -56,7 +56,7 @@ export function OrbitCanvas(props: Props) {
   type Annotations={notes:string;supplements:{id:string;content:string;createdAt:string}[];next:number;hasMore:boolean};
   const annotationCache=useRef(new Map<string,Annotations>()),annotationRequests=useRef(new Map<string,Promise<Annotations|null>>());
   const copier=useReferenceCopy();
-  const [sharing,setSharing]=useState<{scope:CollectionScope;title:string;count:number;items?:{id:string;title:string}[]}|null>(null);
+  const [sharing,setSharing]=useState<{scope:CollectionScope;title:string;count?:number;items?:{id:string;title:string}[]}|null>(null);
   const [downloadItem,setDownloadItem]=useState<{id:string;title:string;url:string}|null>(null);
   const videoPresence=useRef<Record<string,string>>({});
   const frame = useRef<HTMLIFrameElement>(null);
@@ -138,12 +138,13 @@ export function OrbitCanvas(props: Props) {
       if (event.source !== frame.current?.contentWindow) return;
       if (event.data?.type === 'cheesecool:ready') {frameReady.current=true;sentGraph.current=null;synchronize();}
       if(event.data?.type==='cheesecool:library-page'&&latest.current.libraryPaging){
-        const {cursor,direction,request}=event.data;if(typeof cursor!=='string'||cursor.length>400||!['next','previous'].includes(direction)||!Number.isSafeInteger(request)||request<1)return;
+        const {cursor,direction,request}=event.data;const tag=typeof event.data.tag==='string'?event.data.tag:'';if(tag.length>200)return;if(typeof cursor!=='string'||cursor.length>900||!['next','previous'].includes(direction)||!Number.isSafeInteger(request)||request<1)return;
         libraryRequest.current?.abort();const controller=new AbortController();libraryRequest.current=controller;const target=event.source;
-        void requestLibrary(cursor,direction,AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])).then(page=>{if(controller.signal.aborted||target!==frame.current?.contentWindow)return;libraryItems.current=new Map(page.items.map(item=>[item.id,item]));frame.current?.contentWindow?.postMessage({type:'cheesecool:library-page-result',request,page},'*');}).catch(error=>{if(controller.signal.aborted||target!==frame.current?.contentWindow)return;frame.current?.contentWindow?.postMessage({type:'cheesecool:library-page-result',request,error:error instanceof Error&&!['TimeoutError','TypeError'].includes(error.name)?error.message:'资料暂时无法读取，请重试'},'*');});
+        void requestLibrary(cursor,direction,AbortSignal.any([controller.signal,AbortSignal.timeout(30000)]),tag).then(page=>{if(controller.signal.aborted||target!==frame.current?.contentWindow)return;libraryItems.current=new Map(page.items.map(item=>[item.id,item]));frame.current?.contentWindow?.postMessage({type:'cheesecool:library-page-result',request,page},'*');}).catch(error=>{if(controller.signal.aborted||target!==frame.current?.contentWindow)return;frame.current?.contentWindow?.postMessage({type:'cheesecool:library-page-result',request,error:error instanceof Error&&!['TimeoutError','TypeError'].includes(error.name)?error.message:'资料暂时无法读取，请重试'},'*');});
       }
+      if(event.data?.type==='cheesecool:library-tags'&&latest.current.libraryPaging){const target=event.source;void requestLibraryTags(AbortSignal.timeout(30000)).then(tags=>{if(target===frame.current?.contentWindow)frame.current?.contentWindow?.postMessage({type:'cheesecool:library-tags-result',tags},'*');}).catch(()=>{if(target===frame.current?.contentWindow)frame.current?.contentWindow?.postMessage({type:'cheesecool:library-tags-result',error:'标签暂时无法读取，可重试'},'*');});}
       if(event.data?.type==='cheesecool:library-open'&&latest.current.libraryPaging){const item=libraryItems.current.get(event.data.id);if(item)latest.current.onLibraryOpen?.(item);}
-      if(event.data?.type==='cheesecool:library-all-action'&&latest.current.libraryPaging){if(event.data.action==='copy')void copier.copy(()=>loadReference({kind:'all'}));else if(event.data.action==='share')setSharing({scope:{kind:'all'},title:'全部芝士',count:0});}
+      if(event.data?.type==='cheesecool:library-all-action'&&latest.current.libraryPaging){const tag=typeof event.data.tag==='string'&&event.data.tag.length<=200?event.data.tag:'';const scope:CollectionScope=tag?{kind:'tag',key:tag}:{kind:'all'};if(event.data.action==='copy')void copier.copy(()=>loadReference(scope));else if(event.data.action==='share')setSharing({scope,title:tag==='untagged'?'未分类':tag?tag.slice(4):'全部芝士'});}
       if(event.data?.type==='cheesecool:navigation-applied')setNavigationApplied(true);
       if(event.data?.type==='cheesecool:navigation'&&navigation.current.userId&&navigation.current.ready&&restoredNavigation.current){const orbit=readOrbitNavigation(event.data.state);if(orbit)saveWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId,{query:latest.current.query,orbit});}
       if(event.data?.type==='cheesecool:topics-preference'&&typeof event.data.collapsed==='boolean'){
