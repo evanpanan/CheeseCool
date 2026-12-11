@@ -5,13 +5,13 @@ import { ThemeSwitch } from './theme-switch';
 import { Brand } from './icons';
 import { AccountMenu, type AccountMenuProps } from './account-menu';
 
-export function WorkspaceHeader({ account, workspace }: { account?: AccountMenuProps; workspace?: boolean }) {
+export function WorkspaceHeader({ account, workspace, context }: { account?: AccountMenuProps; workspace?: boolean; context?: 'writing' }) {
   return <header className={account ? 'topbar workspace-topbar' : 'topbar'}>
     <div className="frame topbar-inner">
       {account ? <>
         <Link className="workspace-brand" href="/" aria-label="CheeseCool 首页"><Brand/></Link>
-        {!workspace && <Link className="workspace-home" href="/">芝士库</Link>}
-        <div className="workspace-header-actions"><Link href="/write" className="workspace-create app-icon-button" aria-label="新建芝士与专题" title="新建芝士与专题"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg></Link><CollectionShareButton/><ThemeSwitch/><AccountMenu {...account}/></div>
+        {!workspace && context!=='writing' && <Link className="workspace-home" href="/">芝士库</Link>}
+        <div className="workspace-header-actions">{context!=='writing'&&<><Link href="/write" className="workspace-create app-icon-button" aria-label="新建芝士与专题" title="新建芝士与专题"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg></Link><CollectionShareButton/></>}<ThemeSwitch/><AccountMenu {...account}/></div>
       </> : <>
         <Link href="/" aria-label="CheeseCool 首页"><Brand/></Link>
         <ThemeSwitch/>
