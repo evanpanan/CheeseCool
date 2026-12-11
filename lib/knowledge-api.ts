@@ -12,3 +12,5 @@ export async function jsonBody(request:Request){
 }
 export function apiFailure(error:unknown){if(!(error instanceof ApiError))console.error('Knowledge API failed',{type:error instanceof Error?error.name:'database_error'});return Response.json({error:error instanceof ApiError?error.message:'操作暂时未完成，请稍后重试'}, {status:error instanceof ApiError?error.status:503});}
 export function bookmarkId(value:unknown){if(typeof value!=='string'||!/^[a-f\d]{8}(-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(value))throw new ApiError(400,'收藏编号无效');return value;}
+
+export function privateApiFailure(error:unknown){const response=apiFailure(error);response.headers.set('Cache-Control','private, no-store');return response;}

@@ -1,1 +1,1 @@
-import{apiUser,apiFailure}from'@/lib/knowledge-api';export async function GET(request:Request){try{const{user}=await apiUser(request);return Response.json({userId:user.id},{headers:{'Cache-Control':'private, no-store'}});}catch(e){return apiFailure(e);}}
+import{apiUser,privateApiFailure}from'@/lib/knowledge-api';export async function GET(request:Request){try{const{user}=await apiUser(request);return Response.json({userId:user.id},{headers:{'Cache-Control':'private, no-store'}});}catch(e){return privateApiFailure(e);}}
