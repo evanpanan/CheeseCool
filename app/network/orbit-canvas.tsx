@@ -29,6 +29,7 @@ type Props = {
   graph: ReturnType<typeof buildNetwork>;
   night: boolean;
   query: string;
+  resultKind?:'search'|'import';resultTitle?:string;resultTotal?:number;
   searchIds?:string[]|null;
   searchReasons?:Record<string,SearchMatch>;
   onClearSearch?:()=>void;
@@ -96,7 +97,7 @@ export function OrbitCanvas(props: Props) {
     // Input focus never pauses the orbit; motion belongs to the canvas controls.
     frame.current?.contentWindow?.postMessage({
       type: 'cheesecool:state', mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-      query: value.query, searchIds:value.searchIds??null, searchReasons:value.searchReasons??{}, focus: restoringFocus.current??value.selected,
+      resultKind:value.resultKind,resultTitle:value.resultTitle,resultTotal:value.resultTotal,query: value.query, searchIds:value.searchIds??null, searchReasons:value.searchReasons??{}, focus: restoringFocus.current??value.selected,
       saved: value.saved && `${value.saved.id}:${value.saved.event}` !== locatedSave.current ? value.saved : null,
       topicsCollapsed:topicsCollapsed.current,
       entryOrigin:frameBox?orbitEntryOrigin(frameBox,{width:innerWidth,height:innerHeight},origin):undefined,
@@ -142,7 +143,7 @@ export function OrbitCanvas(props: Props) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
       if(event.data?.type==='cheesecool:clear-search'){latest.current.onClearSearch?.();}
-      if(event.data?.type==='cheesecool:share-search'||event.data?.type==='cheesecool:copy-search'){const value=latest.current,known=new Set(value.graph.nodes.map(n=>n.id)),ids=[...new Set(value.searchIds||[])].filter(id=>known.has(id));if(value.query&&ids.length){const scope:CollectionScope={kind:'items',ids};if(event.data.type==='cheesecool:copy-search')void copier.copy(()=>loadReference(scope));else setSharing({scope,title:'“'+value.query+'”的搜索结果',count:ids.length,items:ids.map(id=>{const n=value.graph.nodes.find(n=>n.id===id)!;return{id,title:n.display_title||n.title};})});}}
+      if(event.data?.type==='cheesecool:share-search'||event.data?.type==='cheesecool:copy-search'){const value=latest.current,known=new Set(value.graph.nodes.map(n=>n.id)),ids=[...new Set(value.searchIds||[])].filter(id=>known.has(id));if(value.query&&ids.length){const scope:CollectionScope={kind:'items',ids};if(event.data.type==='cheesecool:copy-search')void copier.copy(()=>loadReference(scope));else setSharing({scope,title:value.resultKind==='import'?value.resultTitle||value.query:'“'+value.query+'”的搜索结果',count:ids.length,items:ids.map(id=>{const n=value.graph.nodes.find(n=>n.id===id)!;return{id,title:n.display_title||n.title};})});}}
       if(['cheesecool:ask-scope','cheesecool:share-library'].includes(event.data?.type)){const known=new Set(latest.current.graph.nodes.map(n=>n.id));if(Array.isArray(event.data.ids)&&event.data.ids.length<=2000){const ids=[...new Set<string>(event.data.ids.filter((id:unknown)=>typeof id==='string'&&known.has(id)))];if(ids.length){const title=typeof event.data.title==='string'?event.data.title.slice(0,240):'所选资料';if(event.data.type==='cheesecool:ask-scope'){setQuestionScope({ids:ids.sort(),title});setQuestionOpen(true);}else setSharing({scope:{kind:'items',ids},title,count:ids.length});}}}
       if(event.data?.type==='cheesecool:share-category'){const graph=latest.current.graph,group=graph.groups.find(g=>g.key===event.data.key),scope=categoryScope(graph,event.data.key);if(group&&scope)setSharing({scope,title:group.label,count:group.nodes.length,items:group.nodes.map(n=>({id:n.id,title:n.display_title||n.title}))});}
       if(event.data?.type==='cheesecool:share-neighborhood'){const graph=latest.current.graph,item=graph.nodes.find(node=>node.id===event.data.id),scope=neighborhoodScope(graph,event.data.id);if(item&&scope&&scope.kind==='neighborhood')setSharing({scope,title:item.display_title||item.title,count:scope.ids.length,items:scope.ids.map(id=>({id,title:graph.nodes.find(n=>n.id===id)?.display_title||graph.nodes.find(n=>n.id===id)?.title||''}))});}
@@ -238,7 +239,7 @@ export function OrbitCanvas(props: Props) {
     return()=>{alive=false;};
   },[props.graph]);
 
-  useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady]);
+  useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady,props.resultKind,props.resultTitle,props.resultTotal]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
   return <>{questionScope&&<WorkspaceQuestion key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document&&(!navigationUserId||(navigationReady&&navigationApplied)) ? 'visible' : 'hidden' }}

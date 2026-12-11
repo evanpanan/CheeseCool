@@ -1,0 +1,3 @@
+export type ImportLocation={token:string;root?:string};
+export function importLocation(value:unknown):ImportLocation|null{if(!value||typeof value!=='object')return null;const v=value as ImportLocation;if(typeof v.token!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(v.token)||v.root!==undefined&&(typeof v.root!=='string'||!v.root||v.root.length>100))return null;return{token:v.token,...(v.root?{root:v.root}:{})};}
+export function importedCollectionUrl(token:string,root?:string){const value=importLocation({token,root});if(!value)return '/';return '/?collection='+encodeURIComponent(value.token)+(value.root?'&node='+encodeURIComponent(value.root):'');}

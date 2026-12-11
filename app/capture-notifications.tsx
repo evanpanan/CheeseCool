@@ -8,7 +8,7 @@ import {AiSignal} from './ai-signal';
 type Notice={token:string;id?:string;title:string;phase:string;message:string;created:number};
 export function CaptureNotifications(){
  const router=useRouter(),retrying=useRef(new Set<string>()),retryBaseline=useRef(new Map<string,{stamp:string;started:number}>());
- const {catalog,locateBookmark}=useWorkspaceActivity();
+ const {catalog,locateBookmark,firstCaptureId}=useWorkspaceActivity();
  const [notices,setNotices]=useState<Notice[]>([]),[expanded,setExpanded]=useState(false),[held,setHeld]=useState(false);
  const tray=useRef<HTMLElement>(null);
  const noticeIds=notices.map(n=>n.id||'').join(',');
@@ -19,7 +19,7 @@ export function CaptureNotifications(){
   else if(d.phase==='result')setNotices(old=>old.map(n=>n.token===d.token?{...n,id:d.id,phase:d.error?'error':d.duplicate?'complete':'parsing',message:d.error|| (d.duplicate?'已在芝士库，可直接定位':'已保存，正在读取内容')}:n));
  }window.addEventListener('cheesecool:capture',receive);return()=>window.removeEventListener('cheesecool:capture',receive)},[]);
  useEffect(()=>{const byId=new Map(catalog.bookmarks.map(n=>[n.id,n]));setNotices(old=>{let changed=false;const next=old.map(n=>{const item=n.id&&byId.get(n.id);if(!item||n.phase==='saving'||retrying.current.has(n.token))return n;const baseline=retryBaseline.current.get(n.token);if(baseline&&Date.now()-baseline.started<90000&&baseline.stamp===captureStateStamp(item))return n;if(baseline)retryBaseline.current.delete(n.token);const state=captureNoticeState(item);if(n.title===item.title&&n.phase===state.phase&&n.message===state.message)return n;changed=true;return{...n,title:item.title,...state}});return changed?next:old});},[catalog.bookmarks,noticeIds]);
- useEffect(()=>{if(!expanded||held)return;const t=setTimeout(()=>setExpanded(false),5000);return()=>clearTimeout(t)},[expanded,held,notices.length]);
+ useEffect(()=>{if(!expanded||held)return;const t=setTimeout(()=>setExpanded(false),firstCaptureId?12000:5000);return()=>clearTimeout(t)},[expanded,held,notices.length,firstCaptureId]);
  useEffect(()=>{function keyboard(e:KeyboardEvent){if(e.altKey&&e.key.toLowerCase()==='t'){e.preventDefault();setExpanded(true);requestAnimationFrame(()=>tray.current?.querySelector<HTMLButtonElement>('button')?.focus())}if(e.key==='Escape'&&tray.current?.contains(document.activeElement)){setExpanded(false);tray.current.querySelector<HTMLButtonElement>('.notice-trigger')?.focus()}}window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard)},[]);
  async function retry(n:Notice){
   if(!n.id||retrying.current.has(n.token))return;retrying.current.add(n.token);
@@ -35,7 +35,7 @@ export function CaptureNotifications(){
   <button type="button" className="notice-trigger" aria-expanded={expanded} aria-controls="capture-notice-list" onClick={()=>setExpanded(v=>!v)}><AiSignal size={17} state={pending?'thinking':notices.some(n=>n.phase==='error')?'error':notices.every(n=>n.phase==='complete')?'done':'connected'}/>{pending?pending+' 条正在处理':'收藏动态'}<span>{notices.length}</span></button>
   <div id="capture-notice-list" hidden={!expanded} className="notice-list">{notices.slice(0,4).map(n=><article className="capture-notice" key={n.token} data-phase={n.phase}>
    <button type="button" className="notice-dismiss" aria-label={'关闭通知：'+n.title} onClick={()=>setNotices(old=>old.filter(x=>x.token!==n.token))}>×</button>
-   <strong title={n.title}>{n.title}</strong><p role="status">{n.message}</p><div>{n.id&&<button type="button" onClick={()=>{locateBookmark(n.id!);setExpanded(false)}}>定位芝士</button>}{n.id&&['error','partial','waiting'].includes(n.phase)&&<button type="button" onClick={()=>void retry(n)}>重新读取</button>}</div>
+   {firstCaptureId&&n.id===firstCaptureId&&<span className="first-capture-notice">第一条芝士已保存</span>}<strong title={n.title}>{n.title}</strong><p role="status">{n.message}</p><div>{n.id&&<button type="button" onClick={()=>{locateBookmark(n.id!);setExpanded(false)}}>{n.id===firstCaptureId?'打开看看':'定位芝士'}</button>}{n.id&&['error','partial','waiting'].includes(n.phase)&&<button type="button" onClick={()=>void retry(n)}>重新读取</button>}</div>
   </article>)}</div>
  </section>;
 }

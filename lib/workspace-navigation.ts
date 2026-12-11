@@ -1,9 +1,10 @@
+import {importLocation,type ImportLocation} from './import-navigation';
 /** Tab-local navigation only: never persist source text, notes or search result payloads. */
 declare global{interface Window{__cheesecoolNavigationLocked?:boolean}}
 export const workspaceNavigationPrefix='cheesecool:navigation:v1:';
 export const navigationLifetime=30*60*1000;
 export type OrbitNavigation={view?:'graph'|'list';listPage?:number;listScroll?:number;filter:string|null;selected:string;tab:'overview'|'relations';summary:number;related:number;scroll:number;expanded:boolean;detent:'peek'|'reading';camera:{scale:number;x:number;y:number};history:{id:string;tab:'overview'|'relations';summary:number;related:number;scroll:number;detent:'peek'|'reading'}[]};
-export type WorkspaceNavigation={query:string;orbit:OrbitNavigation|null;updatedAt:number};
+export type WorkspaceNavigation={collection?:ImportLocation|null;query:string;orbit:OrbitNavigation|null;updatedAt:number};
 type StorageLike=Pick<Storage,'getItem'|'setItem'|'removeItem'>;
 const bounded=(v:unknown,max:number)=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=max;
 export function readOrbitNavigation(value:unknown):OrbitNavigation|null{
@@ -13,10 +14,10 @@ export function readOrbitNavigation(value:unknown):OrbitNavigation|null{
  return{view:v.view==='list'?'list':'graph',listPage:bounded(v.listPage,10000)?Math.floor(v.listPage!):0,listScroll:bounded(v.listScroll,1e7)?v.listScroll:0,filter:v.filter,selected:v.selected,tab:v.tab,summary:v.summary,related:v.related,scroll:v.scroll,expanded:v.expanded,detent:v.detent,camera:{scale:v.camera.scale,x:v.camera.x,y:v.camera.y},history};
 }
 export function readWorkspaceNavigation(storage:StorageLike,userId:string,now=Date.now()):WorkspaceNavigation|null{
- try{const raw=storage.getItem(workspaceNavigationPrefix+userId);if(!raw||raw.length>30000)return null;const v=JSON.parse(raw);if(!v||typeof v.updatedAt!=='number'||now-v.updatedAt<0||now-v.updatedAt>navigationLifetime||typeof v.query!=='string'||v.query.length>240)return null;return{query:v.query,orbit:readOrbitNavigation(v.orbit),updatedAt:v.updatedAt};}catch{return null;}
+ try{const raw=storage.getItem(workspaceNavigationPrefix+userId);if(!raw||raw.length>30000)return null;const v=JSON.parse(raw);if(!v||typeof v.updatedAt!=='number'||now-v.updatedAt<0||now-v.updatedAt>navigationLifetime||typeof v.query!=='string'||v.query.length>240)return null;return{collection:importLocation(v.collection),query:v.query,orbit:readOrbitNavigation(v.orbit),updatedAt:v.updatedAt};}catch{return null;}
 }
-export function saveWorkspaceNavigation(storage:StorageLike,userId:string,patch:Partial<Pick<WorkspaceNavigation,'query'|'orbit'>>,now=Date.now()){
- try{const old=readWorkspaceNavigation(storage,userId,now);const query=patch.query??old?.query??'';if(query.length>240)return;const orbit=patch.orbit===undefined?old?.orbit??null:readOrbitNavigation(patch.orbit);storage.setItem(workspaceNavigationPrefix+userId,JSON.stringify({query,orbit,updatedAt:now}));}catch{/* Restricted or full storage must not interrupt navigation. */}
+export function saveWorkspaceNavigation(storage:StorageLike,userId:string,patch:Partial<Pick<WorkspaceNavigation,'query'|'orbit'|'collection'>>,now=Date.now()){
+ try{const old=readWorkspaceNavigation(storage,userId,now);const query=patch.query??old?.query??'';if(query.length>240)return;const orbit=patch.orbit===undefined?old?.orbit??null:readOrbitNavigation(patch.orbit);storage.setItem(workspaceNavigationPrefix+userId,JSON.stringify({query,orbit,collection:patch.collection===undefined?old?.collection??null:importLocation(patch.collection),updatedAt:now}));}catch{/* Restricted or full storage must not interrupt navigation. */}
 }
 export function clearWorkspaceNavigation(storage:Storage){try{for(let i=storage.length-1;i>=0;i--){const key=storage.key(i);if(key?.startsWith(workspaceNavigationPrefix))storage.removeItem(key);}}catch{/* Logout still completes if storage is restricted. */}}
 export function workspaceNavigationStorage(win:Window):StorageLike{

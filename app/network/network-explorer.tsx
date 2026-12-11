@@ -9,7 +9,6 @@ import { CheeseSculpture } from '../auth/cheese-sculpture';
 import { OrbitCanvas } from './orbit-canvas';
 import { GenerativeText } from '../generative-text';
 
-const emptyHeadlines = ['让第一个灵感落在这里', '把好东西都存起来', '让收藏长出新的灵感', '从一个链接开始连接'];
 
 export function NetworkExplorer({ bookmarks, edges }: {
   bookmarks: NetworkBookmark[]; edges: NetworkEdge[]; relationMessage?: string;
@@ -20,7 +19,6 @@ export function NetworkExplorer({ bookmarks, edges }: {
   const [renamed,setRenamed]=useState<Record<string,{title:string;title_edited_at:string}>>({});
   useEffect(()=>{setRenamed(current=>Object.fromEntries(Object.entries(current).filter(([id,edit])=>!bookmarks.some(n=>n.id===id&&n.title_edited_at&&n.title_edited_at>=edit.title_edited_at))));},[bookmarks]);
   const [emptyPhase,setEmptyPhase]=useState(1);
-  const [headline, setHeadline] = useState(0);
   const handledSave = useRef<typeof savedBookmark>(null);
   const focusedExtra=focusTarget?.bookmark&&!bookmarks.some(n=>n.id===focusTarget.id)&&!search?.bookmarks.some(n=>n.id===focusTarget.id)?focusTarget.bookmark:undefined;
   const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? []),...(focusedExtra?[focusedExtra]:[])]
@@ -39,18 +37,14 @@ export function NetworkExplorer({ bookmarks, edges }: {
   useEffect(()=>{publishCatalog({bookmarks:graph.nodes,topics:graph.groups.map(({key,label,size})=>({key,label,size}))});},[graph,publishCatalog]);
 
   const isEmpty = !graph.nodes.length && !search;
-  useEffect(() => {
-    if (!isEmpty || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer = window.setInterval(() => setHeadline(value => (value + 1) % emptyHeadlines.length), 5200);
-    return () => window.clearInterval(timer);
-  }, [isEmpty]);
+
 
   if (isEmpty) {
-    return <section className="workspace-empty hero" aria-labelledby="hero-title"><div className="intelligent-empty"><CheeseSculpture shape={particleStory[emptyPhase].shape} onActivate={()=>setEmptyPhase(value=>(value+1)%particleStory.length)}/><h1 id="hero-title" aria-label={emptyHeadlines[headline]}><GenerativeText text={emptyHeadlines[headline]} paused={composing}/></h1></div></section>;
+    return <section className="workspace-empty hero" aria-labelledby="hero-title"><div className="intelligent-empty"><CheeseSculpture shape={particleStory[emptyPhase].shape} onActivate={()=>setEmptyPhase(value=>(value+1)%particleStory.length)}/><h1 id="hero-title" aria-label="收藏第一条芝士"><GenerativeText text="收藏第一条芝士" paused={composing}/></h1><p className="first-capture-intro">从一个你想留下的链接开始。</p><button type="button" className="app-action first-capture-start" data-emphasis="primary" onClick={()=>window.dispatchEvent(new Event('cheesecool:compose'))}>收藏一个链接</button><small className="first-capture-types">网页、文章和视频链接都可以</small></div></section>;
   }
 
   return <section className="reference-library-page" aria-label="芝士库">
-    <OrbitCanvas graph={graph} night={night} query={search?.query ?? ''} searchIds={search?.bookmarks.map(n=>n.id)??null} onClearSearch={clearSearch} searchReasons={search?.searchReasons}
+    <OrbitCanvas resultKind={search?.kind} resultTitle={search?.title} resultTotal={search?.total} graph={graph} night={night} query={search?.query ?? ''} searchIds={search?.bookmarks.map(n=>n.id)??null} onClearSearch={clearSearch} searchReasons={search?.searchReasons}
       selected={selected} saved={savedBookmark} onRename={item=>setRenamed(current=>({...current,[item.id]:{title:item.title,title_edited_at:item.title_edited_at}}))} onSelect={id => { if (!id || graph.nodes.some(node => node.id === id)) setSelected(id); }}/>
   </section>;
 }
