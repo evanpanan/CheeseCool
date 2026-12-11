@@ -14,7 +14,8 @@
     "eval:capture": "node --import tsx scripts/evaluate-capture.ts",
     "prebuild": "node scripts/build-offline.mjs",
     "predev": "node scripts/build-offline.mjs",
-    "verify:offline": "npm run prebuild && node --import tsx scripts/verify-offline-browser.mts"
+    "verify:offline": "npm run prebuild && node --import tsx scripts/verify-offline-browser.mts",
+    "verify:workspace": "node --import tsx scripts/verify-workspace-continuity.mts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

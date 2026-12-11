@@ -13,3 +13,6 @@ html[data-theme] .capture-field input:focus-visible{outline:none}
 .ai-signal[data-state=listening] circle:nth-child(3n+2){animation-duration:10s}
 @keyframes signal-listen-orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.ai-signal[data-state=listening],.ai-signal[data-state=listening] circle{animation:none!important;transform:none}}
+
+.workspace-restore-status{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:10px auto 0;padding:10px 14px;max-width:100%;border:1px solid var(--ui-line);border-radius:16px;background:var(--ui-elevated);color:var(--ui-muted);font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.workspace-restore-status button{min-height:44px;padding:8px 12px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-soft);color:var(--ui-text);font:inherit;cursor:pointer}

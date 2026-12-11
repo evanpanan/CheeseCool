@@ -8,6 +8,8 @@ export type WorkspaceSearch = { query: string; bookmarks: NetworkBookmark[]; edg
 export type WorkspaceCatalog={bookmarks:NetworkBookmark[];topics:{key:string;label:string;size:number}[]};
 export type WorkspaceFocus={id:string;event:number;bookmark?:NetworkBookmark};
 export const WorkspaceActivity = createContext<{
+  navigationUserId?:string;
+  navigationReady?:boolean;
   composing: boolean;
   savedBookmark: { id: string; event: number } | null;
   search: WorkspaceSearch | null;

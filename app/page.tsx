@@ -16,7 +16,7 @@ export default async function Home() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) return <WelcomePage/>;
 
-  return <CaptureShell account={{ email: user.email, avatarUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture, displayName: user.user_metadata?.full_name || user.user_metadata?.name, showAdmin: isAiAdmin(user.id) }}>
+  return <CaptureShell key={user.id} userId={user.id} account={{ email: user.email, avatarUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture, displayName: user.user_metadata?.full_name || user.user_metadata?.name, showAdmin: isAiAdmin(user.id) }}>
     <GraphView db={db} userId={user.id}/>
   </CaptureShell>;
 }

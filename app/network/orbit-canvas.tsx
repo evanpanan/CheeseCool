@@ -1,4 +1,5 @@
 'use client';
+import {requestCaptureRetry} from '@/lib/capture-retry';
 
 import { useEffect, useRef, useState } from 'react';
 import {CollectionSharePanel} from '../collection-share-panel';
@@ -12,6 +13,8 @@ import {loadReference} from '@/lib/copy-reference';
 import {type RenamedBookmark} from '../title-editor';
 import {SourceEditor,type SourceEditorItem} from '../source-editor';
 import {useRouter} from 'next/navigation';
+import {useWorkspaceActivity} from '../workspace-activity';
+import {workspaceNavigationStorage,readWorkspaceNavigation,readOrbitNavigation,saveWorkspaceNavigation} from '@/lib/workspace-navigation';
 import {VideoDownloadPanel} from '../video-download';
 import {needsXMediaInspection} from '@/lib/x-media';
 import {requestVideoPresence} from '@/lib/video-presence-client';
@@ -36,6 +39,11 @@ type Props = {
 
 export function OrbitCanvas(props: Props) {
   const router=useRouter();
+  const {navigationUserId,navigationReady}=useWorkspaceActivity();
+  const navigation=useRef({userId:navigationUserId,ready:navigationReady});navigation.current={userId:navigationUserId,ready:navigationReady};
+  // Keep restored focus until React acknowledges it; queued empty state messages must not reopen or recenter the sheet.
+  const restoredNavigation=useRef(false),frameReady=useRef(false),restoringFocus=useRef<string|null>(null);
+  const [navigationApplied,setNavigationApplied]=useState(false);
   const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),sourceDrafts=useRef(new Map<string,string>()),titleDrafts=useRef(new Map<string,string>());
   type Annotations={notes:string;supplements:{id:string;content:string;createdAt:string}[];next:number;hasMore:boolean};
   const annotationCache=useRef(new Map<string,Annotations>()),annotationRequests=useRef(new Map<string,Promise<Annotations|null>>());
@@ -68,11 +76,12 @@ export function OrbitCanvas(props: Props) {
     if(manual)attempts.current=0;
     if(attempts.current>=2){setRecovery('failed');return;}
     attempts.current++;lastRestart.current=Date.now();lastHealth.current=Date.now();
-    sentGraph.current=null;setPaintedDocument('');setRecovery('retrying');setRevision(value=>value+1);
+    setNavigationApplied(false);frameReady.current=false;restoredNavigation.current=false;sentGraph.current=null;setPaintedDocument('');setRecovery('retrying');setRevision(value=>value+1);
   }
 
   function synchronize() {
     const value = latest.current;
+    if(restoringFocus.current!==null&&value.selected===restoringFocus.current)restoringFocus.current=null;
     const frameBox=frame.current?.getBoundingClientRect();
     const loader=window.document.querySelector('.session-motion.is-arriving .brand-loader>img,.app-state .brand-loader>img')?.getBoundingClientRect();
     const origin=loader&&loader.width>0?{x:loader.left+loader.width/2,y:loader.top+loader.height/2,size:loader.width,capturedAt:Date.now()}:window.__cheesecoolLoaderOrigin;
@@ -84,11 +93,15 @@ export function OrbitCanvas(props: Props) {
     // Input focus never pauses the orbit; motion belongs to the canvas controls.
     frame.current?.contentWindow?.postMessage({
       type: 'cheesecool:state', mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-      query: value.query, searchIds:value.searchIds??null, searchReasons:value.searchReasons??{}, focus: value.selected,
+      query: value.query, searchIds:value.searchIds??null, searchReasons:value.searchReasons??{}, focus: restoringFocus.current??value.selected,
       saved: value.saved && `${value.saved.id}:${value.saved.event}` !== locatedSave.current ? value.saved : null,
       topicsCollapsed:topicsCollapsed.current,
       entryOrigin:frameBox?orbitEntryOrigin(frameBox,{width:innerWidth,height:innerHeight},origin):undefined,
     }, '*');
+    if(frameReady.current&&navigation.current.userId&&navigation.current.ready&&!restoredNavigation.current){
+      restoredNavigation.current=true;const saved=readWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId);
+      if(saved?.orbit){restoringFocus.current=value.graph.nodes.some(n=>n.id===saved.orbit!.selected)?saved.orbit.selected:'';frame.current?.contentWindow?.postMessage({type:'cheesecool:restore-navigation',state:saved.orbit},'*');}else setNavigationApplied(true);
+    }
     frame.current?.contentWindow?.postMessage({type:'cheesecool:icons',icons:icons.current},'*');
     for(const [id,url] of Object.entries(videoPresence.current)){const node=value.graph.nodes.find(n=>n.id===id);const allowed=node&&(videoDownloadUrl(node)||needsXMediaInspection(node));if(!allowed)delete videoPresence.current[id];frame.current?.contentWindow?.postMessage({type:'cheesecool:video-presence',id,url:allowed?url:null},'*');}
   }
@@ -110,7 +123,9 @@ export function OrbitCanvas(props: Props) {
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
-      if (event.data?.type === 'cheesecool:ready') {sentGraph.current=null;synchronize();}
+      if (event.data?.type === 'cheesecool:ready') {frameReady.current=true;sentGraph.current=null;synchronize();}
+      if(event.data?.type==='cheesecool:navigation-applied')setNavigationApplied(true);
+      if(event.data?.type==='cheesecool:navigation'&&navigation.current.userId&&navigation.current.ready&&restoredNavigation.current){const orbit=readOrbitNavigation(event.data.state);if(orbit)saveWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId,{query:latest.current.query,orbit});}
       if(event.data?.type==='cheesecool:topics-preference'&&typeof event.data.collapsed==='boolean'){
         topicsCollapsed.current=event.data.collapsed;
         try{localStorage.setItem(topicsPreferenceKey,event.data.collapsed?'collapsed':'expanded');}catch{/* Restricted storage does not block navigation. */}
@@ -131,7 +146,7 @@ export function OrbitCanvas(props: Props) {
       if(event.data?.type==='cheesecool:export'){
         const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(()=>loadReference(scope));}
       }
-      if(event.data?.type==='cheesecool:read-source'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))router.push('/document/'+encodeURIComponent(event.data.id));}
+      if(event.data?.type==='cheesecool:read-source'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))router.push('/document/'+encodeURIComponent(event.data.id)+'?from=workspace');}
       if(event.data?.type==='cheesecool:annotation-load'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))void loadAnnotations(event.data.id,event.data.more===true);}
       if(['cheesecool:edit-notes','cheesecool:edit-title','cheesecool:supplement','cheesecool:video-transcript'].includes(event.data?.type))void openEditor(event.data.id);
       if(event.data?.type==='cheesecool:video-download'){
@@ -141,9 +156,8 @@ export function OrbitCanvas(props: Props) {
       if(event.data?.type==='cheesecool:recapture'){
         const item=latest.current.graph.nodes.find(n=>n.id===event.data.id);
         if(!item||item.record_type&&item.record_type!=='web')return;
-        void fetch('/api/bookmarks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,operation:item.source_hash?'recapture':'retry'})})
-          .then(async response=>{const result=await response.json();if(!response.ok)throw new Error(result.error||'暂时无法提交，请稍后重试');return result;})
-          .then(()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:recapture-result',id:item.id,ok:true,message:item.source_hash?'已提交，可在内容管理查看新版本':'已提交，正在重新读取'},'*');})
+        void requestCaptureRetry(item.id,Boolean(item.source_hash))
+          .then(()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:recapture-result',id:item.id,ok:true,message:'已提交，正在重新读取'},'*');router.refresh();})
           .catch(error=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:recapture-result',id:item.id,ok:false,message:error.message},'*');});
       }
       if (event.data?.type === 'cheesecool:relation') {
@@ -220,10 +234,10 @@ export function OrbitCanvas(props: Props) {
     return()=>{alive=false;};
   },[props.graph]);
 
-  useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved]);
+  useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
   return <>{sharing&&<CollectionSharePanel selection={sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
-    style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
+    style={{ visibility: recovery!=='failed'&&paintedDocument === document&&(!navigationUserId||(navigationReady&&navigationApplied)) ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">
       <p>{recovery==='failed'?'画布暂时未能加载 你的收藏仍已保存':'正在恢复芝士库…'}</p>

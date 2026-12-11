@@ -23,7 +23,7 @@ async function submitWithFeedback(state: WorkspaceResult, form: FormData): Promi
   }
 }
 
-export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResult) => void }) {
+export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: WorkspaceResult) => void;restoredQuery?:string }) {
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
@@ -35,6 +35,7 @@ export function WorkspaceInput({ onResult }: { onResult: (result: WorkspaceResul
   const [commandNavigated,setCommandNavigated]=useState(false);
   const previousSearch = useRef(search);
   const [value, setValue] = useState('');
+  useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
   const [expanded, setExpanded] = useState(true);
   const [focused, setFocused] = useState(false);
   const [hovered, setHovered] = useState(false);
