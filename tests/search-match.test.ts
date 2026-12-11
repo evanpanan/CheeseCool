@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {explainSearchMatch}from'../lib/search-match';import{expandRetrievalQuery}from'../lib/knowledge-retrieval';
+import {explainContextMatch,explainSearchMatch}from'../lib/search-match';import{expandRetrievalQuery}from'../lib/knowledge-retrieval';
 const base={title:'资料',tags:[],summary:'',ai_summary:null as string|null,content:'',notes:'',canonical_url:'https://example.com'};
 const explain=(extra:Partial<typeof base>,query='马斯克')=>explainSearchMatch({...base,...extra},query,expandRetrievalQuery(query));
 test('search explanations identify the actual saved matching field and prefer full query evidence over fragments',()=>{
@@ -16,3 +16,5 @@ test('search excerpts are bounded, preserve original case and emoji, and never i
  const precedence=explain({summary:'马斯克',ai_summary:'另一条摘要'});assert.equal(precedence.kind,'candidate','match the SQL coalesce of AI/source summaries, not both');
  assert.equal(explain({title:'abc'},'a').kind,'candidate','SQL excludes one-character tokens');
 });
+
+test('AI context explains the actual scoped matched field instead of borrowing an unrelated title',()=>{const r=explainContextMatch({title:'UI 参考',matched_field:'annotation',excerpt:'我的阅读批注提到界面设计'},'ui','ui 用户界面 界面设计');assert.equal(r.field,'阅读批注');assert.equal(r.kind,'expanded');assert.equal(r.excerpt.slice(r.start,r.end),'界面设计');const original=explainContextMatch({title:'其他',matched_field:'original',excerpt:'Building a UI library'},'ui','ui 界面设计');assert.equal(original.field,'正文');assert.equal(original.kind,'keyword');assert.equal(original.excerpt.slice(original.start,original.end),'UI');});

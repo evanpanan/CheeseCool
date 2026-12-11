@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { database } from '@/lib/supabase';
-import { retrievalQuery } from '@/lib/knowledge-content';
+import {bookmarkSearchQuery} from '@/lib/bookmark-search';
 import { embed } from '@/lib/ai';
 import { siteAiConfig } from '@/lib/site-ai';
 import { BookmarkCard, type Bookmark } from './bookmark-card';
@@ -25,7 +25,7 @@ export async function BookmarkCollection({ db, params }: {
   if (q) {
     vector = embeddingKey ? await embed(q, embeddingKey).catch(() => null) : null;
     const { data, error } = await db.rpc('search_bookmarks_v2', {
-      query_text: retrievalQuery(q), query_embedding: vector ? JSON.stringify(vector) : null,query_space:embeddingKey?.space||'openai:text-embedding-3-small:1536',
+      query_text: bookmarkSearchQuery(q), query_embedding: vector ? JSON.stringify(vector) : null,query_space:embeddingKey?.space||'openai:text-embedding-3-small:1536',
     });
     searchError = !!error;
     ids = (data ?? []).map((row: { id: string }) => row.id);
