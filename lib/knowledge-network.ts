@@ -2,6 +2,7 @@ import {videoDownloadUrl} from './video-download';
 import type { Platform } from './urls';
 import { layoutNetwork } from './network-layout';
 import { bookmarkDisplayTitle,detailTitle } from './display-title';
+import {inferTagLinks} from './network-tag-links';
 
 export type NetworkBookmark = {
   id: string;
@@ -28,7 +29,8 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
   const ids = new Set(bookmarks.map(bookmark => bookmark.id));
   const links = edges.filter(edge => ids.has(edge.source_id) && ids.has(edge.target_id));
   const manual=new Map<string,NetworkEdge>();for(const item of bookmarks)for(const ref of (Array.isArray(item.attributes?.workspace_refs)?item.attributes.workspace_refs:[]) as {target_id:string}[]){if(!ref||typeof ref.target_id!=='string'||ref.target_id===item.id||!ids.has(ref.target_id))continue;const pair=[item.id,ref.target_id].sort();manual.set(pair.join(':'),{source_id:pair[0],target_id:pair[1],score:1,kind:'manual'});}
-  for(const[pair,edge]of manual){const existing=links.findIndex(e=>[e.source_id,e.target_id].sort().join(':')===pair);if(existing>=0)links[existing]=edge;else links.push(edge);}
+  const linkIndices=new Map<string,number>();links.forEach((edge,index)=>{const pair=[edge.source_id,edge.target_id].sort().join(':');if(!linkIndices.has(pair))linkIndices.set(pair,index);});
+  for(const[pair,edge]of manual){const existing=linkIndices.get(pair);if(existing!==undefined)links[existing]=edge;else{linkIndices.set(pair,links.length);links.push(edge);}}
   const tagNames = new Map<string, string>();
   const tagCounts = new Map<string, number>();
   const tagsById = new Map(bookmarks.map(bookmark => {
@@ -42,34 +44,7 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
     return [bookmark.id, tags];
   }));
 
-  const existing = new Set(links.map(edge => [edge.source_id, edge.target_id].sort().join(':')));
-  const addedPerNode = new Map<string, number>();
-  const taggedItems=new Map<string,NetworkBookmark[]>(),bookmarkOrder=new Map(bookmarks.map((item,i)=>[item.id,i]));
-  for(const item of bookmarks)for(const tag of tagsById.get(item.id)??[]){const list=taggedItems.get(tag)??[];list.push(item);taggedItems.set(tag,list);}
-  for (const item of inferLinks?bookmarks:[]) {
-    if((addedPerNode.get(item.id)??0)>=2)continue;
-    const tags = tagsById.get(item.id) ?? [];
-    if (!tags.length) continue;
-    const pool=[...new Map(tags.flatMap(tag=>(taggedItems.get(tag)??[]).map(candidate=>[candidate.id,candidate] as const))).values()];
-    const candidates = pool.flatMap(candidate => {
-      if (item.id === candidate.id) return [];
-      const other = tagsById.get(candidate.id) ?? [];
-      const shared = tags.filter(tag => other.includes(tag));
-      if (!shared.length) return [];
-      const score = shared.reduce((sum, tag) => sum + 1 / Math.sqrt(tagCounts.get(tag) ?? 1), 0);
-      return [{ id: candidate.id, score }];
-    }).sort((a, b) => b.score - a.score||(bookmarkOrder.get(a.id)!-bookmarkOrder.get(b.id)!));
-    for (const candidate of candidates) {
-      if ((addedPerNode.get(item.id) ?? 0) >= 2) break;
-      if ((addedPerNode.get(candidate.id) ?? 0) >= 2) continue;
-      const pair = [item.id, candidate.id].sort().join(':');
-      if (existing.has(pair)) continue;
-      existing.add(pair);
-      addedPerNode.set(item.id, (addedPerNode.get(item.id) ?? 0) + 1);
-      addedPerNode.set(candidate.id, (addedPerNode.get(candidate.id) ?? 0) + 1);
-      links.push({ source_id: item.id, target_id: candidate.id, score: .43, kind: 'tag' });
-    }
-  }
+  if(inferLinks)inferTagLinks(bookmarks.map(item=>item.id),tagsById,tagCounts,links);
 
   const neighbors = new Map<string, { id: string; score: number; kind?: 'tag'|'semantic'|'manual' }[]>();
   for (const { source_id, target_id, score, kind } of links) {
