@@ -13,7 +13,7 @@ renderPanel=function(){
 };
 function navigationSnapshot(){
  const camera=cameraTween?.to||{scale,ox,oy};
- return{filter:filter<0?null:groups[filter]?.key||null,selected:selected?.id||'',tab:detailTab==='overview'?'overview':'relations',summary:summaryPage,related:relatedPage,scroll:panel.querySelector('.detail-viewport')?.scrollTop||0,expanded:expandedTitleId===selected?.id,detent:panel.dataset.detent==='reading'?'reading':'peek',camera:{scale:camera.scale,x:camera.ox/camera.scale,y:camera.oy/camera.scale},history:nodeHistory.slice(-30).map(n=>({id:n.id,tab:n.tab==='overview'?'overview':'relations',summary:n.summary,related:n.related,scroll:n.scroll,detent:n.detent==='reading'?'reading':'peek'}))};
+ return{view:libraryMode,listPage:libraryPage,listScroll:libraryList.scrollTop,filter:filter<0?null:groups[filter]?.key||null,selected:selected?.id||'',tab:detailTab==='overview'?'overview':'relations',summary:summaryPage,related:relatedPage,scroll:panel.querySelector('.detail-viewport')?.scrollTop||0,expanded:expandedTitleId===selected?.id,detent:panel.dataset.detent==='reading'?'reading':'peek',camera:{scale:camera.scale,x:camera.ox/camera.scale,y:camera.oy/camera.scale},history:nodeHistory.slice(-30).map(n=>({id:n.id,tab:n.tab==='overview'?'overview':'relations',summary:n.summary,related:n.related,scroll:n.scroll,detent:n.detent==='reading'?'reading':'peek'}))};
 }
 function publishNavigation(){if(!payload.readOnly)parent.postMessage({type:'cheesecool:navigation',state:navigationSnapshot()},'*');}
 let lastNavigation='';
@@ -31,7 +31,8 @@ window.addEventListener('message',event=>{
  nodeHistory=state.history.filter(n=>byId.has(n.id)).map(n=>({...n,title:null,located:null}));
  lastFocus=selected?.id||'';
  if(selected){panel.dataset.selectedNode=selected.id;detailTab=state.tab;summaryPage=state.summary;relatedPage=state.related;expandedTitleId=state.expanded?selected.id:null;panel.dataset.detent=w<=650?state.detent:'reading';}
- restoringNavigation=true;renderPanel();restoringNavigation=false;const body=panel.querySelector('.detail-viewport');if(body)body.scrollTop=state.scroll;
+ if(state.view==='list')setLibraryMode('list');else setLibraryMode('graph');
+ restoringNavigation=true;renderPanel();restoringNavigation=false;const body=panel.querySelector('.detail-viewport');if(body)body.scrollTop=state.scroll;if(state.view==='list'){libraryPage=state.listPage||0;renderLibrary();libraryList.scrollTop=state.listScroll||0;}
  notifySelection();safePaint(performance.now());parent.postMessage({type:'cheesecool:navigation-applied'},'*');
 });
 `;
