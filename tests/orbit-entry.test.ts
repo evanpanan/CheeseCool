@@ -81,18 +81,21 @@ test('supplement appends dated text in-place without replacing the summary, sele
  }finally{dom.window.close();}
 });
 
-test('secondary actions stay disclosed, keyboard-accessible, selection-bound and do not alter the selected node or camera',()=>{
- const{dom,w,messages,errors}=fixture(true,390);try{
-  w.eval('payload.nodes[0].attributes={capture_level:"video_description_partial"};payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";show(nodes[0])');
-  const camera=w.eval('[scale,ox,oy].join()'),id=w.eval('selected.id'),menu=w.document.querySelector<HTMLElement>('#detail-more-menu')!,toggle=w.document.querySelector<HTMLButtonElement>('[data-more]')!;
-  assert(menu.hidden);assert.equal(w.document.querySelector('.panel>.source-retry'),null);assert.equal(w.document.querySelector('.panel>.source-supplement'),null);
-  toggle.click();assert(!menu.hidden);assert.equal(toggle.getAttribute('aria-expanded'),'true');assert.equal(w.document.activeElement,menu.querySelector('button'));
-  menu.dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true,cancelable:true}));assert.equal(w.document.activeElement,menu.querySelector('button:last-child'));
-  menu.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));assert(menu.hidden);assert.equal(w.document.activeElement,toggle);assert.equal(w.eval('selected.id'),id);
-  toggle.click();menu.querySelector<HTMLButtonElement>('[data-video-transcript]')!.click();assert(menu.hidden);assert(messages.some(m=>m.type==='cheesecool:video-transcript'&&m.id===id));
-  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:supplement-close',id}}));assert.equal(w.document.activeElement,toggle,'closing an editor restores focus to its visible menu trigger');
-  toggle.click();w.document.querySelector('canvas')!.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));assert(menu.hidden);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
- }finally{dom.window.close();}
+test('content tools stay visible above the original action and preserve selection, permissions and focus',()=>{
+ for(const width of [320,390,1280]){const{dom,w,messages,errors}=fixture(true,width);try{
+  w.eval('payload.nodes[0].attributes={capture_level:"video_description_partial"};payload.nodes[0].source_hash="a".repeat(64);payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";show(nodes[0])');
+  const camera=w.eval('[scale,ox,oy].join()'),id=w.eval('selected.id'),tools=w.document.querySelector<HTMLElement>('.detail-tools')!;
+  assert.equal(w.document.querySelector('[data-more]'),null);assert.equal(w.document.querySelector('[role=menu]'),null);assert.equal(tools.getAttribute('role'),'group');assert.equal(tools.hidden,false);assert(tools.nextElementSibling?.classList.contains('detail-actions'));
+  for(const selector of ['[data-copy-ai]','[data-read-source]','[data-copy-source]','[data-video-transcript]','[data-source-retry]']){const button=tools.querySelector<HTMLButtonElement>(selector)!;assert(button,selector);assert(!button.hidden);assert.equal(button.getAttribute('role'),null);}
+  tools.querySelector<HTMLButtonElement>('[data-copy-ai]')!.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id));
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:export-close',id}}));assert.equal(w.document.activeElement,tools.querySelector('[data-copy-ai]'));
+  tools.querySelector<HTMLButtonElement>('[data-copy-source]')!.click();assert(messages.some(m=>m.type==='cheesecool:copy-source'&&m.id===id));
+  tools.querySelector<HTMLButtonElement>('[data-read-source]')!.click();assert(messages.some(m=>m.type==='cheesecool:read-source'&&m.id===id));
+  tools.querySelector<HTMLButtonElement>('[data-video-transcript]')!.click();assert(messages.some(m=>m.type==='cheesecool:video-transcript'&&m.id===id));
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:supplement-close',id}}));assert.equal(w.document.activeElement,tools.querySelector('[data-video-transcript]'));
+  tools.querySelector<HTMLButtonElement>('[data-source-retry]')!.click();assert(messages.some(m=>m.type==='cheesecool:recapture'&&m.id===id));assert(w.document.querySelector<HTMLButtonElement>('[data-source-retry]')!.disabled);
+  assert.equal(w.eval('selected.id'),id);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}}
 });
 test('mobile sheets use gestures without close or detent buttons while desktop retains closing and continuous reading',()=>{
  for(const width of [390,1280]){const{dom,w,errors}=fixture(true,width);try{
@@ -109,7 +112,7 @@ test('node AI copy is an explicit labeled action and works for personal records'
  const{dom,w,messages,errors}=fixture(true,390);try{w.eval('payload.nodes[0].record_type="note";show(nodes[0])');const id=w.eval('selected.id'),camera=w.eval('[scale,ox,oy].join()');const button=w.document.querySelector<HTMLButtonElement>('[data-copy-ai]')!;assert(button);assert.equal(w.document.querySelector('[data-share]'),null);button.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id));assert.equal(w.eval('selected.id'),id);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);}finally{dom.window.close();}
 });
 test('public shared diagrams expose read-only material with copy and original links, without private mutation actions',()=>{
- const{dom,w,errors}=fixture(true,390);try{w.eval('payload.readOnly=true;payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";payload.nodes[0].attributes={capture_level:"video_description_partial"};show(nodes[0])');for(const selector of ['[data-edit-title]','[data-video-download]','[data-supplement]','[data-source-retry]','[data-video-transcript]'])assert.equal(w.document.querySelector(selector),null,selector);assert(w.document.querySelector('[data-copy-ai]'));assert.deepEqual(errors,[]);}finally{dom.window.close();}
+ const{dom,w,errors}=fixture(true,390);try{w.eval('payload.readOnly=true;payload.nodes[0].source_hash="a".repeat(64);payload.nodes[0].video_download_url="https://youtu.be/jNQXAC9IVRw";payload.nodes[0].attributes={capture_level:"video_description_partial"};show(nodes[0])');for(const selector of ['[data-edit-title]','[data-read-source]','[data-video-download]','[data-supplement]','[data-source-retry]','[data-video-transcript]'])assert.equal(w.document.querySelector(selector),null,selector);assert(w.document.querySelector('[data-copy-ai]'));assert.deepEqual(errors,[]);}finally{dom.window.close();}
 });
 
 test('the share arrow opens a constellation share rather than sending an original source URL',()=>{
