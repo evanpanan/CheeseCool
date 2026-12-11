@@ -48,7 +48,7 @@ export async function GraphView({ db, userId }: {
         {results.some(result => result.error) && <p className="error" role="alert">部分关联暂时无法加载。</p>}
         {(data?.length ?? 0) > graphLimit && <p className="network-note">当前显示最近 {graphLimit} 条收藏及它们之间的关联。</p>}
         {(backfilling || sourcePending || refreshUntil > Date.now()) && <RefreshCollection until={Math.max(refreshUntil, backfilling||sourcePending ? Date.now() + 65000 : 0)}/>}
-        <NetworkExplorer bookmarks={bookmarks} edges={edges} relationMessage={relationMessage}/>
+        <NetworkExplorer fullLibrary bookmarks={bookmarks} edges={edges} relationMessage={relationMessage}/>
       </>}
   </>;
 }

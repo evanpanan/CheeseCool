@@ -10,19 +10,21 @@ import { OrbitCanvas } from './orbit-canvas';
 import { GenerativeText } from '../generative-text';
 
 
-export function NetworkExplorer({ bookmarks, edges }: {
-  bookmarks: NetworkBookmark[]; edges: NetworkEdge[]; relationMessage?: string;
+export function NetworkExplorer({ bookmarks, edges, fullLibrary=false }: {
+  bookmarks: NetworkBookmark[]; edges: NetworkEdge[]; relationMessage?: string;fullLibrary?:boolean;
 }) {
   const { composing, savedBookmark, search,clearSearch,focusTarget,publishCatalog } = useWorkspaceActivity();
   const night = useAppearance() === 'dark';
   const [selected, setSelected] = useState('');
+  const [libraryExtra,setLibraryExtra]=useState<NetworkBookmark|null>(null);
+  useEffect(()=>{setLibraryExtra(item=>item?bookmarks.find(n=>n.id===item.id)||item:null);},[bookmarks]);
   const [renamed,setRenamed]=useState<Record<string,{title:string;title_edited_at:string}>>({});
   useEffect(()=>{setRenamed(current=>Object.fromEntries(Object.entries(current).filter(([id,edit])=>!bookmarks.some(n=>n.id===id&&n.title_edited_at&&n.title_edited_at>=edit.title_edited_at))));},[bookmarks]);
   const [emptyPhase,setEmptyPhase]=useState(1);
   const handledSave = useRef<typeof savedBookmark>(null);
   const focusedExtra=focusTarget?.bookmark&&!bookmarks.some(n=>n.id===focusTarget.id)&&!search?.bookmarks.some(n=>n.id===focusTarget.id)?focusTarget.bookmark:undefined;
-  const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? []),...(focusedExtra?[focusedExtra]:[])]
-    .map(item => [item.id, renamed[item.id]?{...item,...renamed[item.id]}:item])).values()], [bookmarks, search,focusedExtra,renamed]);
+  const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? []),...(focusedExtra?[focusedExtra]:[]),...(libraryExtra?[libraryExtra]:[])]
+    .map(item => [item.id, renamed[item.id]?{...item,...renamed[item.id]}:item])).values()], [bookmarks, search,focusedExtra,renamed,libraryExtra]);
   const allEdges = useMemo(() => [...new Map([...edges, ...(search?.edges ?? [])]
     .map(item => [[item.source_id, item.target_id].sort().join(':'), item])).values()], [edges, search]);
   const graph = useMemo(() => buildNetwork(allBookmarks, allEdges), [allBookmarks, allEdges]);
@@ -44,7 +46,7 @@ export function NetworkExplorer({ bookmarks, edges }: {
   }
 
   return <section className="reference-library-page" aria-label="芝士库">
-    <OrbitCanvas resultKind={search?.kind} resultTitle={search?.title} resultTotal={search?.total} graph={graph} night={night} query={search?.query ?? ''} searchIds={search?.bookmarks.map(n=>n.id)??null} onClearSearch={clearSearch} searchReasons={search?.searchReasons}
+    <OrbitCanvas libraryPaging={fullLibrary} onLibraryOpen={(item,select=true)=>{setLibraryExtra(item);if(select)setSelected(item.id);}} resultKind={search?.kind} resultTitle={search?.title} resultTotal={search?.total} graph={graph} night={night} query={search?.query ?? ''} searchIds={search?.bookmarks.map(n=>n.id)??null} onClearSearch={clearSearch} searchReasons={search?.searchReasons}
       selected={selected} saved={savedBookmark} onRename={item=>setRenamed(current=>({...current,[item.id]:{title:item.title,title_edited_at:item.title_edited_at}}))} onSelect={id => { if (!id || graph.nodes.some(node => node.id === id)) setSelected(id); }}/>
   </section>;
 }

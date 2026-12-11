@@ -17,7 +17,8 @@
     "verify:offline": "npm run prebuild && node --import tsx scripts/verify-offline-browser.mts",
     "verify:workspace": "node --import tsx scripts/verify-workspace-continuity.mts",
     "verify:recipient": "node --import tsx scripts/verify-recipient-flow.mts",
-    "verify:large-library": "node --import tsx scripts/verify-large-library.mts"
+    "verify:large-library": "node --import tsx scripts/verify-large-library.mts",
+    "verify:library": "node --import tsx scripts/verify-library-pages.mts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",
