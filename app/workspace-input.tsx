@@ -38,7 +38,6 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
   const [expanded, setExpanded] = useState(true);
   const [focused, setFocused] = useState(false);
-  const [hovered, setHovered] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [feedbackLeaving, setFeedbackLeaving] = useState(false);
   const [elapsed, setElapsed] = useState(0);
@@ -53,19 +52,19 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   useEffect(()=>{if(!commandsOpen)return;const list=document.getElementById('workspace-command-list'),option=document.getElementById('workspace-command-'+commandIndex);if(!list||!option)return;const outer=list.getBoundingClientRect(),inner=option.getBoundingClientRect();if(inner.bottom>outer.bottom)list.scrollTop+=inner.bottom-outer.bottom;else if(inner.top<outer.top)list.scrollTop-=outer.top-inner.top;},[commandsOpen,commandIndex]);
 
   useEffect(() => {
-    const collapse=()=>{
+    const dismissCommands=()=>{
       const active=document.activeElement;
       if(active instanceof HTMLElement && form.current?.contains(active))active.blur();
-      setFocused(false);setHovered(false);setExpanded(false);
+      setFocused(false);
     };
     const outside=(event:PointerEvent)=>{
-      if(event.target instanceof Node && !form.current?.contains(event.target))collapse();
+      if(event.target instanceof Node && !form.current?.contains(event.target))dismissCommands();
     };
     document.addEventListener('pointerdown',outside,true);
-    window.addEventListener('cheesecool:workspace-outside',collapse);
+    window.addEventListener('cheesecool:workspace-outside',dismissCommands);
     return ()=>{
       document.removeEventListener('pointerdown',outside,true);
-      window.removeEventListener('cheesecool:workspace-outside',collapse);
+      window.removeEventListener('cheesecool:workspace-outside',dismissCommands);
     };
   },[]);
 
@@ -93,11 +92,6 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
     return () => { window.clearTimeout(fade); window.clearTimeout(dismiss); };
   }, [state, pending, showResult]);
 
-  useEffect(() => {
-    if (focused || hovered || pending || error || search || (intent==='search'&&value.trim())) return;
-    const timeout = window.setTimeout(() => setExpanded(false), 2400);
-    return () => window.clearTimeout(timeout);
-  }, [focused, hovered, pending, error, value, state,search,intent]);
 
   useEffect(() => {
     const oldQuery = previousSearch.current?.query;
@@ -151,8 +145,8 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
     onKeyDownCapture={event=>{if(!commandsOpen||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();event.stopPropagation();setCommandNavigated(true);setActiveCommand((commandIndex+(event.key==='ArrowDown'?1:-1)+commands.length)%commands.length);}else if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(commandNavigated)chooseCommand(commands[commandIndex]);else submit();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setFocused(false);input.current?.blur();}}}
     data-expanded={expanded} aria-busy={pending} aria-label="收藏或搜索芝士库"
     onPointerEnter={event => {
-      if (event.pointerType === 'mouse') { setHovered(true); setExpanded(true); }
-    }} onPointerLeave={() => setHovered(false)}
+      if (event.pointerType === 'mouse') { setExpanded(true); }
+    }}
     onFocus={() => { setFocused(true); setExpanded(true); }}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     onSubmit={event => { event.preventDefault(); submit(); }}>
@@ -162,7 +156,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         role="combobox" aria-autocomplete="list" aria-expanded={commandsOpen} aria-controls="workspace-command-list" aria-activedescendant={commandsOpen?'workspace-command-'+commandIndex:undefined}
         aria-invalid={Boolean(error)} aria-describedby="capture-feedback"
         autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
-        enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? '存个链接，或搜搜你的芝士…' : '收藏或搜索芝士…'}
+        enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? '粘贴链接或搜索芝士' : '收藏或搜索芝士…'}
         required maxLength={8000} value={value}
         onChange={event => { setValue(event.target.value);setFocused(true);setActiveCommand(0);setCommandNavigated(false); setShowResult(false); }}
         onKeyDown={event => {
@@ -183,9 +177,10 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
           {pending ? <span className="capture-progress" aria-hidden="true"/> :
             <Icon name={saved && !value ? 'check' : intent === 'save' ? 'plus' : 'search'} size={20}/>}
         </span>
+        <span className="composer-action-label">{intent === 'save' ? '收藏' : '搜索'}</span>
       </button>
       <button type="button" className="composer-fold icon-button" aria-label="收起输入框"
-        onClick={() => { input.current?.blur(); setFocused(false); setHovered(false); setExpanded(false); }}>
+        onClick={() => { input.current?.blur(); setFocused(false); setExpanded(false); }}>
         <Icon name="chevron" size={16}/>
       </button>
     </div>

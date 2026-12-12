@@ -5,7 +5,7 @@
  html[data-workspace-keyboard=true]{--composer-safe-area:0px}
  .capture-page .workspace-content{height:100%;overflow:auto;overscroll-behavior:contain}
  html[data-theme] body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
- .workspace-topbar .topbar-inner{padding-inline:16px;gap:12px}
+ .workspace-topbar .topbar-inner{width:100%;padding-inline:16px;gap:8px}
  .workspace-header-actions{gap:8px}
  .workspace-header-actions button{min-width:44px;min-height:44px}
  .cheese-workspace.capture-page{height:calc(100dvh - var(--topbar-height) - env(safe-area-inset-top));min-height:0;overflow:hidden}
