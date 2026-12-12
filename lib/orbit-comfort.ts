@@ -1,8 +1,15 @@
 /** Presentation only: keep the reading space and familiar action labels on small screens. */
 export const orbitComfortCss=String.raw`
+main[data-presentation=list] #view-controls,main[data-presentation=list] .view-zoom,main[data-presentation=list] #reset,
+.library-paging:has(button:disabled:first-child):has(button:disabled:last-child){display:none!important}
+#material-list .library-record p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+
 .panel .detail-tools{border-bottom:1px solid var(--ui-line);padding-bottom:8px;margin-bottom:2px}
 html[data-theme] .panel .detail-pagination .detail-tool{height:54px;min-height:54px;gap:4px}
 .detail-tool-label{font-size:11px}
+.detail-tool[data-copy-count]{position:relative}
+.detail-tool[data-copy-count]::after{content:attr(data-copy-count);position:absolute;top:1px;left:calc(50% + 8px);padding:0 3px;font:600 10px/14px var(--ui-font);border-radius:7px;color:var(--ui-accent-text);background:var(--ui-surface);pointer-events:none}
+
 .detail-source-title{border:1px solid var(--ui-line)}
 .detail-toolbar .tag{letter-spacing:0}
 .detail-viewport:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:-2px}

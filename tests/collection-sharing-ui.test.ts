@@ -142,3 +142,17 @@ test('empty facets settle once and facet failures do not block link management o
   assert(h.calls.some(c=>String(c.url).endsWith('?mode=manage')));await h.click('[aria-label="复制链接：以前分享的星群"]');await h.wait(()=>h.copies.length===1);assert.equal(h.copies[0],'https://cheese.test/s/old');assert.deepEqual(h.errors,[]);
  }finally{h.cleanup();}}
 });
+
+test('switching from a small constellation to all records never carries note consent',async()=>{
+ const h=await fixture({selection:true});
+ try{
+  await h.wait(()=>!h.primary().disabled);
+  await h.click('[role=switch]');
+  await h.click('.collection-section-label button');
+  await h.click('.collection-scope-list button:nth-child(2)');
+  assert.equal(h.w.document.querySelector('[role=switch]')!.getAttribute('aria-checked'),'false');
+  h.primary().click();
+  await h.wait(()=>h.calls.some(c=>c.body?.scope?.kind==='all'));
+  assert.equal(h.calls.find(c=>c.body?.scope?.kind==='all').body.includeNotes,false);
+ }finally{h.cleanup();}
+});

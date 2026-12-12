@@ -4,3 +4,6 @@
 .question-header-actions .app-icon-button{display:grid;place-items:center;min-width:44px;width:44px;height:44px;padding:0;border:1px solid var(--ui-line);border-radius:50%;background:var(--ui-soft);color:var(--ui-text);font-size:22px;cursor:pointer}@media(max-width:650px){.workspace-question textarea{resize:none}}
 
 .question-header-actions button{transition:none}
+
+.workspace-question .question-ref{display:inline-grid;place-items:center;min-width:28px;min-height:28px;margin-inline:3px;border:1px solid var(--ui-line);border-radius:999px;background:var(--ui-surface);color:var(--ui-accent-text);font-size:13px;cursor:pointer}
+@media(pointer:coarse){.workspace-question .question-ref{min-width:40px;min-height:40px}}

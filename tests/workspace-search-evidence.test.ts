@@ -12,3 +12,16 @@ test('search returns exact matching evidence without exposing the complete sourc
  form.set('url','牛');const single=await c.module.exports.submitWorkspace({},form);assert.equal(single.query,'牛');assert.equal(single.searchReasons.one.kind,'keyword');assert.equal(single.searchReasons.one.excerpt.slice(single.searchReasons.one.start,single.searchReasons.one.end),'牛');assert.equal(calls.filter(c=>c.name==='search_bookmarks_v2').at(-1).args.query_text,'牛');
  assert.equal(calls[0].name,'search_bookmarks_v2');assert.match(calls[0].args.query_text,/马斯克/);assert(calls.some(c=>c.table==='bookmarks'&&c.key==='is'&&c.args[0]==='deleted_at'));
 });
+
+test('duplicate capture offers recovery for a deleted record without changing it',async()=>{
+ const row={id:'trash',deleted_at:'2026-12-10'};
+ let conflict=false;
+ const query={upsert(){conflict=true;return this;},select(){return this;},eq(){return this;},async maybeSingle(){return {data:conflict?null:row,error:null};}};
+ const bridge={db:{auth:{getUser:async()=>({data:{user:{id:'owner'}}})},rpc:async()=>({data:true}),from(){conflict=false;return query;}}};
+ const c:any={module:{exports:{}},require,bridge,console,Buffer,URL,Request,Response,FormData,process};
+ c.exports=c.module.exports;vm.runInNewContext((await code).outputFiles[0].text,c);
+ const form=new FormData();form.set('url','https://example.org/article');
+ const result=await c.module.exports.submitWorkspace({},form);
+ assert.equal(result.trashed,true);assert.equal(result.id,'trash');assert(!result.ok);
+ assert.equal(row.deleted_at,'2026-12-10');
+});

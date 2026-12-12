@@ -7,6 +7,7 @@ import type { AccountMenuProps } from './account-menu';
 import { WorkspaceInput } from './workspace-input';
 import { WorkspaceHeader } from './workspace-header';
 import { WorkspaceActivity, type WorkspaceSearch,type WorkspaceCatalog,type WorkspaceFocus } from './workspace-activity';
+import {requestLibraryItem} from '@/lib/library-client';
 import {CaptureNotifications} from './capture-notifications';
 import {submitWorkspace,type WorkspaceResult} from './actions';
 import {workspaceNavigationStorage,readWorkspaceNavigation,saveWorkspaceNavigation} from '@/lib/workspace-navigation';
@@ -53,7 +54,15 @@ export function CaptureShell({ userId, account, children,initialImport }: { init
   const [focusTarget,setFocusTarget]=useState<WorkspaceFocus|null>(null);
   const catalogRef=useRef(catalog);catalogRef.current=catalog;
   const clearSearch = useCallback(() => {restoreGeneration.current++;setRestoreQuery('');setRestoreError('');setNavigationReady(true);setSearch(null);setFocusTarget(null);importTarget.current=null;clearImportUrl();saveWorkspaceNavigation(workspaceNavigationStorage(window),userId,{query:'',orbit:null,collection:null});}, [userId]);
-  const locateBookmark=useCallback((id:string)=>{setSearch(null);setFocusTarget({id,event:++sequence.current,bookmark:catalogRef.current.bookmarks.find(n=>n.id===id)});},[]);
+  const [locateError,setLocateError]=useState('');
+  const locateBookmark=useCallback((id:string)=>{
+    clearSearch();setLocateError('');
+    const token=restoreGeneration.current,bookmark=catalogRef.current.bookmarks.find(n=>n.id===id);
+    if(bookmark){setFocusTarget({id,event:++sequence.current,bookmark});return;}
+    void requestLibraryItem(id,AbortSignal.timeout(15000)).then(item=>{
+      if(token===restoreGeneration.current)setFocusTarget({id,event:++sequence.current,bookmark:item});
+    }).catch(()=>{if(token===restoreGeneration.current)setLocateError('暂时无法打开这条芝士，请重新定位');});
+  },[clearSearch]);
   const onResult = useCallback((result: WorkspaceResult) => {
     restoreGeneration.current++;setRestoreError('');setRestoreQuery('');setNavigationReady(true);
     importTarget.current=null;clearImportUrl();saveWorkspaceNavigation(workspaceNavigationStorage(window),userId,{collection:null,query:result.kind==='search'?result.query||'':'',orbit:null});
@@ -61,12 +70,13 @@ export function CaptureShell({ userId, account, children,initialImport }: { init
       setFocusTarget(null);
       setSearch({ query: result.query!, bookmarks: result.bookmarks ?? [], edges: result.edges ?? [],searchReasons:result.searchReasons??{} });
     } else if (result.id) {
+      if(result.duplicate){locateBookmark(result.id);return;}
       if(!catalogRef.current.bookmarks.length)setFirstCaptureId(result.id);
       setSearch(null);
       setSavedBookmark({ id: result.id, event: ++sequence.current });
       router.refresh();
     }
-  }, [router,userId]);
+  }, [router,userId,locateBookmark]);
 
   return <WorkspaceActivity value={{ firstCaptureId,navigationUserId:userId,navigationReady,composing, savedBookmark, search, clearSearch,catalog,publishCatalog,focusTarget,locateBookmark }}>
     <WorkspaceHeader account={account} workspace/>
@@ -80,6 +90,6 @@ export function CaptureShell({ userId, account, children,initialImport }: { init
       </div>
       <div className="workspace-content">{children}</div>
     </main>
-    <CaptureNotifications/>
+    {locateError&&<button className="reference-copy-feedback" onClick={()=>setLocateError("")}>{locateError} ×</button>}<CaptureNotifications/>
   </WorkspaceActivity>;
 }

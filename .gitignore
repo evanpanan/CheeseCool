@@ -11,3 +11,4 @@ supabase/.temp/
 /public/offline-assets/
 /public/offline-shell.html
 /public/offline-sw.js
+/public/workspace-graph.js

@@ -43,7 +43,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const [elapsed, setElapsed] = useState(0);
   const [state, action, pending] = useActionState(submitWithFeedback, {});
   const intent = workspaceIntent(value).kind;
-  const error = showResult && !pending ? state.error : undefined;
+  const error = showResult && !pending && !state.trashed ? state.error : undefined;
   const commands=useMemo(()=>workspaceCommands(value,catalog),[value,catalog]);
   const commandsOpen=focused&&intent!=='save'&&!pending&&commands.length>0;
   const commandIndex=Math.min(activeCommand,Math.max(0,commands.length-1));
@@ -78,7 +78,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
 
   useEffect(() => {
     inFlight.current = false;
-    if(state.kind==='save'&&(state.ok||state.error)&&captureToken.current){window.dispatchEvent(new CustomEvent('cheesecool:capture',{detail:{token:captureToken.current,phase:'result',id:state.id,duplicate:state.duplicate,error:state.error}}));captureToken.current='';}
+    if(state.kind==='save'&&(state.ok||state.error)&&captureToken.current){window.dispatchEvent(new CustomEvent('cheesecool:capture',{detail:{token:captureToken.current,phase:'result',id:state.id,trashed:state.trashed,duplicate:state.duplicate,error:state.error}}));captureToken.current='';}
     if (!state.ok || (state.kind === 'search' && discardSearch.current)) return;
     if (state.kind === 'save') {setValue(current => current === submitted.current ? '' : current);setFocused(false);input.current?.blur();}
     onResult(state);
@@ -138,7 +138,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const found = showResult && !pending && state.kind === 'search' && state.ok;
   const matches=state.bookmarks?.length ?? 0;
   const message = pending ? (workspaceIntent(submitted.current).kind === 'save' ? '正在保存链接' : '正在寻找相关芝士')
-    : error || (saved ? (state.duplicate ? '已在芝士库，已为你定位' : '已收藏，内容将在后台解析') : found ? (matches ? `${state.searchMode==='semantic'?'语义匹配':'找到'} ${matches} 条相关芝士` : '暂未找到相关芝士，试试其他关键词') : '');
+    : error || (saved ? (state.duplicate ? '已在芝士库，已为你定位' : '已收藏，内容将在后台解析') : found ? (matches ? `${state.searchMode==='semantic'?'语义匹配':'找到'} ${matches} 条相关芝士${matches===60?'（最多显示 60 条）':''}` : '暂未找到相关芝士，试试其他关键词') : '');
   const feedbackState = pending ? 'pending' : error ? 'error' : saved ? 'saved' : found ? 'matched' : 'idle';
 
   return <form ref={form} className="capture-form unified-input" data-state={feedbackState}
@@ -185,7 +185,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
       </button>
     </div>
     {commandsOpen&&<div className="workspace-command-panel"><div className="workspace-command-list" id="workspace-command-list" role="listbox" aria-label="芝士、主题和快捷操作">{commands.map((command,index)=><div key={command.id}>{(index===0||commands[index-1].type!==command.type)&&<div className="workspace-command-group">{command.type==='bookmark'?'芝士':command.type==='topic'?'主题':'操作'}</div>}<div role="option" id={'workspace-command-'+index} aria-selected={index===commandIndex}><button type="button" tabIndex={-1} onPointerDown={e=>e.preventDefault()} onPointerMove={e=>{if(e.pointerType==='mouse')setActiveCommand(index)}} onClick={()=>chooseCommand(command)}><Icon name={command.type==='bookmark'?'link':command.type==='topic'?'search':'chevron'} size={17}/><span><strong>{command.label}</strong><small>{command.description}</small></span></button></div></div>)}</div><div className="workspace-command-footer">Enter 搜索 · ↑ ↓ 选择 · Esc 收起<span>⌘ / Ctrl K</span></div></div>}
-    <div className="capture-feedback" hidden={!error&&(pending?workspaceIntent(submitted.current).kind==='save':saved)} data-visible={Boolean(message)} data-leaving={feedbackLeaving}>
+    <div className="capture-feedback" hidden={(!pending&&!!state.trashed)||!error&&(pending?workspaceIntent(submitted.current).kind==='save':saved)} data-visible={Boolean(message)} data-leaving={feedbackLeaving}>
       <span className={message ? 'capture-status' : undefined} data-phase={feedbackState}>
         {message && <AiSignal size={18} state={pending ? 'thinking' : error ? 'error' : saved ? 'done' : 'connected'}/>}
         <span id="capture-feedback" role="status" key={feedbackState}>{message}</span>
