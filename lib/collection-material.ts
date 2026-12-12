@@ -4,6 +4,7 @@ import type {database} from './supabase';
 import {ApiError,bookmarkId} from './knowledge-api';
 import {exportSourceUrl,normalizedTag,type CollectionScope,type ExportBundle} from './bookmark-export';
 import {canonical,identify} from './urls';
+import {collectionTagIds} from './collection-summary';
 type DB=Awaited<ReturnType<typeof database>>;
 type Row={id:string;title:string;title_edited_at:string|null;original_url:string;canonical_url:string;final_url?:string|null;platform?:string;tags:string[];summary:string;ai_summary:string;source_hash:string|null;status:string;record_type:string;content?:string;notes?:string;attributes?:Record<string,unknown>};
 export function collectionScope(value:unknown,items=true):CollectionScope{const s=value as CollectionScope;if(s?.kind==='all')return{kind:'all'};if(s?.kind==='tag'&&typeof s.key==='string'&&s.key.length<=200&&(s.key==='untagged'||s.key.startsWith('tag:')))return{kind:'tag',key:s.key};if((s?.kind==='neighborhood'||s?.kind==='category')&&Array.isArray(s.ids)&&s.ids.length>0&&s.ids.length<=10000&&Array.isArray(s.links)&&s.links.length<=100000){
@@ -22,7 +23,7 @@ export async function collectionRows(db:DB,userId:string,full=false,notes=false,
 export function collectionGroups(rows:Row[]){const map=new Map<string,{key:string;label:string;count:number}>();for(const row of rows){const tags=[...new Map((row.tags||[]).map(t=>t.trim()).filter(Boolean).map(tag=>[normalizedTag(tag),tag])).values()];for(const tag of tags.length?tags:['']){const key=tag?normalizedTag(tag):'untagged',entry=map.get(key)||{key,label:tag||'未分类',count:0};entry.count++;map.set(key,entry);}}return[...map.values()].sort((a,b)=>b.count-a.count);}
 export function scopeRows(rows:Row[],scope:CollectionScope){if(scope.kind==='all')return rows;if(scope.kind==='tag')return rows.filter(row=>scope.key==='untagged'?!(row.tags||[]).some(t=>t.trim()):(row.tags||[]).some(tag=>normalizedTag(tag)===scope.key));const set=new Set(scope.ids),selected=rows.filter(r=>set.has(r.id));if(selected.length!==set.size)throw new ApiError(404,'所选芝士已被移除或不可访问');return scope.ids.map(id=>selected.find(row=>row.id===id)!);}
 export async function collectionMaterial(db:DB,userId:string,scope:CollectionScope,includeNotes:boolean){
- const chosen=(scope.kind==='items'||scope.kind==='neighborhood'||scope.kind==='category')?scope.ids:scope.kind==='tag'?scopeRows(await collectionRows(db,userId),scope).map(row=>row.id):undefined;
+ const chosen=(scope.kind==='items'||scope.kind==='neighborhood'||scope.kind==='category')?scope.ids:scope.kind==='tag'?await collectionTagIds(db,userId,scope.key):undefined;
  const rows=scopeRows(await collectionRows(db,userId,true,includeNotes,chosen),scope);if(chosen&&rows.length!==chosen.length)throw new ApiError(409,'星群内容已变化，请重新选择');if(!rows.length)throw new ApiError(400,'这个范围还没有芝士');
  const sources=new Map<string,{extracted_content:string;metadata:Record<string,unknown>;truncated:boolean}>(),supplements=new Map<string,{content:string;date:string}[]>(),annotations=new Map<string,string[]>();let bytes=0;
  for(let at=0;at<rows.length;at+=100){const batch=rows.slice(at,at+100),hashes=batch.flatMap(r=>r.source_hash?[r.source_hash]:[]);

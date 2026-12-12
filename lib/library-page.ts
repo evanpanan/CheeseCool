@@ -1,4 +1,4 @@
-import {libraryTags,libraryTagKey,libraryTagArray} from './library-tags';
+import {libraryTags,libraryTagKey,libraryTagPredicate} from './library-tags';
 import type {database} from './supabase';
 import {ApiError,bookmarkId} from './knowledge-api';
 import {bookmarkDisplayTitle,detailTitle} from './display-title';
@@ -20,7 +20,7 @@ export async function libraryPage(db:Awaited<ReturnType<typeof database>>,userId
  const raw=params.get('cursor'),direction=params.get('direction')||'next';if(!['next','previous'].includes(direction)||!raw&&direction==='previous')throw new ApiError(400,'分页方向无效');
  const cursor=raw?readLibraryCursor(raw):null;if(cursor&&(cursor.tag||'')!==tag)throw new ApiError(400,'筛选范围已变化，请从第一页重新浏览');const at=cursor?.at||new Date().toISOString(),back=direction==='previous';
  let query=db.from('bookmarks').select(libraryColumns).eq('user_id',userId).is('deleted_at',null).lte('created_at',back?at:cursor?.time||at);
- if(tag){const{variants}=await libraryTags(db),values=libraryTagArray(variants.get(tag)||[]);if(values.length>7000)throw new ApiError(413,'该标签的历史写法过多，请使用搜索查找资料');query=tag==='untagged'?query.containedBy('tags',values):query.overlaps('tags',values);}
+ if(tag){const{values}=await libraryTagPredicate(db,tag);query=tag==='untagged'?query.containedBy('tags',values):query.overlaps('tags',values);}
  if(back&&cursor)query=query.gte('created_at',cursor.time);
  if(cursor){const compare=back?'gt':'lt';query=query.or('created_at.'+compare+'.'+cursor.time+',and(created_at.eq.'+cursor.time+',id.'+compare+'.'+cursor.id+')');}
  const {data,error}=await query.order('created_at',{ascending:back}).order('id',{ascending:back}).limit(libraryPageSize+1);if(error)throw error;

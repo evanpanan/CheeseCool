@@ -19,7 +19,8 @@
     "verify:recipient": "node --import tsx scripts/verify-recipient-flow.mts",
     "verify:large-library": "node --import tsx scripts/verify-large-library.mts",
     "verify:library": "node --import tsx scripts/verify-library-pages.mts",
-    "verify:management": "node --import tsx scripts/verify-management.mts"
+    "verify:management": "node --import tsx scripts/verify-management.mts",
+    "verify:large-sharing": "node --import tsx scripts/verify-large-sharing.mts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

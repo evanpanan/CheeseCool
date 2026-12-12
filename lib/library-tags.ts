@@ -13,3 +13,10 @@ export async function libraryTags(db:Awaited<ReturnType<typeof database>>){
 }
 
 export function libraryTagArray(values:string[]){return '{'+values.map(value=>'"'+value.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"').join(',')+'}';}
+
+export async function libraryTagPredicate(db:Awaited<ReturnType<typeof database>>,value:string){
+ const key=libraryTagKey(value);if(!key)throw new ApiError(400,'请选择标签');
+ const {variants,tags}=await libraryTags(db),values=libraryTagArray(variants.get(key)||[]);
+ if(values.length>7000)throw new ApiError(413,'该标签的历史写法过多，请使用搜索查找资料');
+ return{key,values,label:key==='untagged'?'未分类':tags.find(tag=>tag.key===key)?.label||key.slice(4)};
+}

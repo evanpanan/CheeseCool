@@ -31,3 +31,14 @@ The list has an independent **按标签浏览** picker. A tag is allowed to span
 The cursor binds its tag key. Switching tags resets pagination; accepted page results immediately persist navigation, including before a rapid reload. Copy and share carry `{kind: 'tag', key}`, not page IDs, and the sharing card resolves the complete current tag count. Its three tabs, note opt-in, revocation and import policies remain intact. Existing single-share/export size limits remain in force; this release does not lift the 10,000-record material-processing limit or make very large export flows streamable.
 
 Tag discovery refuses more than 5,000 distinct raw spellings, and a filter with more than 7,000 characters of variants fails explicitly instead of silently reducing its membership. Large-library latency guarantees, server-backed graph primary-category membership and hierarchical graph loading remain separate work.
+
+
+## Bounded share preparation for large libraries
+
+Share setup now uses exact HEAD counts rather than loading all bookmark metadata. Opening the scope picker without graph categories lazily loads the existing tag dictionary. Selecting a tag requests its complete count; selecting a graph category still uses its explicit graph membership. A full-tag choice retains that meaning even if graph categories arrive later.
+
+`GET /api/collection-shares?mode=manage` reads only the owner's active link metadata, never bookmarks, tag dictionaries, notes or snapshot bodies. Default GET returns the total count and links; `?tag=…` also returns one selected tag count. Responses and errors remain private/no-store. Failed counts, facets, copies and link operations remain recoverable, without changing the three-tab layout or note opt-in.
+
+Tag copy/share resolves raw Unicode variants using the same predicate as paginated browsing, enumerates only matching IDs in keyset pages of 500, then loads the selected materials. A small tag in a 50,000-record library therefore does not scan unrelated originals or fail because the entire library exceeds 10,000 records. The selected scope itself is still limited to 10,000 records, the existing 64 MiB material budget and the 16 MiB public snapshot limit. This is not streaming whole-library export. No migration or historical record rewrite is required.
+
+Regression tests cover 50,000 unrelated records, Unicode tag variants, whitespace-only tags, matching-ID pagination, the actual selected-record limit, ownership/deletion, private cache headers, lazy facets and late graph categories. `npm run verify:large-sharing` exercises the real sharing panel at 320, 390 and 1280 pixels against fixture summaries: 50,000 total records, a 45-item tag, AI copy, public link creation, metadata-only management, copying and revocation. Existing `verify:library` covers paginated browsing and cross-page tag selection. These are correctness checks, not production latency benchmarks.
