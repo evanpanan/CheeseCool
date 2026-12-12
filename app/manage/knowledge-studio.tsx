@@ -1,6 +1,8 @@
 'use client';
+import {ProductSelect} from '@/app/product-select';
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
+import {ProductDate} from '@/app/product-date';
 import {UploadOriginal} from './upload-original';
 import {SourceMonitor} from './source-monitor';
 import {DiscoveryPanel} from './discovery-panel';
@@ -20,8 +22,8 @@ export function KnowledgeStudio({records,onSaved}:{records:RecordRow[];onSaved:(
  async function run(work:()=>Promise<void>){setBusy(true);setError('');setNotice('');try{await work();await load();await onSaved();}catch(e){setError(e instanceof Error?e.message:'操作失败');}finally{setBusy(false);}}
  return <div className="km-studio">{error&&<p className="error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <section className="km-ask"><h2>记下一份原件</h2><form onSubmit={e=>{e.preventDefault();void run(async()=>{await fetch('/api/documents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind,title,content,date,timezone:Intl.DateTimeFormat().resolvedOptions().timeZone})}).then(read);setContent('');setTitle('');setNotice('原件已保存，正在整理');});}}>
-   <label>类型<select value={kind} onChange={e=>setKind(e.target.value)}><option value="note">随记与想法</option><option value="journal">日记</option><option value="ai_conversation">完整 AI 对话</option><option value="meeting">会议与交流逐字稿</option></select></label>
-   {kind==='journal'&&<label>日期<input type="date" value={date} onChange={e=>setDate(e.target.value)} required/></label>}
+   <label>类型<ProductSelect aria-label="资料类型" value={kind} onChange={e=>setKind(e.target.value)}><option value="note">随记与想法</option><option value="journal">日记</option><option value="ai_conversation">完整 AI 对话</option><option value="meeting">会议与交流逐字稿</option></ProductSelect></label>
+   {kind==='journal'&&<div><span>日期</span><ProductDate value={date} onChange={setDate} required/></div>}
    <label>标题<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={240} placeholder="可选，默认使用第一行"/></label>
    <label>完整原文<textarea value={content} onChange={e=>setContent(e.target.value)} rows={8} maxLength={500000} required placeholder={kind==='ai_conversation'?'粘贴完整对话，保留角色、顺序和原文':'粘贴原文；整理结果将另存，不覆盖原稿'}/></label>
    <button disabled={busy||!content.trim()}>保存原件</button>

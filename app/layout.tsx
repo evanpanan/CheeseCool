@@ -11,6 +11,7 @@ import './product-system.css';
 import './workspace-interactions.css';
 import './mobile-app.css';
 import {productDesignCss} from '@/lib/design-system';
+import {ProductValidation} from './product-validation';
 import { SessionMotion } from './session-motion';
 
 export const metadata: Metadata = siteMetadata();
@@ -25,6 +26,6 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const structured=siteStructuredData();
   return <html lang="zh-CN" suppressHydrationWarning>
     <head><style id="cheesecool-design-system" dangerouslySetInnerHTML={{__html:productDesignCss}}/><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }}/>{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structured).replace(/</g,'\\u003c')}}/>}</head>
-    <body>{children}<SessionMotion/></body>
+    <body>{children}<SessionMotion/><ProductValidation/></body>
   </html>;
 }

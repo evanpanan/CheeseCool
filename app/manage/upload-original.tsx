@@ -1,4 +1,5 @@
 'use client';
+import {ProductFileInput} from '@/app/product-file-input';
 import {useEffect,useState} from 'react';
 async function request(body:object){const response=await fetch('/api/uploads',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});const data=await response.json();if(!response.ok)throw new Error(data.error||'上传暂未完成');return data;}
 export function UploadOriginal({onSaved}:{onSaved:()=>Promise<void>}){
@@ -30,5 +31,5 @@ export function UploadOriginal({onSaved}:{onSaved:()=>Promise<void>}){
   }catch(e){setError((e instanceof Error?e.message:'上传未完成')+'；重新选择同一文件可继续上传');}
   finally{setBusy(false);void load();}
  }
- return <section className="km-ask"><h2>导入文档与音视频原件</h2><p className="km-notice">最大 200 MB，分片直传并支持续传。长音视频分段处理；扫描 PDF 逐页识别。</p><label><input type="checkbox" checked={diarize} disabled={busy} onChange={e=>setDiarize(e.target.checked)}/>区分说话人（分段标签）</label><input type="file" accept=".pdf,.docx,.txt,.md,.csv,.json,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.mov,.mkv,.mpeg,.mpg,.aac,.opus,.mpga" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>{busy&&<progress max={100} value={progress} aria-label="上传进度"/>}{message&&<p role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}{!busy&&uploads.map(u=><p key={u.id}>{u.filename} · 已上传 {u.done}/{u.total} 片 <button onClick={()=>{void request({operation:'cancel',id:u.id}).then(load).catch(e=>setError(e.message));}}>取消该上传</button></p>)}</section>;
+ return <section className="km-ask"><h2>导入文档与音视频原件</h2><p className="km-notice">最大 200 MB，分片直传并支持续传。长音视频分段处理；扫描 PDF 逐页识别。</p><label><input type="checkbox" checked={diarize} disabled={busy} onChange={e=>setDiarize(e.target.checked)}/>区分说话人（分段标签）</label><ProductFileInput accept=".pdf,.docx,.txt,.md,.csv,.json,.mp3,.wav,.m4a,.ogg,.flac,.mp4,.webm,.mov,.mkv,.mpeg,.mpg,.aac,.opus,.mpga" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)void upload(file);}}/>{busy&&<progress max={100} value={progress} aria-label="上传进度"/>}{message&&<p role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}{!busy&&uploads.map(u=><p key={u.id}>{u.filename} · 已上传 {u.done}/{u.total} 片 <button onClick={()=>{void request({operation:'cancel',id:u.id}).then(load).catch(e=>setError(e.message));}}>取消该上传</button></p>)}</section>;
 }

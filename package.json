@@ -12,7 +12,7 @@
     "build:extension": "node scripts/build-browser-extension.mjs",
     "bench:knowledge": "node --import tsx scripts/benchmark-knowledge.ts",
     "eval:capture": "node --import tsx scripts/evaluate-capture.ts",
-    "prebuild": "node scripts/build-offline.mjs",
+    "prebuild": "node scripts/build-offline.mjs && npm run audit:controls",
     "predev": "node scripts/build-offline.mjs",
     "verify:offline": "npm run prebuild && node --import tsx scripts/verify-offline-browser.mts",
     "verify:workspace": "node --import tsx scripts/verify-workspace-continuity.mts",
@@ -20,7 +20,9 @@
     "verify:large-library": "node --import tsx scripts/verify-large-library.mts",
     "verify:library": "node --import tsx scripts/verify-library-pages.mts",
     "verify:management": "node --import tsx scripts/verify-management.mts",
-    "verify:large-sharing": "node --import tsx scripts/verify-large-sharing.mts"
+    "verify:large-sharing": "node --import tsx scripts/verify-large-sharing.mts",
+    "verify:controls": "node --import tsx scripts/verify-product-controls.mts",
+    "audit:controls": "node --import tsx scripts/audit-product-controls.mts"
   },
   "dependencies": {
     "@mozilla/readability": "^0.6.0",

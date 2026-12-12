@@ -1,3 +1,4 @@
+import {productControlsCss} from './product-controls-css';
 /** Shared product primitives used by the application and the isolated graph document. */
 export const productFontFamily='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 export const productThemes={
@@ -21,4 +22,4 @@ html[data-theme=dark]{${variables(productThemes.dark)}}
 .app-action:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}
 @media(max-width:650px){:root{--ui-text-xs:12px;--ui-text-sm:13px;--ui-text-label:14px;--ui-text-body:16px;--ui-text-section:20px;--ui-text-title:26px;--ui-radius-control:14px;--ui-radius-card:20px;--ui-radius-panel:28px;--ui-control-height:48px;--ui-action-height:52px;--ui-action-radius:16px;--ui-action-icon:19px}.app-action{font-size:15px;gap:9px;padding:14px 16px}}
 @media(prefers-reduced-motion:reduce){.app-action,.app-icon-button,.app-menu-item{transition:none}.app-action:active{transform:none}}
-`;
+${productControlsCss}`;

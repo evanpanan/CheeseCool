@@ -1,4 +1,5 @@
 'use client';
+import {ProductSelect} from '@/app/product-select';
 
 import { useActionState, useEffect, useState } from 'react';
 import { Icon } from '../icons';
@@ -56,9 +57,9 @@ export function SettingsForm({ options, initialProvider, initialModel, canEncryp
             <div className="admin-field">
               <label htmlFor="ai-provider">服务商</label>
               <div className="admin-select">
-                <select id="ai-provider" name="provider" value={provider} onChange={event => setProvider(event.target.value)}>
+                <ProductSelect aria-label="智能服务商" id="ai-provider" name="provider" value={provider} onChange={event => setProvider(event.target.value)}>
                   {options.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
-                </select>
+                </ProductSelect>
                 <Icon name="chevron" size={16}/>
               </div>
             </div>
