@@ -13,11 +13,14 @@ export async function proxy(request: NextRequest) {
         for (const { name, value } of values) request.cookies.set(name, value);
         response = NextResponse.next({ request });
         for (const { name, value, options } of values) response.cookies.set(name, value, options);
+        response.headers.set('Cache-Control','private, no-store');
+        response.headers.set('Pragma','no-cache');
+        response.headers.set('Expires','0');
       },
     },
   });
-  await client.auth.getUser();
+  await client.auth.getClaims();
   return response;
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon\\.ico$|favicon\\.svg$|cheesecool-(?:logo\\.svg|social\\.png|night-sky\\.webp|192\\.png|512\\.png|app-icon\\.svg|capture-extension\\.zip)$|lightvid-mark\\.svg$|offline-sw\\.js$|offline-shell\\.html$|offline-assets/|service-probe/).*)'] };

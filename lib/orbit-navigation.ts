@@ -1,6 +1,10 @@
 /** Runs inside the sandboxed canvas. The host owns account-scoped persistence. */
 export const orbitNavigation=String.raw`
-var restoringNavigation=false;
+var restoringNavigation=false,navigationInteracted=false;
+document.addEventListener('pointerdown',()=>{navigationInteracted=true;},true);
+function navigationInteraction(){navigationInteracted=true;parent.postMessage({type:'cheesecool:interact'},'*');}
+document.addEventListener('wheel',navigationInteraction,{passive:true});
+document.addEventListener('keydown',event=>{if(['Enter',' ','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','PageUp','PageDown','Home','End'].includes(event.key))navigationInteraction();},true);
 function captureStateStamp(n){return JSON.stringify([n?.status,n?.source_hash,n?.processing_attempted_at,n?.attributes?.capture_level,n?.attributes?.capture_failure]);}
 function settleCaptureStates(){let changed=false;for(const[id,state]of sourceReadStates){if(!state.busy||!state.started)continue;const item=payload.nodes.find(n=>n.id===id),finished=item&&['indexed','failed','limited'].includes(item.status)&&captureStateStamp(item)!==state.version;if(finished||Date.now()-state.started>90000){sourceReadStates.set(id,{busy:false,text:finished?'重新读取':'后台处理尚未完成，可稍后重试'});changed=true;}}if(changed&&selected)renderPanel();}
 window.addEventListener('message',event=>{if(event.source===parent&&event.data?.type==='cheesecool:graph')settleCaptureStates();});
@@ -24,6 +28,7 @@ panel.addEventListener('click',event=>{if(event.target.closest('[data-read-sourc
 window.addEventListener('message',event=>{
  if(event.source!==parent||event.data?.type!=='cheesecool:restore-navigation'||payload.readOnly)return;
  const state=event.data.state;if(!state||!state.camera)return;
+ if(navigationInteracted){parent.postMessage({type:'cheesecool:navigation-applied'},'*');return;}
  finishEntry();stopTour();clearRelationPreview(false);
  const index=state.filter===null?-1:groups.findIndex(g=>g.key===state.filter);setFilter(index);
  selected=byId.get(state.selected)||null;hover=null;cameraTween=null;manualCamera=true;

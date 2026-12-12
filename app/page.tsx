@@ -15,8 +15,10 @@ export const maxDuration = 60;
 
 export default async function Home({searchParams}:{searchParams:Promise<{collection?:string;node?:string}>}) {
   if (!supabaseConfig()) return <WelcomePage/>;
+  const authStarted=performance.now();
   const db = await database();
   const { data: { user } } = await db.auth.getUser();
+  const authMs=performance.now()-authStarted;if(authMs>750)console.info('workspace-auth-slow',{ms:Math.round(authMs)});
   if (!user) return <WelcomePage/>;
 
   const params=await searchParams,initialImport=importLocation({token:params.collection,root:params.node});

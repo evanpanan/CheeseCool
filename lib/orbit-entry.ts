@@ -1,6 +1,7 @@
 export const orbitEntry=String.raw`
 let entryStarted=null,entryFinished=motionReduced,entryOrigin={x:0,y:0},entrySeedSize=72;
-function startEntry(origin){
+function startEntry(origin,skip=false){
+ if(skip){finishEntry();return;}
  if(entryStarted!==null||motionReduced||!nodes.length)return;
  const valid=origin&&[origin.x,origin.y,origin.size].every(Number.isFinite);
  const x=valid?Math.max(0,Math.min(w,origin.x)):w*.5,y=valid?Math.max(0,Math.min(h,origin.y)):h*.5;

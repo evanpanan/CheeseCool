@@ -16,7 +16,9 @@ export async function GraphView({ db, userId }: {
   db: Awaited<ReturnType<typeof database>>;
   userId: string;
 }) {
+  const started=performance.now();
   const { data, error } = await loadGraphBookmarks(db,userId);
+  const metadataAt=performance.now();
   const bookmarks = ((data ?? []) as (NetworkBookmark & { created_at: string; processing_attempted_at: string | null })[]).slice(0, graphLimit);
   const batches = Array.from({ length: Math.ceil(bookmarks.length / edgeBatchSize) }, (_, index) => {
     return bookmarks.slice(index * edgeBatchSize, (index + 1) * edgeBatchSize).map(item => item.id);
@@ -33,6 +35,7 @@ export async function GraphView({ db, userId }: {
     }
   }));
   const edges = results.flatMap(result => result.edges);
+  const finished=performance.now();if(finished-started>750)console.info('workspace-graph-slow',{metadataMs:Math.round(metadataAt-started),edgesMs:Math.round(finished-metadataAt),nodes:bookmarks.length,edges:edges.length});
   const refreshUntil = Math.max(0, ...bookmarks.filter(item => item.status === 'saved' || item.status === 'extracted')
     .map(item => Math.max(Date.parse(item.created_at), item.processing_attempted_at ? Date.parse(item.processing_attempted_at) : 0) + 65_000));
 

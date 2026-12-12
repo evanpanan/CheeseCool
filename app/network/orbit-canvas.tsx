@@ -83,7 +83,8 @@ export function OrbitCanvas(props: Props) {
   const lastHealth=useRef(Date.now()),lastHealthCheck=useRef(Date.now());
   const lastRestart=useRef(Date.now());
   const attempts=useRef(0);
-  function restart(manual=false){
+  function restart(manual=false,reason='manual'){
+    performance.mark?.('cheesecool:frame-restart',{detail:{reason,manual}});
     if(manual)attempts.current=0;
     if(attempts.current>=2){setRecovery('failed');return;}
     attempts.current++;lastRestart.current=Date.now();lastHealth.current=Date.now();
@@ -92,6 +93,7 @@ export function OrbitCanvas(props: Props) {
 
   function synchronize() {
     const value = latest.current;
+    const savedNavigation=navigation.current.userId?readWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId):null;
     if(restoringFocus.current!==null&&value.selected===restoringFocus.current)restoringFocus.current=null;
     const frameBox=frame.current?.getBoundingClientRect();
     const loader=window.document.querySelector('.session-motion.is-arriving .brand-loader>img,.app-state .brand-loader>img')?.getBoundingClientRect();
@@ -103,14 +105,14 @@ export function OrbitCanvas(props: Props) {
     }
     // Input focus never pauses the orbit; motion belongs to the canvas controls.
     frame.current?.contentWindow?.postMessage({
-      type: 'cheesecool:state',libraryPaging:value.libraryPaging===true, mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+      type: 'cheesecool:state',skipEntry:Boolean(savedNavigation),libraryPaging:value.libraryPaging===true, mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       resultKind:value.resultKind,resultTitle:value.resultTitle,resultTotal:value.resultTotal,query: value.query, searchIds:value.searchIds??null, searchReasons:value.searchReasons??{}, focus: restoringFocus.current??value.selected,
       saved: value.saved && `${value.saved.id}:${value.saved.event}` !== locatedSave.current ? value.saved : null,
       topicsCollapsed:topicsCollapsed.current,
       entryOrigin:frameBox?orbitEntryOrigin(frameBox,{width:innerWidth,height:innerHeight},origin):undefined,
     }, '*');
     if(frameReady.current&&navigation.current.userId&&navigation.current.ready&&!restoredNavigation.current){
-      const saved=readWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId);
+      const saved=savedNavigation;
       const missing=saved?.orbit?.view==='list'&&saved.orbit.selected&&!value.graph.nodes.some(n=>n.id===saved.orbit!.selected)?saved.orbit.selected:'';
       if(value.libraryPaging&&missing&&value.onLibraryOpen&&libraryRestore.current?.state!=='failed'){
         if(libraryRestore.current?.id!==missing){libraryRestore.current={id:missing,state:'loading'};const controller=new AbortController();libraryRestoreAbort.current=controller;void requestLibraryItem(missing,AbortSignal.any([controller.signal,AbortSignal.timeout(30000)])).then(item=>{if(controller.signal.aborted||restoredNavigation.current||!frame.current)return;libraryRestore.current={id:missing,state:'success'};latest.current.onLibraryOpen?.(item,false);}).catch(()=>{if(controller.signal.aborted)return;libraryRestore.current={id:missing,state:'failed'};synchronize();});}return;
@@ -139,7 +141,7 @@ export function OrbitCanvas(props: Props) {
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
-      if (event.data?.type === 'cheesecool:ready') {frameReady.current=true;sentGraph.current=null;synchronize();}
+      if (event.data?.type === 'cheesecool:ready') {performance.mark?.('cheesecool:frame-ready');frameReady.current=true;sentGraph.current=null;synchronize();}
       if(event.data?.type==='cheesecool:library-page'&&latest.current.libraryPaging){
         const {cursor,direction,request}=event.data;const tag=typeof event.data.tag==='string'?event.data.tag:'';if(tag.length>200)return;if(typeof cursor!=='string'||cursor.length>900||!['next','previous'].includes(direction)||!Number.isSafeInteger(request)||request<1)return;
         libraryRequest.current?.abort();const controller=new AbortController();libraryRequest.current=controller;const target=event.source;
@@ -148,7 +150,7 @@ export function OrbitCanvas(props: Props) {
       if(event.data?.type==='cheesecool:library-tags'&&latest.current.libraryPaging){const target=event.source;void requestLibraryTags(AbortSignal.timeout(30000)).then(tags=>{if(target===frame.current?.contentWindow)frame.current?.contentWindow?.postMessage({type:'cheesecool:library-tags-result',tags},'*');}).catch(()=>{if(target===frame.current?.contentWindow)frame.current?.contentWindow?.postMessage({type:'cheesecool:library-tags-result',error:'标签暂时无法读取，可重试'},'*');});}
       if(event.data?.type==='cheesecool:library-open'&&latest.current.libraryPaging){const item=libraryItems.current.get(event.data.id);if(item)latest.current.onLibraryOpen?.(item);}
       if(event.data?.type==='cheesecool:library-all-action'&&latest.current.libraryPaging){const tag=typeof event.data.tag==='string'&&event.data.tag.length<=200?event.data.tag:'';const scope:CollectionScope=tag?{kind:'tag',key:tag}:{kind:'all'};if(event.data.action==='copy')void copier.copy(progress=>loadReference(scope,progress));else if(event.data.action==='share')setSharing({scope,title:tag==='untagged'?'未分类':tag?tag.slice(4):'全部芝士'});}
-      if(event.data?.type==='cheesecool:navigation-applied')setNavigationApplied(true);
+      if(event.data?.type==='cheesecool:navigation-applied'){performance.mark?.('cheesecool:navigation-restored');setNavigationApplied(true);}
       if(event.data?.type==='cheesecool:navigation'&&navigation.current.userId&&navigation.current.ready&&restoredNavigation.current){const orbit=readOrbitNavigation(event.data.state);if(orbit)saveWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId,{query:latest.current.query,orbit});}
       if(event.data?.type==='cheesecool:topics-preference'&&typeof event.data.collapsed==='boolean'){
         topicsCollapsed.current=event.data.collapsed;
@@ -156,9 +158,9 @@ export function OrbitCanvas(props: Props) {
       }
       if(event.data?.type==='cheesecool:render-health'){
         if(event.data.ok===true){lastHealth.current=Date.now();if(Date.now()-lastRestart.current>30000)attempts.current=0;setRecovery('idle');}
-        else if(event.data.reason==='paint'&&Date.now()-lastRestart.current>750)restart();
+        else if(event.data.reason==='paint'&&Date.now()-lastRestart.current>750)restart(false,'paint');
       }
-      if (event.data?.type === 'cheesecool:painted') {setPaintedDocument(currentDocument.current);window.__cheesecoolGraphEntryAt=Date.now();window.dispatchEvent(new Event('cheesecool:graph-entry'));}
+      if (event.data?.type === 'cheesecool:painted') {setPaintedDocument(currentDocument.current);performance.mark?.('cheesecool:graph-first-visible');window.__cheesecoolGraphEntryAt=Date.now();window.dispatchEvent(new Event('cheesecool:graph-entry'));}
       if (event.data?.type === 'cheesecool:located' && latest.current.saved && event.data.id === latest.current.saved?.id && event.data.event === latest.current.saved.event) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
@@ -194,7 +196,10 @@ export function OrbitCanvas(props: Props) {
           .then(data=>{if(event.source===frame.current?.contentWindow)frame.current.contentWindow?.postMessage({type:'cheesecool:relation-result',token,data},'*');})
           .catch(error=>{if(event.source===frame.current?.contentWindow)frame.current.contentWindow?.postMessage({type:'cheesecool:relation-result',token,error:error instanceof Error?error.message:'关联依据暂时不可用'},'*');});
       }
-      if (event.data?.type === 'cheesecool:interact') window.dispatchEvent(new Event('cheesecool:workspace-outside'));
+      if (event.data?.type === 'cheesecool:interact') {
+        if(!navigationAppliedRef.current){libraryRestoreAbort.current?.abort();restoringFocus.current=null;restoredNavigation.current=true;setNavigationApplied(true);if(!navigation.current.ready)latest.current.onClearSearch?.();}
+        window.dispatchEvent(new Event('cheesecool:workspace-outside'));
+      }
       if (event.data?.type === 'cheesecool:select' && typeof event.data.id === 'string') {latest.current.onSelect(event.data.id);if(event.data.id){inspectVideo(event.data.id);void loadAnnotations(event.data.id);}}
     }
     window.addEventListener('message', receive);
@@ -206,7 +211,7 @@ export function OrbitCanvas(props: Props) {
     function check(){
       const now=Date.now(),action=canvasHealthAction(now,lastHealthCheck.current,lastHealth.current,window.document.hidden,{started:lastRestart.current,ready:frameReady.current,applied:navigationAppliedRef.current});lastHealthCheck.current=now;
       if(action==='grace'){lastHealth.current=now;if(window.document.hidden)return;}
-      if(action==='restart'){restart();return;}
+      if(action==='restart'){restart(false,'heartbeat');return;}
       frame.current?.contentWindow?.postMessage({type:'cheesecool:render-check'},'*');
     }
     const healthTimer=window.setInterval(check,1500);
@@ -263,9 +268,9 @@ export function OrbitCanvas(props: Props) {
   useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady,props.resultKind,props.resultTitle,props.resultTotal,props.libraryPaging]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
   return <>{questionScope&&<WorkspaceQuestion key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
-    style={{ visibility: recovery!=='failed'&&paintedDocument === document&&(!navigationUserId||(navigationReady&&navigationApplied)) ? 'visible' : 'hidden' }}
+    style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
-    {recovery==='idle'&&(paintedDocument!==document||Boolean(navigationUserId&&(!navigationReady||!navigationApplied)))&&<GraphLoading/>}
+    {recovery==='idle'&&paintedDocument!==document&&<GraphLoading/>}
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">
       <p>{recovery==='failed'?'画布暂时未能加载 你的收藏仍已保存':'正在恢复芝士库…'}</p>
       {recovery==='failed'&&<div><button type="button" onClick={()=>restart(true)}>重新加载画布</button><a href="/manage">查看收藏</a></div>}
