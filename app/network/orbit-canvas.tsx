@@ -1,4 +1,6 @@
 'use client';
+import {canvasHealthAction} from '@/lib/canvas-watchdog';
+import {GraphLoading} from './graph-loading';
 import {requestLibrary,requestLibraryItem,requestLibraryTags,type LibraryItem} from '@/lib/library-client';
 import {requestCaptureRetry} from '@/lib/capture-retry';
 
@@ -52,6 +54,7 @@ export function OrbitCanvas(props: Props) {
   // Keep restored focus until React acknowledges it; queued empty state messages must not reopen or recenter the sheet.
   const restoredNavigation=useRef(false),frameReady=useRef(false),restoringFocus=useRef<string|null>(null);
   const [navigationApplied,setNavigationApplied]=useState(false);
+  const navigationAppliedRef=useRef(false);navigationAppliedRef.current=navigationApplied;
   const [sourceItem,setSourceItem]=useState<SourceEditorItem|null>(null),sourceDrafts=useRef(new Map<string,string>()),titleDrafts=useRef(new Map<string,string>());
   type Annotations={notes:string;supplements:{id:string;content:string;createdAt:string}[];next:number;hasMore:boolean};
   const annotationCache=useRef(new Map<string,Annotations>()),annotationRequests=useRef(new Map<string,Promise<Annotations|null>>());
@@ -77,8 +80,8 @@ export function OrbitCanvas(props: Props) {
 
   const [revision,setRevision]=useState(0);
   const [recovery,setRecovery]=useState<'idle'|'retrying'|'failed'>('idle');
-  const lastHealth=useRef(Date.now());
-  const lastRestart=useRef(0);
+  const lastHealth=useRef(Date.now()),lastHealthCheck=useRef(Date.now());
+  const lastRestart=useRef(Date.now());
   const attempts=useRef(0);
   function restart(manual=false){
     if(manual)attempts.current=0;
@@ -144,7 +147,7 @@ export function OrbitCanvas(props: Props) {
       }
       if(event.data?.type==='cheesecool:library-tags'&&latest.current.libraryPaging){const target=event.source;void requestLibraryTags(AbortSignal.timeout(30000)).then(tags=>{if(target===frame.current?.contentWindow)frame.current?.contentWindow?.postMessage({type:'cheesecool:library-tags-result',tags},'*');}).catch(()=>{if(target===frame.current?.contentWindow)frame.current?.contentWindow?.postMessage({type:'cheesecool:library-tags-result',error:'标签暂时无法读取，可重试'},'*');});}
       if(event.data?.type==='cheesecool:library-open'&&latest.current.libraryPaging){const item=libraryItems.current.get(event.data.id);if(item)latest.current.onLibraryOpen?.(item);}
-      if(event.data?.type==='cheesecool:library-all-action'&&latest.current.libraryPaging){const tag=typeof event.data.tag==='string'&&event.data.tag.length<=200?event.data.tag:'';const scope:CollectionScope=tag?{kind:'tag',key:tag}:{kind:'all'};if(event.data.action==='copy')void copier.copy(()=>loadReference(scope));else if(event.data.action==='share')setSharing({scope,title:tag==='untagged'?'未分类':tag?tag.slice(4):'全部芝士'});}
+      if(event.data?.type==='cheesecool:library-all-action'&&latest.current.libraryPaging){const tag=typeof event.data.tag==='string'&&event.data.tag.length<=200?event.data.tag:'';const scope:CollectionScope=tag?{kind:'tag',key:tag}:{kind:'all'};if(event.data.action==='copy')void copier.copy(progress=>loadReference(scope,progress));else if(event.data.action==='share')setSharing({scope,title:tag==='untagged'?'未分类':tag?tag.slice(4):'全部芝士'});}
       if(event.data?.type==='cheesecool:navigation-applied')setNavigationApplied(true);
       if(event.data?.type==='cheesecool:navigation'&&navigation.current.userId&&navigation.current.ready&&restoredNavigation.current){const orbit=readOrbitNavigation(event.data.state);if(orbit)saveWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId,{query:latest.current.query,orbit});}
       if(event.data?.type==='cheesecool:topics-preference'&&typeof event.data.collapsed==='boolean'){
@@ -160,13 +163,13 @@ export function OrbitCanvas(props: Props) {
         locatedSave.current = `${event.data.id}:${event.data.event}`;
       }
       if(event.data?.type==='cheesecool:clear-search'){latest.current.onClearSearch?.();}
-      if(event.data?.type==='cheesecool:share-search'||event.data?.type==='cheesecool:copy-search'){const value=latest.current,known=new Set(value.graph.nodes.map(n=>n.id)),ids=[...new Set(value.searchIds||[])].filter(id=>known.has(id));if(value.query&&ids.length){const scope:CollectionScope={kind:'items',ids};if(event.data.type==='cheesecool:copy-search')void copier.copy(()=>loadReference(scope));else setSharing({scope,title:value.resultKind==='import'?value.resultTitle||value.query:'“'+value.query+'”的搜索结果',count:ids.length,items:ids.map(id=>{const n=value.graph.nodes.find(n=>n.id===id)!;return{id,title:n.display_title||n.title};})});}}
+      if(event.data?.type==='cheesecool:share-search'||event.data?.type==='cheesecool:copy-search'){const value=latest.current,known=new Set(value.graph.nodes.map(n=>n.id)),ids=[...new Set(value.searchIds||[])].filter(id=>known.has(id));if(value.query&&ids.length){const scope:CollectionScope={kind:'items',ids};if(event.data.type==='cheesecool:copy-search')void copier.copy(progress=>loadReference(scope,progress));else setSharing({scope,title:value.resultKind==='import'?value.resultTitle||value.query:'“'+value.query+'”的搜索结果',count:ids.length,items:ids.map(id=>{const n=value.graph.nodes.find(n=>n.id===id)!;return{id,title:n.display_title||n.title};})});}}
       if(['cheesecool:ask-scope','cheesecool:share-library'].includes(event.data?.type)){const known=new Set(latest.current.graph.nodes.map(n=>n.id));if(Array.isArray(event.data.ids)&&event.data.ids.length<=2000){const ids=[...new Set<string>(event.data.ids.filter((id:unknown)=>typeof id==='string'&&known.has(id)))];if(ids.length){const title=typeof event.data.title==='string'?event.data.title.slice(0,240):'所选资料';if(event.data.type==='cheesecool:ask-scope'){setQuestionScope({ids:ids.sort(),title});setQuestionOpen(true);}else setSharing({scope:{kind:'items',ids},title,count:ids.length});}}}
       if(event.data?.type==='cheesecool:share-category'){const graph=latest.current.graph,group=graph.groups.find(g=>g.key===event.data.key),scope=categoryScope(graph,event.data.key);if(group&&scope)setSharing({scope,title:group.label,count:group.nodes.length,items:group.nodes.map(n=>({id:n.id,title:n.display_title||n.title}))});}
       if(event.data?.type==='cheesecool:share-neighborhood'){const graph=latest.current.graph,item=graph.nodes.find(node=>node.id===event.data.id),scope=neighborhoodScope(graph,event.data.id);if(item&&scope&&scope.kind==='neighborhood')setSharing({scope,title:item.display_title||item.title,count:scope.ids.length,items:scope.ids.map(id=>({id,title:graph.nodes.find(n=>n.id===id)?.display_title||graph.nodes.find(n=>n.id===id)?.title||''}))});}
       if(event.data?.type==='cheesecool:copy-source'){const item=latest.current.graph.nodes.find(node=>node.id===event.data.id),url=item&&exportSourceUrl(item.original_url);if(url)void copier.copy(async()=>url,'原文链接');}
       if(event.data?.type==='cheesecool:export'){
-        const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(()=>loadReference(scope));}
+        const item=latest.current.graph.nodes.find(node=>node.id===event.data.id);if(item){const scope=neighborhoodScope(latest.current.graph,item.id);if(scope)void copier.copy(progress=>loadReference(scope,progress));}
       }
       if(event.data?.type==='cheesecool:read-source'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))router.push('/document/'+encodeURIComponent(event.data.id)+'?from=workspace');}
       if(event.data?.type==='cheesecool:annotation-load'){if(latest.current.graph.nodes.some(n=>n.id===event.data.id))void loadAnnotations(event.data.id,event.data.more===true);}
@@ -201,8 +204,9 @@ export function OrbitCanvas(props: Props) {
     function command(event:Event){const data=(event as CustomEvent).detail;if(!data||!['topic','fit','restore'].includes(data.action))return;frame.current?.contentWindow?.postMessage({...data,type:'cheesecool:command'},'*');}
     window.addEventListener('cheesecool:command',command);
     function check(){
-      if(window.document.hidden){lastHealth.current=Date.now();return;}
-      if(Date.now()-lastHealth.current>5000){restart();return;}
+      const now=Date.now(),action=canvasHealthAction(now,lastHealthCheck.current,lastHealth.current,window.document.hidden,{started:lastRestart.current,ready:frameReady.current,applied:navigationAppliedRef.current});lastHealthCheck.current=now;
+      if(action==='grace'){lastHealth.current=now;if(window.document.hidden)return;}
+      if(action==='restart'){restart();return;}
       frame.current?.contentWindow?.postMessage({type:'cheesecool:render-check'},'*');
     }
     const healthTimer=window.setInterval(check,1500);
@@ -261,6 +265,7 @@ export function OrbitCanvas(props: Props) {
   return <>{questionScope&&<WorkspaceQuestion key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document&&(!navigationUserId||(navigationReady&&navigationApplied)) ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
+    {recovery==='idle'&&(paintedDocument!==document||Boolean(navigationUserId&&(!navigationReady||!navigationApplied)))&&<GraphLoading/>}
     {recovery!=='idle'&&<div className="orbit-recovery" role="status">
       <p>{recovery==='failed'?'画布暂时未能加载 你的收藏仍已保存':'正在恢复芝士库…'}</p>
       {recovery==='failed'&&<div><button type="button" onClick={()=>restart(true)}>重新加载画布</button><a href="/manage">查看收藏</a></div>}

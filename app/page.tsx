@@ -1,3 +1,5 @@
+import {Suspense} from 'react';
+import {GraphLoading} from './network/graph-loading';
 import {importLocation} from '@/lib/import-navigation';
 import type { Metadata } from 'next';
 import { WelcomePage } from './welcome';
@@ -19,6 +21,6 @@ export default async function Home({searchParams}:{searchParams:Promise<{collect
 
   const params=await searchParams,initialImport=importLocation({token:params.collection,root:params.node});
   return <CaptureShell initialImport={initialImport} key={user.id} userId={user.id} account={{ email: user.email, avatarUrl: user.user_metadata?.avatar_url || user.user_metadata?.picture, displayName: user.user_metadata?.full_name || user.user_metadata?.name, showAdmin: isAiAdmin(user.id) }}>
-    <GraphView db={db} userId={user.id}/>
+    <Suspense fallback={<GraphLoading/>}><GraphView db={db} userId={user.id}/></Suspense>
   </CaptureShell>;
 }
