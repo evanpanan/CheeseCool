@@ -42,4 +42,22 @@ window.addEventListener('message',event=>{
  if(data?.type==='cheesecool:state')libraryPaging=data.libraryPaging===true;
  if(data?.type==='cheesecool:library-page-result'&&data.request===fullLibraryRequest){fullLibraryLoading=false;fullLibraryError=typeof data.error==='string'?data.error:'';if(data.page){fullLibraryData=data.page;fullLibraryLoaded=true;}if(libraryMode==='list'&&isAllLibrary())renderAllLibrary();if(typeof publishNavigation==='function')publishNavigation();}
 },true);
+// Sidebar clicks change the canvas filter directly, without a host state message.
+// Keep the list in the same scope immediately, including the return to all records.
+function resetFullLibraryRange(){
+ fullLibraryTag='';fullLibraryCursor='';fullLibraryDirection='next';fullLibraryPage=0;
+ fullLibraryData=null;fullLibraryLoaded=false;fullLibraryLoading=false;fullLibraryError='';fullLibraryScroll=0;
+ ++fullLibraryRequest;
+}
+topicNavigation.addEventListener('click',event=>{
+ const button=event.target.closest('button[data-g]');
+ if(libraryMode==='list'&&libraryPaging&&filter<0&&button?.dataset.g==='-1')resetFullLibraryRange();
+},true);
+const setLibraryFilter=setFilter;
+setFilter=function(value){
+ const previous=filter;setLibraryFilter(value);
+ if(libraryMode!=='list')return;
+ if(previous!==filter){libraryPage=0;libraryList.scrollTop=0;if(libraryPaging&&filter<0)resetFullLibraryRange();}
+ renderLibrary();
+};
 `;
