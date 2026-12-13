@@ -1,25 +1,13 @@
 .workspace-create{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--ui-line);border-radius:50%;color:var(--ui-body);background:var(--ui-elevated);text-decoration:none}.workspace-create:hover{background:var(--ui-soft)}.workspace-create:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}@media(max-width:360px){.workspace-brand .brand-wordmark{display:none}.workspace-brand .brand-source{gap:0}.workspace-header-actions{gap:6px}}
 
-/* Keep the writing entry understandable without growing the mobile header. */
-.workspace-create{display:flex;flex-direction:column;justify-content:center;gap:1px;line-height:1}.workspace-create svg{width:18px;height:18px}.workspace-create-label{font-size:10px;font-weight:500;line-height:13px}
-
 /* Profile imagery stays circular; workspace tools share the same quiet target. */
 .workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger,.appearance-switch){
  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
- width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:var(--ui-action-radius);
+ width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:var(--ui-action-radius);padding:0;
  background:transparent;box-shadow:none;color:var(--ui-body)
 }
 .workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger) svg{
  width:var(--ui-action-icon);height:var(--ui-action-icon)
-}
-.workspace-topbar .workspace-header-actions .workspace-create{
- background:var(--ui-surface);color:var(--ui-text);box-shadow:var(--ui-action-shadow)
-}
-@media(min-width:651px){
- .workspace-topbar .workspace-header-actions .workspace-create{
-  width:auto;flex-direction:row;gap:6px;padding-inline:14px;line-height:1.4
- }
- .workspace-topbar .workspace-create-label{font-size:var(--ui-action-font);line-height:1.4}
 }
 @media(hover:hover){
  .workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger,.appearance-switch):hover{
