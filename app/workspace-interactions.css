@@ -20,8 +20,21 @@ html[data-theme] .capture-field input:focus-visible{outline:none}
 .first-capture-intro{font-size:15px;line-height:1.8;color:var(--ui-muted);margin:12px 0 24px}.first-capture-start{min-height:48px;padding-inline:24px}.first-capture-types{display:block;margin-top:14px;color:var(--ui-muted);font-size:12px;line-height:1.8}.first-capture-notice{display:block;margin-bottom:8px;font-size:12px;color:var(--ui-accent-text)}@media(max-width:650px){.first-capture-intro{font-size:14px;margin:10px 0 20px}.first-capture-start{min-height:48px}}
 
 /* A stable entry: only an explicit fold changes its size. */
-html[data-theme] .unified-input .add-button{display:flex;align-items:center;justify-content:center;gap:6px;width:78px;min-width:78px;border-radius:16px}
+html[data-theme] .unified-input .add-button{display:flex;align-items:center;justify-content:center;gap:6px;width:78px;min-width:78px;border:0;border-radius:var(--ui-action-radius)}
 .composer-action-label{font-size:13px;font-weight:550;line-height:20px;white-space:nowrap}
-.unified-input .capture-field input{min-width:0}
-@media(max-width:650px){html[data-theme] .capture-page .unified-input .add-button{width:72px;min-width:72px;border-radius:16px}.capture-page .composer-action-label{font-size:14px}}
+.unified-input .capture-field input{min-width:0;border:0;background:transparent;box-shadow:none}
+html[data-theme] .capture-page .workspace-composer .capture-field:focus-within{
+ border-color:var(--ui-focus-ring);
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-focus-ring) 14%,transparent),var(--ui-chrome-shadow)
+}
+@media(max-width:650px){html[data-theme] .capture-page .unified-input .add-button{width:72px;min-width:72px;height:var(--ui-action-height);border-radius:var(--ui-action-radius)}.capture-page .composer-action-label{font-size:14px}}
 @media(max-width:360px){html[data-theme] .capture-page .unified-input .add-button{width:58px;min-width:58px}.capture-page .add-button .action-glyph{display:none}.capture-page .add-button:disabled .action-glyph:has(.capture-progress){display:flex}.capture-page .add-button:has(.capture-progress) .composer-action-label{display:none}}
+
+/* The centered composer shares the 1100px header with four tools.
+   Reserve 270px per side inside the frame (including the 28px outer inset on smaller desktops). */
+@media(min-width:1001px){
+ .capture-page .workspace-composer{
+  max-width:min(560px,calc(100% - 596px));
+  top:calc((0px - var(--topbar-height) - 60px) / 2)
+ }
+}

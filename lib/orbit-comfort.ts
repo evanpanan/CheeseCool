@@ -6,7 +6,7 @@ main[data-presentation=list] #view-controls,main[data-presentation=list] .view-z
 
 .panel .detail-tools{border-bottom:1px solid var(--ui-line);padding-bottom:8px;margin-bottom:2px}
 html[data-theme] .panel .detail-pagination .detail-tool{height:54px;min-height:54px;gap:4px}
-.detail-tool-label{font-size:11px}
+.detail-tools .detail-tool-label{margin:0;font-size:12px;color:inherit;text-align:center}
 .detail-tool[data-copy-count]{position:relative}
 .detail-tool[data-copy-count]::after{content:attr(data-copy-count);position:absolute;top:1px;left:calc(50% + 8px);padding:0 3px;font:600 10px/14px var(--ui-font);border-radius:7px;color:var(--ui-accent-text);background:var(--ui-surface);pointer-events:none}
 
@@ -53,5 +53,93 @@ html[data-theme] .library-actions{flex-wrap:wrap;max-width:100%}
 @media(max-width:360px){
  html[data-theme] .panel[data-detent=peek] .detail-title-row h2{font-size:18px}
  html[data-theme] .panel:not([data-search=true]){padding-inline:16px}
+}
+
+/* The iframe renders the same action hierarchy as the surrounding React workspace. */
+main .workspace-modes[hidden]{display:none}
+.workspace-modes.app-segmented button{min-height:44px;padding:6px 12px;white-space:nowrap}
+.workspace-modes.app-segmented button[aria-pressed=false]{background:transparent;color:var(--ui-muted)}
+.workspace-modes.app-segmented button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text)}
+.workspace-modes.app-segmented svg{flex:none}
+html[data-theme] #view-toggle{
+ width:44px;height:44px;border-radius:var(--ui-action-radius);color:var(--ui-text);
+ background:var(--ui-surface);box-shadow:var(--ui-action-shadow)
+}
+html[data-theme] #view-toggle:is(:hover,[aria-expanded=true]){background:var(--ui-action-hover)}
+#material-list .library-heading{gap:16px;margin-bottom:16px}
+#material-list .library-heading h2{font-size:20px;line-height:1.45;margin:0 0 4px;letter-spacing:-.02em}
+#material-list .library-heading>div:first-child{min-width:0;overflow-wrap:anywhere}
+#material-list .library-actions{display:flex;align-items:stretch;gap:var(--ui-action-gap);flex-wrap:nowrap}
+#material-list .library-actions .app-action{padding-inline:14px;min-width:0;font-size:var(--ui-action-font)}
+#material-list .library-actions [data-full-copy]{display:flex;flex-direction:column;gap:0;padding:6px 14px}
+/* The embedded document predates the app recipes; neutralize its blue light-theme button reset locally. */
+#material-list .app-action{background:var(--ui-surface);color:var(--ui-text)}
+#material-list .app-action[data-emphasis=primary]{background:var(--ui-text);color:var(--ui-bg)}
+#material-list .app-action[data-emphasis=quiet]{background:transparent;color:var(--ui-body)}
+#material-list .library-record>button{border-radius:var(--ui-action-radius);color:var(--ui-text);background:transparent}
+#material-list .library-record>button[aria-pressed=true]{background:var(--ui-soft);box-shadow:var(--ui-action-shadow)}
+#material-list .library-record p{margin:8px 0}
+#material-list .library-paging{gap:8px}
+#material-list .library-paging .app-action{font-size:var(--ui-text-label);padding-inline:12px}
+html[data-theme] .panel .detail-toolbar :is(.detail-copy,[data-close],.scope-exit,.detail-ask),
+html[data-theme] .panel .detail-title-edit{
+ min-width:44px;min-height:44px;border:0;border-radius:var(--ui-action-radius);background:transparent;color:var(--ui-body)
+}
+html[data-theme] .panel .detail-toolbar :is(.scope-exit,.detail-ask){
+ padding-inline:12px;font:var(--ui-weight-control) var(--ui-text-label)/1.4 var(--ui-font);
+ box-shadow:var(--ui-action-shadow);background:var(--ui-surface);color:var(--ui-text)
+}
+html[data-theme] .panel .detail-title-edit{width:44px;flex:none;align-self:start}
+html[data-theme] .panel .detail-title-edit svg{width:var(--ui-action-icon);height:var(--ui-action-icon)}
+html[data-theme] .panel .detail-tabs{border-radius:var(--ui-action-radius)}
+html[data-theme] .panel .detail-tabs::before{border-radius:calc(var(--ui-action-radius) - 4px)}
+html[data-theme] .panel .detail-pagination .detail-tool{border-radius:var(--ui-action-radius);color:var(--ui-body)}
+html[data-theme] .panel .detail-actions :is(.detail-source,.detail-download),
+html[data-theme] .panel .search-result-actions button{
+ min-height:var(--ui-action-height);border:0;border-radius:var(--ui-action-radius);
+ font-weight:var(--ui-weight-control);text-align:center;justify-content:center
+}
+html[data-theme] .panel .detail-actions .detail-download,
+html[data-theme] .panel .search-result-actions :is([data-search-copy],[data-search-ask]){
+ background:var(--ui-surface);box-shadow:var(--ui-action-shadow);color:var(--ui-text)
+}
+html[data-theme] .panel .detail-actions .detail-source,
+html[data-theme] .panel .search-result-actions [data-search-share]{background:var(--ui-text);box-shadow:none;color:var(--ui-bg)}
+html[data-theme] .panel .search-result-actions{align-items:stretch;gap:var(--ui-action-gap)}
+html[data-theme] .panel .search-result-actions button{font-size:var(--ui-text-label);line-height:1.4;white-space:normal}
+html[data-theme] .panel .search-result-actions [data-search-share]{flex:1.1}
+html[data-theme] .panel .search-result-actions [data-search-ask]{padding-inline:4px;flex:.7}
+html[data-theme] :is(.panel,.workspace-modes,#material-list) :is(button,a):focus-visible{
+ outline:2px solid var(--ui-focus-ring);outline-offset:2px
+}
+@media(hover:hover){
+ .workspace-modes.app-segmented button[aria-pressed=false]:hover{color:var(--ui-text)}
+ #material-list .library-record>button:hover,#material-list .app-action[data-emphasis=quiet]:hover:not(:disabled){background:var(--ui-soft);color:var(--ui-text)}
+ #material-list .app-action:not([data-emphasis]):hover:not(:disabled){background:var(--ui-action-hover)}
+ html[data-theme] .panel .detail-toolbar :is(.detail-copy,[data-close],.scope-exit,.detail-ask):hover,
+ html[data-theme] .panel .detail-title-edit:hover,
+ html[data-theme] .panel .detail-pagination .detail-tool:hover{background:var(--ui-soft);color:var(--ui-text)}
+ html[data-theme] .panel .search-result-actions :is([data-search-copy],[data-search-ask]):hover,
+ html[data-theme] .panel .detail-actions .detail-download:hover{background:var(--ui-action-hover)}
+ html[data-theme] .panel .search-result-actions [data-search-share]:hover,
+ html[data-theme] .panel .detail-actions .detail-source:hover{opacity:.92}
+}
+@media(max-width:650px){
+ /* Reserve scroll space for the overlaid capture bar, including the last paging buttons. */
+ main #material-list,main:has(.panel.show) #material-list{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ #material-list .library-heading{gap:12px;margin-bottom:12px}
+ #material-list .library-actions{width:100%;gap:8px}
+ #material-list .library-actions .app-action{flex:1;padding-inline:8px;font-size:14px}
+ #material-list .library-actions:has([data-full-copy]){display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+ #material-list .library-actions [data-full-copy]{padding-inline:4px}
+ #material-list .library-actions :is([data-full-refresh],[data-full-share]){padding-inline:12px}
+ html[data-theme] .panel .detail-title-edit{margin-block:-6px}
+}
+@media(max-width:360px){
+ .workspace-modes.app-segmented button{padding-inline:9px}
+ #material-list .library-actions{gap:6px}
+ #material-list .library-actions :is([data-full-refresh],[data-full-share]){padding-inline:9px}
+ html[data-theme] .panel .search-result-actions{gap:6px}
+ html[data-theme] .panel .search-result-actions button{font-size:12px}
 }
 `;

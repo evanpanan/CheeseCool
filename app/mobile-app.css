@@ -42,7 +42,7 @@
 /* Native-sized controls, quiet content surfaces and one floating navigation layer. */
 @media(max-width:650px){
  html[data-theme] .workspace-topbar{background:var(--ui-bg);border:0;box-shadow:none}
- html[data-theme] .workspace-header-actions .header-control{border:0;background:var(--ui-surface);box-shadow:none}
+ html[data-theme] .workspace-header-actions .account-trigger{border:0;background:var(--ui-surface);box-shadow:none}
  html[data-theme] .workspace-brand .brand{font-size:19px;letter-spacing:-.035em}
  html[data-theme] .capture-page .capture-field{border-radius:30px;background:var(--ui-chrome);border-color:color-mix(in srgb,var(--ui-line) 65%,transparent);box-shadow:var(--ui-chrome-shadow);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
  html[data-theme] .capture-page .capture-field:focus-within{border-color:color-mix(in srgb,var(--ui-accent-text) 48%,var(--ui-line));box-shadow:var(--ui-chrome-shadow)}
@@ -59,12 +59,9 @@
  html[data-theme] :is(.km-list,.km-studio){gap:16px}
  html[data-theme] :is(.km-heading,.settings-page-heading){margin-bottom:24px}
  html[data-theme] .km-tabs{gap:4px;padding:4px;margin-bottom:24px;border:0;border-radius:16px;background:var(--ui-soft);scroll-padding:4px}
- html[data-theme] .km-tabs button{border:0;border-radius:12px;padding:10px 14px;font-size:14px;background:transparent;color:var(--ui-muted)}
- html[data-theme] .km-tabs button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text);box-shadow:0 1px 3px #00000006}
  html[data-theme] .km-toolbar{flex-wrap:wrap;gap:10px;margin-block:16px}
  html[data-theme] .km-row-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- html[data-theme] .km-row-actions>*{min-width:0;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 12px;border:0;border-radius:14px;background:var(--ui-soft);font-size:14px;color:var(--ui-body)}
- html[data-theme] .km-row-actions button[type=submit]{background:var(--ui-text);color:var(--ui-bg)}
+ html[data-theme] .km-row-actions>:not(.app-action){min-width:0;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;text-align:center;padding:10px 12px;border:0;border-radius:14px;background:var(--ui-soft);font-size:14px;color:var(--ui-body)}
  html[data-theme] :is(.knowledge-manager,.settings-page,.capture-review) :is(input:not([type=checkbox]):not([type=file]),textarea,select){font-size:16px;border-radius:14px;background:var(--ui-soft);border:1px solid transparent;padding:12px 14px}
  html[data-theme] :is(.knowledge-manager,.settings-page,.capture-review) :is(input,textarea,select):focus{border-color:var(--ui-accent-text);box-shadow:0 0 0 3px var(--ui-accent-soft)}
  html[data-theme] .settings-form button[type=submit]{min-height:52px;border-radius:16px;background:var(--ui-text);color:var(--ui-bg);font-size:15px}
@@ -78,9 +75,6 @@
 }
 @media(max-width:650px){
  html[data-theme] .account-panel[open]{border:0;border-radius:0;background:var(--ui-bg);box-shadow:none}
- html[data-theme] .knowledge-manager .km-row-actions>button,html[data-theme] .knowledge-manager .km-row-actions>a{border:0;border-radius:14px;background:var(--ui-soft);color:var(--ui-body)}
- html[data-theme] .knowledge-manager .km-row-actions>button[type=submit]{background:var(--ui-text);color:var(--ui-bg)}
- html[data-theme] .knowledge-manager .km-toolbar>button,html[data-theme] .knowledge-manager .km-toolbar>.km-import{border:0;border-radius:14px;background:var(--ui-surface);color:var(--ui-body);min-height:48px;padding:12px 14px}
 }
 /* A selected item owns the phone viewport; canvas context returns via the sheet handle. */
 @media(max-width:650px){
@@ -101,10 +95,6 @@
  html[data-theme] .km-row-actions>*{min-height:var(--ui-action-height);border-radius:var(--ui-action-radius)}
  html[data-theme] :is(.km-row-actions,.km-tabs,.settings-form) button:not(:disabled):active{opacity:.7}
 }
-@media(max-width:650px){
- html[data-theme] .knowledge-manager .km-list>article:has(form){padding:24px 0;border:0;border-bottom:1px solid var(--ui-line);border-radius:0;background:transparent}
- html[data-theme] .knowledge-manager .km-list:has(form){gap:8px}
-}
 
 @media(hover:hover){
  .workspace-command-list [role=option] button:hover{background:var(--ui-soft);color:var(--ui-text)}
@@ -113,8 +103,8 @@
 .capture-page .capture-feedback:has(.search-retry) .capture-status{height:auto;max-width:100%;white-space:normal;line-height:1.5;gap:8px;padding:6px 10px}
 .capture-page .capture-feedback:has(.search-retry) #capture-feedback{min-width:0;overflow-wrap:anywhere;text-align:left;color:var(--ui-error)}
 .capture-page .search-previous-results{display:block;color:var(--ui-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.capture-page .search-retry{flex:none;min-height:44px;min-width:44px;padding:0 10px;border-radius:var(--ui-radius-control);background:var(--ui-soft);color:var(--ui-text);cursor:pointer}
-.capture-page .search-retry:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:2px}
+.capture-page .search-retry{flex:none;min-height:var(--ui-action-height);min-width:44px;padding:0 12px;border:0;border-radius:var(--ui-action-radius);background:var(--ui-text);color:var(--ui-bg);font-weight:var(--ui-weight-control);cursor:pointer}
+.capture-page .search-retry:focus-visible{outline:2px solid var(--ui-focus-ring);outline-offset:2px}
 /* Search keeps its query reachable above the result sheet, including after blur. */
 @media(max-width:650px){
  .capture-page[data-search-open=true] .workspace-composer,.capture-page[data-search-open=true] .workspace-composer:has(.unified-input[data-expanded=false]){top:calc(10px + env(safe-area-inset-top));opacity:1;translate:0;pointer-events:auto;visibility:visible}
