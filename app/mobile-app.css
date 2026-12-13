@@ -106,11 +106,21 @@
  html[data-theme] .knowledge-manager .km-list:has(form){gap:8px}
 }
 
+@media(hover:hover){
+ .workspace-command-list [role=option] button:hover{background:var(--ui-soft);color:var(--ui-text)}
+}
+.capture-page .capture-feedback:has(.search-retry){max-width:100%;width:fit-content;pointer-events:auto}
+.capture-page .capture-feedback:has(.search-retry) .capture-status{height:auto;max-width:100%;white-space:normal;line-height:1.5;gap:8px;padding:6px 10px}
+.capture-page .capture-feedback:has(.search-retry) #capture-feedback{min-width:0;overflow-wrap:anywhere;text-align:left;color:var(--ui-error)}
+.capture-page .search-previous-results{display:block;color:var(--ui-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.capture-page .search-retry{flex:none;min-height:44px;min-width:44px;padding:0 10px;border-radius:var(--ui-radius-control);background:var(--ui-soft);color:var(--ui-text);cursor:pointer}
+.capture-page .search-retry:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:2px}
 /* Search keeps its query reachable above the result sheet, including after blur. */
 @media(max-width:650px){
  .capture-page[data-search-open=true] .workspace-composer,.capture-page[data-search-open=true] .workspace-composer:has(.unified-input[data-expanded=false]){top:calc(10px + env(safe-area-inset-top));opacity:1;translate:0;pointer-events:auto;visibility:visible}
  .capture-page[data-search-open=true] .reference-library-page{padding-top:80px}
  .capture-page[data-search-open=true] .reference-library-page .orbit-library-frame{height:calc(100dvh - 80px - env(safe-area-inset-top))}
  .capture-page[data-search-open=true] .workspace-command-panel{top:calc(100% + 10px);bottom:auto}
- .capture-page[data-search-open=true] .capture-feedback{display:none}
+ .capture-page[data-search-open=true] .capture-feedback{top:calc(100% + 10px);bottom:auto}
+ .capture-page[data-search-open=true] .unified-input:not([data-state=error]):not([data-state=pending]) .capture-feedback{display:none}
 }

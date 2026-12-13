@@ -21,7 +21,8 @@ html[data-theme] :is(.km-notice,.km-domain,.km-toolbar p,.admin-field-help,.admi
 html[data-theme] :is(.knowledge-manager label,.admin-settings label,.login-form label,.capture-review label){font-size:var(--ui-text-label);font-weight:var(--ui-weight-control);line-height:1.5;color:var(--ui-body)}
 html[data-theme] :is(.knowledge-manager,.settings-page,.login-panel,.capture-review) :is(input:not([type=checkbox]):not([type=file]),select,textarea){font-size:var(--ui-text-body);font-weight:var(--ui-weight-body);color:var(--ui-text);background:var(--ui-bg);border:1px solid var(--ui-line);border-radius:var(--ui-radius-control);padding:10px 12px;box-sizing:border-box}
 html[data-theme] :is(.knowledge-manager,.settings-page,.login-panel,.capture-review) :is(input:not([type=checkbox]):not([type=file]),select){min-height:var(--ui-control-height)}
-html[data-theme] :is(input,textarea)::placeholder{color:var(--ui-muted);opacity:.8}
+html[data-theme] :is(input,textarea)::placeholder,
+html[data-theme] .capture-page .workspace-composer .capture-field input::placeholder{color:var(--ui-muted);opacity:1}
 html[data-theme] :is(.knowledge-manager button,.km-ask button,.settings-page button:not(.admin-key-visibility),.login-form button,.capture-review button){min-height:var(--ui-control-height);font-size:var(--ui-text-label);font-weight:var(--ui-weight-control);line-height:1.4;border-radius:var(--ui-radius-control)}
 html[data-theme] :is(.knowledge-manager button,.km-ask button,.capture-review button){padding:9px 14px;background:var(--ui-surface);border:1px solid var(--ui-line);color:var(--ui-text)}
 html[data-theme] :is(.primary,.form-submit,.km-ask form>button){background:var(--ui-accent);color:var(--ui-on-accent);border:1px solid transparent;font-weight:var(--ui-weight-control);border-radius:var(--ui-radius-control);box-shadow:none}
@@ -83,3 +84,21 @@ html[data-theme] .capture-form[data-state=saved] .add-button:disabled{background
 html[data-theme] .oauth-button{background:var(--ui-surface);color:var(--ui-text);border-color:var(--ui-line);border-radius:var(--ui-radius-control);font-size:var(--ui-text-body);font-weight:var(--ui-weight-control)}
 html[data-theme] .welcome-primary{background:var(--ui-accent);color:var(--ui-on-accent);border-radius:var(--ui-radius-control);font-weight:var(--ui-weight-control)}
 @media(max-width:650px){html[data-theme] .auth-oauth-fields .auth-generative-heading h1{font-size:18px;line-height:1.5;letter-spacing:-.025em;white-space:normal}}
+
+/* Sharing a collection and authorizing an AI connection use the same privacy controls. */
+html[data-theme] :is(.collection-share-panel .collection-primary,.connection-create>.app-action[data-emphasis=primary]){
+ background:var(--ui-accent);color:var(--ui-on-accent)
+}
+.collection-switch::before,.connection-notes i{
+ border:1px solid var(--ui-line);border-radius:20px;background:var(--ui-soft);
+ transition:background var(--ui-motion-fast),border-color var(--ui-motion-fast)
+}
+.collection-switch i,.connection-notes i::before{
+ display:block;position:absolute;width:18px;height:18px;border-radius:50%;background:var(--ui-muted);
+ transition:transform var(--ui-motion-fast),background var(--ui-motion-fast);box-shadow:0 1px 3px #00000015
+}
+.collection-switch[aria-checked=true]::before,.connection-notes[aria-checked=true] i{background:var(--ui-text);border-color:var(--ui-text)}
+.collection-switch[aria-checked=true] i,.connection-notes[aria-checked=true] i::before{transform:translateX(16px);background:var(--ui-bg)}
+@media(prefers-reduced-motion:reduce){
+ .collection-switch::before,.collection-switch i,.connection-notes i,.connection-notes i::before{transition:none}
+}

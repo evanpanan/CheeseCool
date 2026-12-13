@@ -18,6 +18,8 @@ html[data-theme=dark]{${variables(productThemes.dark)}}
 .app-menu-item:hover,.app-menu-item:focus-visible{background:var(--ui-soft);outline:none}.app-menu-item:active{opacity:.7}.app-menu-item:disabled{opacity:.45;cursor:default}
 .app-action svg{width:var(--ui-action-icon);height:var(--ui-action-icon);flex:none}
 .app-action[data-emphasis=primary]{background:var(--ui-text);color:var(--ui-bg)}
+.app-action[data-emphasis=destructive]{color:var(--ui-error)}
+.app-action[data-emphasis=confirm-destructive]{background:var(--ui-error);color:var(--ui-bg)}
 .app-action:active{transform:scale(.97);opacity:.8}
 .app-action:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}
 @media(max-width:650px){:root{--ui-text-xs:12px;--ui-text-sm:13px;--ui-text-label:14px;--ui-text-body:16px;--ui-text-section:20px;--ui-text-title:26px;--ui-radius-control:14px;--ui-radius-card:20px;--ui-radius-panel:28px;--ui-control-height:48px;--ui-action-height:52px;--ui-action-radius:16px;--ui-action-icon:19px}.app-action{font-size:15px;gap:9px;padding:14px 16px}}

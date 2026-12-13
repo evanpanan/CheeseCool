@@ -31,8 +31,8 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const discardSearch = useRef(false);
   const { search, clearSearch,catalog,locateBookmark } = useWorkspaceActivity();
   const router=useRouter(),captureToken=useRef('');
-  const [activeCommand,setActiveCommand]=useState(0);
-  const [commandNavigated,setCommandNavigated]=useState(false);
+  // Plain Enter always searches. Only explicit keyboard navigation picks an option.
+  const [activeCommand,setActiveCommand]=useState(-1);
   const previousSearch = useRef(search);
   const [value, setValue] = useState('');
   useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
@@ -46,10 +46,10 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const error = showResult && !pending && !state.trashed ? state.error : undefined;
   const commands=useMemo(()=>workspaceCommands(value,catalog),[value,catalog]);
   const commandsOpen=focused&&intent!=='save'&&!pending&&commands.length>0;
-  const commandIndex=Math.min(activeCommand,Math.max(0,commands.length-1));
-  useEffect(()=>{const compose=()=>{setExpanded(true);setFocused(true);setActiveCommand(0);setCommandNavigated(false);requestAnimationFrame(()=>input.current?.focus({preventScroll:true}));};window.addEventListener('cheesecool:compose',compose);return()=>window.removeEventListener('cheesecool:compose',compose);},[]);
-  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setExpanded(true);setFocused(true);setActiveCommand(0);setCommandNavigated(false);input.current?.focus()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
-  useEffect(()=>{if(!commandsOpen)return;const list=document.getElementById('workspace-command-list'),option=document.getElementById('workspace-command-'+commandIndex);if(!list||!option)return;const outer=list.getBoundingClientRect(),inner=option.getBoundingClientRect();if(inner.bottom>outer.bottom)list.scrollTop+=inner.bottom-outer.bottom;else if(inner.top<outer.top)list.scrollTop-=outer.top-inner.top;},[commandsOpen,commandIndex]);
+  const commandIndex=activeCommand < commands.length ? activeCommand : -1;
+  useEffect(()=>{const compose=()=>{setExpanded(true);setFocused(true);setActiveCommand(-1);requestAnimationFrame(()=>input.current?.focus({preventScroll:true}));};window.addEventListener('cheesecool:compose',compose);return()=>window.removeEventListener('cheesecool:compose',compose);},[]);
+  useEffect(()=>{const key=(e:KeyboardEvent)=>{if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(document.querySelector('dialog[open],[aria-modal="true"]'))return;setExpanded(true);setFocused(true);setActiveCommand(-1);input.current?.focus()}};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key)},[]);
+  useEffect(()=>{if(!commandsOpen)return;const list=document.getElementById('workspace-command-list'),option=document.getElementById('workspace-command-'+commandIndex);if(!list)return;if(!option){list.scrollTop=0;return;}const outer=list.getBoundingClientRect(),inner=option.getBoundingClientRect();if(inner.bottom>outer.bottom)list.scrollTop+=inner.bottom-outer.bottom;else if(inner.top<outer.top)list.scrollTop-=outer.top-inner.top;},[commandsOpen,commandIndex]);
 
   useEffect(() => {
     const dismissCommands=()=>{
@@ -139,26 +139,41 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const matches=state.bookmarks?.length ?? 0;
   const message = pending ? (workspaceIntent(submitted.current).kind === 'save' ? '正在保存链接' : '正在寻找相关芝士')
     : error || (saved ? (state.duplicate ? '已在芝士库，已为你定位' : '已收藏，内容将在后台解析') : found ? (matches ? `${state.searchMode==='semantic'?'语义匹配':'找到'} ${matches} 条相关芝士${matches===60?'（最多显示 60 条）':''}` : '暂未找到相关芝士，试试其他关键词') : '');
+  const failedSearch = Boolean(error && state.kind === 'search' && submitted.current === value);
+  const previousResults = search?.kind === 'import' ? search.title : search?.query;
   const feedbackState = pending ? 'pending' : error ? 'error' : saved ? 'saved' : found ? 'matched' : 'idle';
 
   return <form ref={form} className="capture-form unified-input" data-state={feedbackState}
-    onKeyDownCapture={event=>{if(!commandsOpen||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();event.stopPropagation();setCommandNavigated(true);setActiveCommand((commandIndex+(event.key==='ArrowDown'?1:-1)+commands.length)%commands.length);}else if(event.key==='Enter'){event.preventDefault();event.stopPropagation();if(commandNavigated)chooseCommand(commands[commandIndex]);else submit();}else if(event.key==='Escape'){event.preventDefault();event.stopPropagation();setFocused(false);input.current?.blur();}}}
+    onKeyDownCapture={event=>{
+      if(event.target!==input.current||!commandsOpen||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;
+      const key=event.key;
+      if(!['ArrowDown','ArrowUp','Enter','Escape'].includes(key))return;
+      event.preventDefault();
+      event.stopPropagation();
+      if(key==='ArrowDown'||key==='ArrowUp'){
+        setActiveCommand(commandIndex<0 ? (key==='ArrowDown'?0:commands.length-1) :
+          (commandIndex+(key==='ArrowDown'?1:-1)+commands.length)%commands.length);
+      }else if(key==='Enter'){
+        if(commandIndex>=0)chooseCommand(commands[commandIndex]);else submit();
+      }else{setFocused(false);input.current?.blur();}
+    }}
     data-expanded={expanded} aria-busy={pending} aria-label="收藏或搜索芝士库"
     onPointerEnter={event => {
       if (event.pointerType === 'mouse') { setExpanded(true); }
     }}
-    onFocus={() => { setFocused(true); setExpanded(true); }}
+    onFocus={() => setExpanded(true)}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
     onSubmit={event => { event.preventDefault(); submit(); }}>
     <div className="capture-field">
       <span className="capture-link-icon">{pending?<AiSignal state="thinking" size={22}/>:value?<Icon name={intent === 'save' ? 'link' : 'search'} size={19}/>:<AiSignal state={focused?'listening':'idle'} size={22}/>}</span>
       <input ref={input} id="capture-url" name="url" aria-label="粘贴链接收藏，或输入文字搜索芝士库"
-        role="combobox" aria-autocomplete="list" aria-expanded={commandsOpen} aria-controls="workspace-command-list" aria-activedescendant={commandsOpen?'workspace-command-'+commandIndex:undefined}
+        onFocus={()=>{setFocused(true);setActiveCommand(-1);}}
+        role="combobox" aria-autocomplete="list" aria-expanded={commandsOpen} aria-controls="workspace-command-list" aria-activedescendant={commandsOpen&&commandIndex>=0?'workspace-command-'+commandIndex:undefined}
         aria-invalid={Boolean(error)} aria-describedby="capture-feedback"
         autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
         enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? '粘贴链接或搜索芝士' : '收藏或搜索芝士…'}
         required maxLength={8000} value={value}
-        onChange={event => { setValue(event.target.value);setFocused(true);setActiveCommand(0);setCommandNavigated(false); setShowResult(false); }}
+        onChange={event => { setValue(event.target.value);setFocused(true);setActiveCommand(-1); setShowResult(false); }}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229) {
             event.preventDefault();
@@ -184,11 +199,15 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         <Icon name="chevron" size={16}/>
       </button>
     </div>
-    {commandsOpen&&<div className="workspace-command-panel"><div className="workspace-command-list" id="workspace-command-list" role="listbox" aria-label="芝士、主题和快捷操作">{commands.map((command,index)=><div key={command.id}>{(index===0||commands[index-1].type!==command.type)&&<div className="workspace-command-group">{command.type==='bookmark'?'芝士':command.type==='topic'?'主题':'操作'}</div>}<div role="option" id={'workspace-command-'+index} aria-selected={index===commandIndex}><button type="button" tabIndex={-1} onPointerDown={e=>e.preventDefault()} onPointerMove={e=>{if(e.pointerType==='mouse')setActiveCommand(index)}} onClick={()=>chooseCommand(command)}><Icon name={command.type==='bookmark'?'link':command.type==='topic'?'search':'chevron'} size={17}/><span><strong>{command.label}</strong><small>{command.description}</small></span></button></div></div>)}</div><div className="workspace-command-footer">Enter 搜索 · ↑ ↓ 选择 · Esc 收起<span>⌘ / Ctrl K</span></div></div>}
+    {commandsOpen&&<div className="workspace-command-panel"><div className="workspace-command-list" id="workspace-command-list" role="listbox" aria-label="芝士、主题和快捷操作">{commands.map((command,index)=><div key={command.id}>{(index===0||commands[index-1].type!==command.type)&&<div className="workspace-command-group">{command.type==='bookmark'?'芝士':command.type==='topic'?'主题':'操作'}</div>}<div role="option" id={'workspace-command-'+index} aria-selected={index===commandIndex}><button type="button" tabIndex={-1} onPointerDown={e=>e.preventDefault()} onClick={()=>chooseCommand(command)}><Icon name={command.type==='bookmark'?'link':command.type==='topic'?'search':'chevron'} size={17}/><span><strong>{command.label}</strong><small>{command.description}</small></span></button></div></div>)}</div><div className="workspace-command-footer">Enter 搜索 · ↑ ↓ 选择 · Esc 收起<span>⌘ / Ctrl K</span></div></div>}
     <div className="capture-feedback" hidden={(!pending&&!!state.trashed)||!error&&(pending?workspaceIntent(submitted.current).kind==='save':saved)} data-visible={Boolean(message)} data-leaving={feedbackLeaving}>
       <span className={message ? 'capture-status' : undefined} data-phase={feedbackState}>
         {message && <AiSignal size={18} state={pending ? 'thinking' : error ? 'error' : saved ? 'done' : 'connected'}/>}
-        <span id="capture-feedback" role="status" key={feedbackState}>{message}</span>
+        <span id="capture-feedback" role="status" key={feedbackState}>
+          {message}
+          {failedSearch&&previousResults&&<span className="search-previous-results">仍显示「{previousResults}」的结果</span>}
+        </span>
+        {failedSearch&&<button className="search-retry" type="button" onClick={submit} aria-label="重试搜索">重试</button>}
         {pending && <span className="capture-elapsed" aria-hidden="true">{elapsed.toFixed(1)}s</span>}
       </span>
     </div>

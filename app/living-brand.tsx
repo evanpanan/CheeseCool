@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CheeseMark } from './icons';
-import { useReducedMotion } from './network/use-spatial-graph';
+import { useReducedMotion } from './use-reduced-motion';
 
 const phrases = ['把好东西都存起来。', 'Save the cool stuff.', '让灵感，连起来。'];
 

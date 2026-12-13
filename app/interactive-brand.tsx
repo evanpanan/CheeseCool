@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useReducedMotion } from './network/use-spatial-graph';
+import { useReducedMotion } from './use-reduced-motion';
 
 type Grain = { x: number; y: number; homeX: number; homeY: number; vx: number; vy: number; color: string };
 

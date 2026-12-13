@@ -37,6 +37,6 @@ export function BookmarkCard({row,trash,busy,editing,draft,onDraft,onEdit,onSave
    {detail.sources.map(source=><details key={source.id}><summary>{dateLabel(source.captured_at)} · {source.origin==='import'?'导入资料':source.origin==='legacy'?'历史提取文本':source.origin==='user'?'本人原件或提取文本':'网页存档'}{source.truncated?' · 已截断':''}</summary>{exportSourceUrl(source.source_url)&&<a href={exportSourceUrl(source.source_url)} target="_blank" rel="noopener noreferrer">打开来源</a>}<pre>{source.extracted_content}</pre></details>)}
    {detail.derivations.map(version=><div className="km-version" key={version.id}><strong>{version.origin==='legacy'?'历史整理结果（模型信息未记录）':`${version.origin==='import'?'导入版本 · ':''}${version.provider} · ${version.model}`}</strong><p>{dateLabel(version.created_at)}</p>{version.evidence.map((quote,i)=><blockquote key={i}>{quote}</blockquote>)}</div>)}</>}
   </section>}
-  {!trash&&<div className="km-item-links"><CopyAiButton scope={{kind:'items',ids:[row.id]}}/>{external&&<a href={external} target="_blank" rel="noopener noreferrer">打开原文 ↗</a>}</div>}
+  {!trash&&<div className="km-item-links"><CopyAiButton label="复制本条给 AI（含笔记与批注）" scope={{kind:'items',ids:[row.id]}}/>{external&&<a href={external} target="_blank" rel="noopener noreferrer">打开原文 ↗</a>}</div>}
  </article>;
 }

@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useReducedMotion } from '../use-reduced-motion';
 import { forceLink, forceManyBody } from 'd3-force';
 import { createNetworkPhysics, type PhysicsNode, type PhysicsLink } from '@/lib/network-physics';
 import { createProjection, depthForBookmark } from '@/lib/network-projection';
@@ -20,15 +21,6 @@ function textBounds(text: SVGTextElement, fallbackSize: number) {
     y: Number(text.getAttribute('y')) + Number(text.getAttribute('dy')) - fallbackSize,
     width, height: fallbackSize * 1.2,
   };
-}
-const motionQuery = '(prefers-reduced-motion: reduce)';
-const subscribeMotion = (callback: () => void) => {
-  const preference = window.matchMedia(motionQuery);
-  preference.addEventListener('change', callback);
-  return () => preference.removeEventListener('change', callback);
-};
-export function useReducedMotion() {
-  return useSyncExternalStore(subscribeMotion, () => window.matchMedia(motionQuery).matches, () => true);
 }
 
 export function useSpatialGraph(

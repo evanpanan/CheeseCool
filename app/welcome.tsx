@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Brand, CheeseMark } from './icons';
 import { AiSignal } from './ai-signal';
 import { ThemeSwitch } from './theme-switch';
+import { prefersReducedMotion, useReducedMotion } from './use-reduced-motion';
 import { AuthForm } from './auth/auth-form';
 import './welcome.css';
 export function WelcomeHeader({login=false}:{login?:boolean}) {
@@ -11,13 +12,22 @@ export function WelcomeHeader({login=false}:{login?:boolean}) {
 }
 const stages=[{title:'存下心动的瞬间',desc:'文章、视频、工具。一个链接，就能收藏。'},{title:'让 AI 帮你理清思路',desc:'提取摘要与主题，让每份收藏都有迹可循。'},{title:'看见灵感之间的联系',desc:'从一个想法出发，在芝士库里遇见更多可能。'}];
 export function ProductDemo({compact=false}:{compact?:boolean}) {
-  const [stage,setStage]=useState(0); const [playing,setPlaying]=useState(true);
+  const reducedMotion = useReducedMotion();
+  const [stage,setStage]=useState(0);
   const [selected,setSelected]=useState('AI Agent');
+  // A manual pause persists. Enabling reduced motion cancels any previous opt-in;
+  // Play still works on request, switching static slides without animations.
+  const [playOverride, setPlaying] = useState<boolean | null>(null);
+  const playing = playOverride ?? !reducedMotion;
+  useEffect(() => {
+    if (reducedMotion) setPlaying(previous => previous === true ? null : previous);
+  }, [reducedMotion]);
   useEffect(()=>{
-    if(!playing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const timer=setInterval(()=>setStage(value=>(value+1)%3),4200); return ()=>clearInterval(timer);
+    if(!playing) return;
+    const timer=setInterval(()=>setStage(value=>(value+1)%stages.length),4200);
+    return ()=>clearInterval(timer);
   },[playing]);
-  return <section className={`product-demo ${compact?'compact':''}`} aria-label="CheeseCool 产品演示">
+  return <section className={`product-demo ${compact?'compact':''}`} data-playing={playing} aria-label="CheeseCool 产品演示">
     <div className="demo-chrome"><span><AiSignal size={18} state={stage===0?'idle':stage===1?'thinking':'connected'}/>我的芝士库</span><button onClick={()=>setPlaying(!playing)} aria-label={playing?'暂停产品演示':'播放产品演示'}>{playing?'Ⅱ':'▷'}</button></div>
     <div className="demo-scene" data-stage={stage}>
       <div className="demo-grid"/>
@@ -33,7 +43,7 @@ export function ProductDemo({compact=false}:{compact?:boolean}) {
 }
 export function WelcomePage({demoHref='/login'}:{demoHref?:string}) {
   return <div className="welcome-page"><WelcomeHeader/><main className="welcome-main">
-    <section className="welcome-copy"><div className="welcome-eyebrow"><span/> 给每一个灵感，一个去处</div><h1>把好东西<br/>都<span>存起来。</span><svg viewBox="0 0 280 18" aria-hidden="true"><path d="M3 12Q140-4 276 9"/></svg></h1><p>别让喜欢，只停留在收藏。<br/>存下链接，让 AI 整理，让灵感彼此相连。</p><div className="welcome-cta"><Link className="welcome-primary" href="/login">开始我的芝士库</Link><a href="#how-it-works" onClick={e=>{e.preventDefault();document.getElementById('how-it-works')?.scrollIntoView({behavior:'smooth',block:'center'});}}>看看它如何工作 <span>↓</span></a></div><div className="welcome-benefits"><span>随手收藏</span><span>✦ 智能整理</span><span>⌘ 发现关联</span></div></section>
+    <section className="welcome-copy"><div className="welcome-eyebrow"><span/> 给每一个灵感，一个去处</div><h1>把好东西<br/>都<span>存起来。</span><svg viewBox="0 0 280 18" aria-hidden="true"><path d="M3 12Q140-4 276 9"/></svg></h1><p>别让喜欢，只停留在收藏。<br/>存下链接，让 AI 整理，让灵感彼此相连。</p><div className="welcome-cta"><Link className="welcome-primary" href="/login">开始我的芝士库</Link><a href="#how-it-works" onClick={e=>{e.preventDefault();document.getElementById('how-it-works')?.scrollIntoView({behavior:prefersReducedMotion()?'instant':'smooth',block:'center'});}}>看看它如何工作 <span>↓</span></a></div><div className="welcome-benefits"><span>随手收藏</span><span>✦ 智能整理</span><span>⌘ 发现关联</span></div></section>
     <div id="how-it-works" className="welcome-showcase"><div className="showcase-label">从一个链接，到一整个灵感世界 <span>INTERACTIVE DEMO</span></div><ProductDemo/>{demoHref!='/login' && <Link className="demo-enter" href={demoHref}>直接探索演示芝士库</Link>}</div>
     </main><footer className="welcome-footer"><span>为好奇心留一点空间。</span><span>CheeseCool · 把好东西都存起来</span></footer></div>;
 }

@@ -87,6 +87,7 @@ test('content tools stay visible above the original action and preserve selectio
   const camera=w.eval('[scale,ox,oy].join()'),id=w.eval('selected.id'),tools=w.document.querySelector<HTMLElement>('.detail-tools')!;
   assert.equal(w.document.querySelector('[data-more]'),null);assert.equal(w.document.querySelector('[role=menu]'),null);assert.equal(tools.getAttribute('role'),'group');assert.equal(tools.hidden,false);assert(tools.nextElementSibling?.classList.contains('detail-actions'));
   for(const selector of ['[data-copy-ai]','[data-read-source]','[data-copy-source]','[data-video-transcript]','[data-source-retry]']){const button=tools.querySelector<HTMLButtonElement>(selector)!;assert(button,selector);assert(!button.hidden);assert.equal(button.getAttribute('role'),null);assert(button.getAttribute('aria-label'));assert.equal(button.title,button.getAttribute('aria-label'));assert(button.querySelector('.detail-tool-label')?.textContent?.trim());assert(button.querySelector('svg'));}
+  assert.match(w.document.querySelector('.detail-copy-scope')!.textContent!,/含笔记与批注/);
   tools.querySelector<HTMLButtonElement>('[data-copy-ai]')!.click();assert(messages.some(m=>m.type==='cheesecool:export'&&m.id===id));
   w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:export-close',id}}));assert.equal(w.document.activeElement,tools.querySelector('[data-copy-ai]'));
   tools.querySelector<HTMLButtonElement>('[data-copy-source]')!.click();assert(messages.some(m=>m.type==='cheesecool:copy-source'&&m.id===id));
@@ -97,13 +98,13 @@ test('content tools stay visible above the original action and preserve selectio
   assert.equal(w.eval('selected.id'),id);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}}
 });
-test('mobile sheets use gestures without close or detent buttons while desktop retains closing and continuous reading',()=>{
+test('mobile and desktop offer a close button without changing continuous reading or sheet gestures',()=>{
  for(const width of [390,1280]){const{dom,w,errors}=fixture(true,width);try{
   const raw='完整的正文内容，不应被拆成多个翻页。'.repeat(80);(w as any).__text=raw;w.eval('payload.nodes[0].ai_summary=__text;show(nodes[0])');assert.equal(w.document.querySelector('.detail-page-text')!.textContent!.replace(/\s/gu,''),raw.replace(/\s/gu,''));assert(w.document.querySelector<HTMLButtonElement>('[data-page="1"]')!.hidden);
   const panel=w.document.querySelector<HTMLElement>('.panel')!;
   assert.equal(panel.querySelector('[data-sheet-expand]'),null);
-  if(width===390){assert.equal(panel.querySelector('[data-close]'),null);w.eval('setSheetDetent("reading");renderPanel()');assert.equal(panel.querySelector('[data-close]'),null);assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(!/展开阅读|收起详情/.test(panel.textContent!));assert(panel.querySelector('[data-share-neighborhood]'));assert(panel.querySelector('[data-edit-title]'));}
-  else{panel.querySelector<HTMLButtonElement>('[data-close]')!.click();assert.equal(panel.hidden,true);}
+  if(width===390){assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));w.eval('setSheetDetent("reading");renderPanel()');assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(!/展开阅读|收起详情/.test(panel.textContent!));assert(panel.querySelector('[data-share-neighborhood]'));assert(panel.querySelector('[data-edit-title]'));}
+  panel.querySelector<HTMLButtonElement>('[data-close]')!.click();assert.equal(panel.hidden,true);
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}}
 });
@@ -136,7 +137,7 @@ test('mobile sheet continuously resizes with the finger and a pause cancels flic
  assert.deepEqual(errors,[]);
  }finally{dom.window.close();}});
 
-test('mobile-only detail controls stay absent on public shares and restore after a desktop resize',()=>{for(const width of[320,390,650]){const{dom,w,errors}=fixture(true,width);try{w.eval('payload.readOnly=true;show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!;assert.equal(panel.querySelector('[data-close]'),null);assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(panel.querySelector('[data-share-neighborhood]'));w.eval('setSheetDetent("reading");renderPanel()');assert.equal(panel.querySelector('[data-close]'),null);w.eval('w=1024;renderPanel()');assert(panel.querySelector('[data-close]'));w.eval('w=390;renderPanel()');assert.equal(panel.querySelector('[data-close]'),null);assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert.deepEqual(errors,[]);}finally{dom.window.close();}}});
+test('public share detail keeps a visible close button on narrow and wide screens',()=>{for(const width of[320,390,650]){const{dom,w,errors}=fixture(true,width);try{w.eval('payload.readOnly=true;show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!;assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(panel.querySelector('[data-share-neighborhood]'));w.eval('setSheetDetent("reading");renderPanel()');assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));w.eval('w=1024;renderPanel()');assert(panel.querySelector('[data-close]'));w.eval('w=390;renderPanel()');assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert.deepEqual(errors,[]);}finally{dom.window.close();}}});
 
 
 test('desktop detail tabs switch on mouse hover without selecting nodes, moving the camera or repeatedly replacing the active view',()=>{
