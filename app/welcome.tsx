@@ -5,6 +5,7 @@ import { Brand, CheeseMark } from './icons';
 import { AiSignal } from './ai-signal';
 import { ThemeSwitch } from './theme-switch';
 import { AuthForm } from './auth/auth-form';
+import { WelcomeFilm } from './welcome-film';
 import './welcome.css';
 export function WelcomeHeader({login=false}:{login?:boolean}) {
   return <header className="welcome-header"><Link href="/" aria-label="CheeseCool 首页"><Brand/></Link><nav><ThemeSwitch/><Link className="welcome-nav-link" href={login?'/':'/login'}>{login?'返回首页':'登录'}</Link></nav></header>;
@@ -32,10 +33,38 @@ export function ProductDemo({compact=false}:{compact?:boolean}) {
   </section>;
 }
 export function WelcomePage({demoHref='/login'}:{demoHref?:string}) {
-  return <div className="welcome-page"><WelcomeHeader/><main className="welcome-main">
-    <section className="welcome-copy"><div className="welcome-eyebrow"><span/> 给每一个灵感，一个去处</div><h1>把好东西<br/>都<span>存起来。</span><svg viewBox="0 0 280 18" aria-hidden="true"><path d="M3 12Q140-4 276 9"/></svg></h1><p>别让喜欢，只停留在收藏。<br/>存下链接，让 AI 整理，让灵感彼此相连。</p><div className="welcome-cta"><Link className="welcome-primary" href="/login">开始我的芝士库</Link><a href="#how-it-works" onClick={e=>{e.preventDefault();document.getElementById('how-it-works')?.scrollIntoView({behavior:'smooth',block:'center'});}}>看看它如何工作 <span>↓</span></a></div><div className="welcome-benefits"><span>随手收藏</span><span>✦ 智能整理</span><span>⌘ 发现关联</span></div></section>
-    <div id="how-it-works" className="welcome-showcase"><div className="showcase-label">从一个链接，到一整个灵感世界 <span>INTERACTIVE DEMO</span></div><ProductDemo/>{demoHref!='/login' && <Link className="demo-enter" href={demoHref}>直接探索演示芝士库</Link>}</div>
-    </main><footer className="welcome-footer"><span>为好奇心留一点空间。</span><span>CheeseCool · 把好东西都存起来</span></footer></div>;
+  const [showcase, setShowcase] = useState<'film' | 'demo' | 'fallback'>('film');
+  const film = showcase === 'film';
+  return <div className="welcome-page">
+    <WelcomeHeader/>
+    <main className="welcome-main">
+      <section className="welcome-copy">
+        <div className="welcome-eyebrow"><span/>你的 AI 知识库</div>
+        <h1>把收藏<br/>连成<span>星群<svg viewBox="0 0 280 18" aria-hidden="true"><path d="M4 13Q140-4 276 9"/></svg></span>。</h1>
+        <p>收藏网页、视频和笔记，让 AI 自动整理。<br/>向收藏提问，用一个链接分享整片星群。</p>
+        <div className="welcome-cta">
+          <Link className="welcome-primary" href="/login">开始我的芝士库
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+          </Link>
+          {showcase !== 'fallback' && <button className="welcome-swap" aria-controls="how-it-works"
+            onClick={() => setShowcase(film ? 'demo' : 'film')}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {film ? <path d="M5 5l5.5 15 2-6 6-2zM4 1v1m-3 2h1m6-1 1-1M3 8l-1 1m11 5 6 6"/> : <><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l5.5-3.5z"/></>}
+            </svg>
+            {film ? '互动演示' : '观看宣传片'}
+          </button>}
+        </div>
+      </section>
+      <div id="how-it-works" className="welcome-showcase">
+        {film ? <WelcomeFilm onError={() => setShowcase('fallback')}/> : <ProductDemo/>}
+        {demoHref!='/login' && <Link className="demo-enter" href={demoHref}>直接探索演示芝士库</Link>}
+      </div>
+    </main>
+    <footer className="welcome-footer">
+      <span>CheeseCool · 为好奇心留一点空间。</span>
+      <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener noreferrer">月球贴图 · NASA’s Scientific Visualization Studio</a>
+    </footer>
+  </div>;
 }
 export function AuthPage({callbackError=false}:{callbackError?:boolean}) {
   return <div className="welcome-page auth-page"><WelcomeHeader login/><main className="auth-layout"><section className="auth-card" aria-label="登录芝士库"><AuthForm callbackError={callbackError}/></section></main></div>;

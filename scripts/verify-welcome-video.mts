@@ -1,0 +1,117 @@
+// Run against a local Next.js server with a Chromium build supporting H.264.
+// BASE_URL=http://127.0.0.1:3341 node --import tsx scripts/verify-welcome-video.mts
+import assert from 'node:assert/strict';
+import puppeteer from 'puppeteer-core';
+
+const base = process.env.BASE_URL || 'http://127.0.0.1:3341';
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME_PATH || '/usr/bin/chromium',
+  headless: true,
+  args: ['--no-sandbox']
+});
+const film = 'video.welcome-film-video';
+const play = 'button[aria-label="播放宣传片"]';
+const pause = 'button[aria-label="暂停宣传片"]';
+const login = 'a[href="/login"]';
+
+try {
+  for (const width of [1280, 390, 320]) {
+    const page = await browser.newPage();
+    const reduced = width === 320;
+    await page.setViewport({width, height: 844, isMobile: width < 720});
+    await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference'}]);
+    await page.goto(base, {waitUntil: 'networkidle2'});
+    await page.waitForSelector(film, {visible: true});
+    await page.$eval(film, el => el.scrollIntoView({block: 'center'}));
+    const layout = await page.$eval(film, el => {
+      const video = el as HTMLVideoElement;
+      const rect = video.getBoundingClientRect();
+      return {
+        valid: video.muted && video.playsInline && video.loop && !video.controls && !!video.poster,
+        fits: rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth,
+        ratio: rect.width / rect.height
+      };
+    });
+    assert(layout.valid && layout.fits && Math.abs(layout.ratio - 16 / 9) < 0.02, JSON.stringify(layout));
+    assert(await page.$('.welcome-header ' + login));
+    assert(await page.$('main ' + login));
+    if (reduced) {
+      assert(await page.$eval(film, el => (el as HTMLVideoElement).paused), 'Reduced motion should keep the poster still');
+      await page.click(play);
+    }
+    await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2);
+    await page.click(pause);
+    await page.waitForSelector(play, {visible: true});
+    const pausedAt = await page.$eval(film, el => (el as HTMLVideoElement).currentTime);
+    await page.setViewport({width, height: 800, isMobile: width < 720});
+    await page.waitForNetworkIdle();
+    assert(await page.$eval(film, (el, at) => {
+      const v = el as HTMLVideoElement;
+      return v.paused && Math.abs(v.currentTime - at) < 0.05;
+    }, pausedAt), 'Explicit pause should survive a resize');
+    await page.click(play);
+    await page.waitForFunction(at => (document.querySelector('video')?.currentTime ?? 0) > at + 0.1, {}, pausedAt);
+    if (width === 1280) {
+      await page.click('button[aria-label="打开配乐"]');
+      await page.waitForFunction(() => document.querySelector('video')?.muted === false);
+      await page.click('button[aria-label="静音"]');
+      await page.waitForFunction(() => document.querySelector('video')?.muted === true);
+      await page.click('button[aria-label="全屏观看"]');
+      await page.waitForSelector('button[aria-label="退出全屏"]');
+      await page.waitForFunction(() => {
+        const frame = document.querySelector('.welcome-film')!.getBoundingClientRect();
+        return frame.width === innerWidth && frame.height === innerHeight;
+      });
+      await page.click('button[aria-label="退出全屏"]');
+      await page.waitForSelector('button[aria-label="全屏观看"]');
+      await page.click('.welcome-swap');
+      await page.waitForSelector('.product-demo');
+      assert.equal(await page.$(film), null);
+      await page.click('.welcome-swap');
+      await page.waitForSelector(film);
+      console.log('PASS soundtrack, fullscreen and interactive demo');
+    }
+    await page.goto(new URL('/login', base).href);
+    await page.waitForSelector('.auth-card');
+    assert.equal(await page.$(film), null);
+    await page.close();
+    console.log('PASS', width, 'px · layout, playback, pause, resume, login', reduced ? '· reduced motion' : '');
+  }
+
+  const saver = await browser.newPage();
+  await saver.setCacheEnabled(false);
+  await saver.evaluateOnNewDocument(() => {
+    Object.defineProperty(navigator, 'connection', {value: {saveData: true}});
+  });
+  let filmRequests = 0;
+  saver.on('request', req => { if (req.resourceType() === 'media') filmRequests++; });
+  await saver.goto(base, {waitUntil: 'networkidle0'});
+  assert.equal(filmRequests, 0, 'Data saving should load only the poster');
+  await saver.click(play);
+  await saver.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2);
+  assert(filmRequests > 0);
+  await saver.evaluate(() => {
+    Object.defineProperty(document, 'fullscreenEnabled', {value: false});
+  });
+  await saver.click('button[aria-label="全屏观看"]');
+  await saver.waitForSelector('button[aria-label="退出全屏"]');
+  await saver.keyboard.press('Escape');
+  await saver.waitForSelector('button[aria-label="全屏观看"]');
+  await saver.close();
+  console.log('PASS data saver · MP4 fetched only after explicit play');
+
+  const page = await browser.newPage();
+  await page.setCacheEnabled(false);
+  await page.setRequestInterception(true);
+  page.on('request', req => {
+    if (new URL(req.url()).pathname === '/cheesecool-universe-v3.mp4') void req.abort();
+    else void req.continue();
+  });
+  await page.goto(base);
+  await page.waitForSelector('.product-demo', {visible: true});
+  assert.equal(await page.$(film), null);
+  assert(await page.$(login));
+  console.log('PASS video network failure · product demo and login remain available');
+} finally {
+  await browser.close();
+}
