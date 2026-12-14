@@ -48,17 +48,34 @@ try {
     assert(await page.$('main ' + login));
     assert.equal(await page.$('.welcome-swap,.product-demo'), null);
     await controls(touch);
+    const lineDelays = await page.$$eval('.welcome-copy h1>span', lines =>
+      lines.map(line => parseFloat(getComputedStyle(line).animationDelay)));
+    if (reduced) assert.deepEqual(lineDelays, [0, 0]);
+    else assert(lineDelays[1] > lineDelays[0], 'Headline arrives one line at a time');
     if (!reduced) {
       await page.waitForSelector('.welcome-film[data-playing=true]');
       assert((await skyState()).running > 1, 'Light theme has an animated sky');
     }
     if (!touch) {
+      await page.hover('.welcome-copy h1');
+      assert.equal(await page.$eval('.welcome-replay', trail => getComputedStyle(trail).animationName), 'cross-arc');
       await page.hover(film);
       await controls(true);
       await page.mouse.move(440, 390);
       await controls(false);
       await page.waitForSelector('.welcome-cloud[data-active]');
       await page.waitForSelector('.welcome-sky i[style*="--dx"]');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.welcome-cloud')!, '::after').opacity === '1');
+      assert(await page.$eval('.welcome-cloud', cloud => {
+        const lens = getComputedStyle(cloud, '::after');
+        const matrix = new DOMMatrix(lens.transform);
+        return !getComputedStyle(cloud, '::before').backgroundImage.includes('radial-gradient')
+          && Math.hypot(matrix.a, matrix.b) < 1 && matrix.b !== 0;
+      }), 'The pointer bends the nebula inward without adding a spotlight');
+      assert(await page.$$eval('.welcome-sky i[style*="--dx"]', stars => stars.every(star => {
+        const matrix = new DOMMatrix(getComputedStyle(star, '::before').transform);
+        return matrix.a === 1 && matrix.d === 1;
+      })), 'Gravity moves stars without enlarging them');
       await page.focus('.welcome-primary');
       await page.keyboard.press('Tab');
       await controls(true);
@@ -111,6 +128,7 @@ try {
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
       await page.waitForSelector('.welcome-cloud[data-active]', {hidden:true});
       assert.equal((await skyState()).total, 0);
+      assert.equal(await page.$eval('.welcome-copy', el => el.getAnimations({subtree:true}).length), 0);
       console.log('PASS pointer field, controls, soundtrack, fullscreen and live motion preferences');
     }
     await page.click('.welcome-header .appearance-switch');

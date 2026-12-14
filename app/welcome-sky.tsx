@@ -23,7 +23,7 @@ export function WelcomeSky() {
     let frame = 0, x = 0, y = 0;
     const affected = new Set<HTMLElement>();
     function release(point: HTMLElement) {
-      for (const key of ['--dx', '--dy', '--gain']) point.style.removeProperty(key);
+      for (const key of ['--dx', '--dy']) point.style.removeProperty(key);
       affected.delete(point);
     }
     function reset() {
@@ -48,10 +48,14 @@ export function WelcomeSky() {
           if (affected.has(point)) release(point);
           return;
         }
+        // Shorten and rotate the radius without magnifying the star.
         const force = falloff * falloff;
-        point.style.setProperty('--dx', dx * force + 'px');
-        point.style.setProperty('--dy', dy * force + 'px');
-        point.style.setProperty('--gain', String(1 + force * 1.6));
+        const radius = 1 - .85 * force;
+        const angle = .58 * force;
+        const inward = 1 - radius * Math.cos(angle);
+        const twist = radius * Math.sin(angle);
+        point.style.setProperty('--dx', dx * inward + dy * twist + 'px');
+        point.style.setProperty('--dy', dy * inward - dx * twist + 'px');
         affected.add(point);
       });
     }

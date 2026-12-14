@@ -12,6 +12,14 @@ export function WelcomeHeader({login=false}:{login?:boolean}) {
   return <header className="welcome-header"><Link href="/" aria-label="CheeseCool 首页"><Brand/></Link><nav><ThemeSwitch/><Link className="app-action welcome-nav-link" href={login?'/':'/login'}>{login?'返回首页':'登录'}</Link></nav></header>;
 }
 
+function StarTrail({className}: {className: string}) {
+  return <g className={className}>
+    <circle cx="-36" cy="2" r="3"/>
+    <circle cx="-19" cy="1" r="5"/>
+    <path d="M0 -17Q2 -2 15 0Q2 2 0 17Q-2 2 -15 0Q-2 -2 0 -17Z"/>
+  </g>;
+}
+
 export function WelcomePage() {
   const [failed, setFailed] = useState(false);
   return <div className="welcome-page">
@@ -20,7 +28,14 @@ export function WelcomePage() {
     <main className="welcome-main">
       <section className="welcome-copy">
         <div className="welcome-eyebrow"><span/>你的 AI 知识库</div>
-        <h1>把收藏<br/>连成<span>星群<svg viewBox="0 0 280 18" aria-hidden="true"><path d="M4 13Q140-4 276 9"/></svg></span>。</h1>
+        <h1>
+          <span>把收藏</span>
+          <span>连成<span className="welcome-keyword">星群<svg viewBox="0 0 280 18" aria-hidden="true">
+            <path className="welcome-arc" pathLength="1" d="M4 13Q140-4 276 9"/>
+            <StarTrail className="welcome-arrival"/>
+            <StarTrail className="welcome-replay"/>
+          </svg></span>。</span>
+        </h1>
         <p>收藏网页、视频和笔记，让 AI 自动整理。<br/>向收藏提问，用一个链接分享整片星群。</p>
         <div className="welcome-cta">
           <Link className="app-action welcome-primary" data-emphasis="accent" href="/login">

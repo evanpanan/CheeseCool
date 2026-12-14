@@ -11,13 +11,46 @@
  display:grid;grid-template-columns:minmax(310px,2fr) minmax(0,3fr);flex:1;align-items:center;
  gap:clamp(32px,4vw,64px);padding-block:44px 56px
 }
-.welcome-copy,.auth-card{animation:welcome-enter .6s ease-out both}
+.auth-card{animation:welcome-enter .6s ease-out both}
 .welcome-eyebrow,.welcome-cta{display:flex;align-items:center}
 .welcome-eyebrow{gap:12px;color:var(--ui-body);font-size:13px;letter-spacing:.1em}
 .welcome-eyebrow>span{width:8px;height:8px;border-radius:50%;background:var(--ui-accent)}
 .welcome-copy h1{font-size:clamp(46px,5.85vw,80px);line-height:1.18;letter-spacing:-.035em;font-weight:650;margin:24px 0 30px}
-.welcome-copy h1>span{position:relative;white-space:nowrap}
-.welcome-copy h1 svg{position:absolute;left:0;bottom:-.085em;width:100%;fill:none;stroke:var(--ui-accent);stroke-width:7;stroke-linecap:round}
+.welcome-copy h1>span{display:block;white-space:nowrap}
+.welcome-keyword{position:relative}
+.welcome-keyword svg{
+  position:absolute;left:0;bottom:-.085em;width:100%;overflow:visible;
+  fill:var(--ui-accent);pointer-events:none;
+}
+.welcome-arc{fill:none;stroke:var(--ui-accent);stroke-width:7;stroke-linecap:round}
+.welcome-keyword g{opacity:0}
+
+@media(prefers-reduced-motion:no-preference){
+  .welcome-eyebrow,.welcome-copy>p,.welcome-cta{animation:welcome-enter .46s ease-out backwards}
+  .welcome-copy h1>span{animation:headline-rise .58s cubic-bezier(.2,.8,.25,1) .06s backwards}
+  .welcome-copy h1>span+span{animation-delay:.18s}
+  .welcome-copy>p{animation-delay:.31s}
+  .welcome-cta{animation-delay:.41s}
+  .welcome-cta:focus-within{animation:none}
+  .welcome-arc{stroke-dasharray:1;animation:trace-arc .58s ease-in-out .43s backwards}
+  .welcome-arrival{animation:cross-arc .58s ease-in-out .43s}
+  .welcome-primary svg{transition:transform .2s ease-out}
+  .welcome-primary:focus-visible svg{transform:translateX(3px)}
+  @media not (pointer:coarse){
+    .welcome-copy h1:hover .welcome-replay{animation:cross-arc .7s ease-in-out}
+    .welcome-primary:hover svg{transform:translateX(3px)}
+  }
+}
+@keyframes headline-rise{
+  from{opacity:0;transform:translateY(.4em);clip-path:inset(-10% -10% 35%)}
+  to{opacity:1;transform:translateY(0);clip-path:inset(-10% -10% -20%)}
+}
+@keyframes trace-arc{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes cross-arc{
+  0%{transform:translate(4px,13px) scale(.3);opacity:0;animation-timing-function:ease-in}
+  50%{transform:translate(140px,3.5px);opacity:1;animation-timing-function:ease-out}
+  100%{transform:translate(276px,9px) scale(.45);opacity:0}
+}
 .welcome-copy>p{font-size:17px;line-height:1.9;color:var(--ui-body)}
 .welcome-cta{margin-top:32px}
 .welcome-cta .app-action,.auth-card .oauth-button{min-height:48px;font-size:15px}
@@ -74,19 +107,21 @@ html[data-theme=dark] .welcome-page:not(.auth-page){
   --sky-shade:linear-gradient(110deg,#090502bf,#0f0a035e 60%,#0c081377);
   --star:#445698;
   --sun:#bd751c;
-  --glow:#4f55aa55;
 }
 html[data-theme=dark] .welcome-sky{
   --star:#c9deff;
   --sun:#ffe6ae;
-  --glow:#98baff30;
   --sky-shade:
     linear-gradient(90deg,#050714dc,#060713a0 56%,#07061377),
     linear-gradient(#03041085,transparent 38%,transparent 65%,#040510a6);
 }
 .welcome-cloud{
   position:absolute;inset:0;
-  background:var(--sky-shade),url(/cheesecool-nebula.webp) center / cover no-repeat;
+  background:url(/cheesecool-nebula.webp) center / cover no-repeat;
+}
+/* Keep the lighting fixed over both the original and deflected starlight. */
+.welcome-cloud::before{
+  content:"";position:absolute;inset:0;z-index:1;background:var(--sky-shade);
 }
 @media(prefers-reduced-motion:no-preference){
   .welcome-cloud{animation:sky-drift 24s ease-in-out -9s infinite alternate}
@@ -98,7 +133,7 @@ html[data-theme=dark] .welcome-sky{
   .welcome-sky i::before{
     content:"";position:absolute;inset:0;border-radius:50%;
     background:currentColor;box-shadow:0 0 6px currentColor;
-    transform:translate(var(--dx,0px),var(--dy,0px)) scale(var(--gain,1));
+    transform:translate(var(--dx,0px),var(--dy,0px));
     transition:transform .38s ease-out;
   }
   .welcome-sky i:nth-child(3n){color:var(--sun)}
@@ -142,19 +177,20 @@ html[data-theme=light] .welcome-cloud{
   filter:invert(1) hue-rotate(180deg);
 }
 @media(prefers-reduced-motion:no-preference){
-  .welcome-cloud::after{
-    content:"";position:absolute;inset:0;background:inherit;
-    transform-origin:var(--x) var(--y);transform:scale(1.28);
-    mask-image:radial-gradient(circle 175px at var(--x) var(--y),black 18%,transparent);
-    opacity:0;transition:opacity .35s;
+  @supports (mask-composite:intersect){
+    .welcome-cloud::after{
+      content:"";position:absolute;inset:0;background:inherit;
+      transform-origin:var(--x) var(--y);transform:rotate(11deg) scale(.78);
+      /* Soften the source boundaries when the lens crosses a viewport edge. */
+      mask-image:
+        radial-gradient(circle 230px at var(--x) var(--y),black 14%,transparent),
+        linear-gradient(to right,transparent,black 60px,black calc(100% - 60px),transparent),
+        linear-gradient(transparent,black 60px,black calc(100% - 60px),transparent);
+      mask-composite:intersect;
+      opacity:0;transition:opacity .35s;
+    }
+    .welcome-cloud[data-active]::after{opacity:1}
   }
-  .welcome-cloud::before{
-    content:"";position:absolute;left:var(--x);top:var(--y);width:340px;height:340px;
-    transform:translate(-50%,-50%);z-index:1;
-    background:radial-gradient(closest-side,var(--glow),transparent);
-    opacity:0;transition:opacity .35s;
-  }
-  .welcome-cloud[data-active]::after,.welcome-cloud[data-active]::before{opacity:1}
 }
 /* Feather only the picture. Keep controls and fullscreen playback crisp. */
 @supports (mask-composite:intersect){
