@@ -16,9 +16,20 @@ test('plain Enter submits a search, explicit arrow selection opens one bookmark,
   await wait(()=>input.getAttribute('aria-activedescendant')==='workspace-command-0');
   key('ArrowUp');await new Promise(r=>setTimeout(r,10));key('ArrowDown');await new Promise(r=>setTimeout(r,10));key('Enter');await wait(()=>w.__located.length===1);assert.equal(w.__located[0],'one');assert.equal(w.__submitted.length,1);assert.equal(input.value,'马斯');
   await type('旧搜索');key('Enter');await wait(()=>w.__results.length===2);
-  w.__failSearch=true;await type('新搜索');key('Enter');await wait(()=>!!w.document.querySelector('.search-retry'));
-  assert.equal(input.value,'新搜索');assert.match(w.document.querySelector('#capture-feedback').textContent,/仍显示「旧搜索」/);
-  w.__failSearch=false;w.document.querySelector('.search-retry').click();await wait(()=>w.__results.length===3);
+  const retryObserver = new w.MutationObserver(() => {
+    const retry = w.document.querySelector('.search-retry');
+    if (!retry) return;
+    retryObserver.disconnect();
+    w.__previousFeedback = w.document.querySelector('#capture-feedback').textContent;
+    w.__failedQuery = input.value;
+    w.__failSearch = false;
+    retry.click();
+    retry.click(); // A second click in the same tick must not duplicate the request.
+  });
+  retryObserver.observe(w.document.querySelector('form'), {childList:true,subtree:true});
+  w.__failSearch=true;await type('新搜索');key('Enter');await wait(()=>w.__results.length===3);
+  assert.equal(w.__failedQuery,'新搜索');assert.match(w.__previousFeedback,/仍显示「旧搜索」/);
+  assert.deepEqual([...w.__submitted],['马斯克','旧搜索','新搜索','新搜索']);
   assert.equal(w.__results[2].query,'新搜索');assert.equal(w.document.querySelector('.search-retry'),null);
   assert.deepEqual(errors,[]);
  }finally{w.__unmount?.();w.close();}

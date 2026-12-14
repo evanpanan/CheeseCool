@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useEffect,useMemo, useRef, useState } from 'react';
+import { startTransition, useActionState, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {useRouter} from 'next/navigation';
 import {workspaceCommands,type WorkspaceCommand} from '@/lib/workspace-commands';
 import {toggleAppearance} from './theme-switch';
@@ -76,8 +76,12 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
     return () => window.clearInterval(timer);
   }, [pending]);
 
+  // The retry button must be usable as soon as the error is displayed.
+  useLayoutEffect(() => {
+    if (!pending) inFlight.current = false;
+  }, [pending, state]);
+
   useEffect(() => {
-    inFlight.current = false;
     if(state.kind==='save'&&(state.ok||state.error)&&captureToken.current){window.dispatchEvent(new CustomEvent('cheesecool:capture',{detail:{token:captureToken.current,phase:'result',id:state.id,trashed:state.trashed,duplicate:state.duplicate,error:state.error}}));captureToken.current='';}
     if (!state.ok || (state.kind === 'search' && discardSearch.current)) return;
     if (state.kind === 'save') {setValue(current => current === submitted.current ? '' : current);setFocused(false);input.current?.blur();}
