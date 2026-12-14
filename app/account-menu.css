@@ -6,7 +6,9 @@
 }
 .account-panel-content{padding:12px}
 .account-panel-header{padding:0 0 12px 8px;margin:0;min-height:48px}
-.account-panel-header h2{font-size:15px;font-weight:550;margin:0;outline:none}
+.account-panel-header h2{font-size:15px;font-weight:550;margin:0}
+/* Keep the dialog title as the initial reading position, not an interactive focus ring. */
+html[data-theme] .account-panel-header [data-account-heading]:focus{outline:none}
 .account-panel-header .icon-button{flex:none;width:40px;height:40px;border-radius:50%}
 .account-panel-header .icon-button:hover{background:var(--muted-surface)}
 .account-identity{display:flex;align-items:center;gap:13px;padding:12px 8px 22px;min-width:0}
