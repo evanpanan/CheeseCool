@@ -117,11 +117,7 @@ html[data-theme=dark] .welcome-sky{
 }
 .welcome-cloud{
   position:absolute;inset:0;
-  background:url(/cheesecool-nebula.webp) center / cover no-repeat;
-}
-/* Keep the lighting fixed over both the original and deflected starlight. */
-.welcome-cloud::before{
-  content:"";position:absolute;inset:0;z-index:1;background:var(--sky-shade);
+  background:var(--sky-shade),url(/cheesecool-nebula.webp) center / cover no-repeat;
 }
 @media(prefers-reduced-motion:no-preference){
   .welcome-cloud{animation:sky-drift 24s ease-in-out -9s infinite alternate}
@@ -175,22 +171,6 @@ html[data-theme=dark] .welcome-page:not(.auth-page) .welcome-nav-link:hover{
 html[data-theme=light] .welcome-cloud{
   /* Turn only the distant nebula into daylight, preserving the film’s colors. */
   filter:invert(1) hue-rotate(180deg);
-}
-@media(prefers-reduced-motion:no-preference){
-  @supports (mask-composite:intersect){
-    .welcome-cloud::after{
-      content:"";position:absolute;inset:0;background:inherit;
-      transform-origin:var(--x) var(--y);transform:rotate(11deg) scale(.78);
-      /* Soften the source boundaries when the lens crosses a viewport edge. */
-      mask-image:
-        radial-gradient(circle 230px at var(--x) var(--y),black 14%,transparent),
-        linear-gradient(to right,transparent,black 60px,black calc(100% - 60px),transparent),
-        linear-gradient(transparent,black 60px,black calc(100% - 60px),transparent);
-      mask-composite:intersect;
-      opacity:0;transition:opacity .35s;
-    }
-    .welcome-cloud[data-active]::after{opacity:1}
-  }
 }
 /* Feather only the picture. Keep controls and fullscreen playback crisp. */
 @supports (mask-composite:intersect){

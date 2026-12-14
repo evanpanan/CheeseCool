@@ -17,7 +17,6 @@ export function WelcomeSky() {
   useEffect(() => {
     const sky = skyRef.current!;
     const page = sky.parentElement!;
-    const cloud = sky.querySelector<HTMLElement>('.welcome-cloud')!;
     const points = Array.from(sky.querySelectorAll('i'));
     const enabled = matchMedia('(prefers-reduced-motion:no-preference)');
     let frame = 0, x = 0, y = 0;
@@ -29,33 +28,23 @@ export function WelcomeSky() {
     function reset() {
       cancelAnimationFrame(frame);
       frame = 0;
-      delete cloud.dataset.active;
       affected.forEach(release);
     }
     function paint() {
       frame = 0;
-      // Measure the drifting anchors, then bend only their painted dots.
-      const bounds = cloud.getBoundingClientRect();
+      // Read the drifting anchors before updating the dots, so the offsets never feed back.
       const positions = points.map(point => point.getBoundingClientRect());
-      cloud.style.setProperty('--x', (x - bounds.left) / bounds.width * 100 + '%');
-      cloud.style.setProperty('--y', (y - bounds.top) / bounds.height * 100 + '%');
-      cloud.dataset.active = '';
       positions.forEach(({left, top, width}, i) => {
-        const dx = x - left, dy = y - top;
-        const falloff = 1 - Math.hypot(dx, dy) / 220;
+        const dx = x - (left + width / 2), dy = y - (top + width / 2);
+        const falloff = 1 - Math.hypot(dx, dy) / 160;
         const point = points[i];
         if (!width || falloff <= 0) {
           if (affected.has(point)) release(point);
           return;
         }
-        // Shorten and rotate the radius without magnifying the star.
-        const force = falloff * falloff;
-        const radius = 1 - .85 * force;
-        const angle = .58 * force;
-        const inward = 1 - radius * Math.cos(angle);
-        const twist = radius * Math.sin(angle);
-        point.style.setProperty('--dx', dx * inward + dy * twist + 'px');
-        point.style.setProperty('--dy', dy * inward - dx * twist + 'px');
+        const pull = .36 * falloff;
+        point.style.setProperty('--dx', dx * pull + 'px');
+        point.style.setProperty('--dy', dy * pull + 'px');
         affected.add(point);
       });
     }

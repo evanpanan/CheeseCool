@@ -10,6 +10,7 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox']
 });
 const film = 'video.welcome-film-video';
+const movedStars = '.welcome-sky i[style*="--dx"]';
 const play = 'button[aria-label="播放宣传片"]';
 const pause = 'button[aria-label="暂停宣传片"]';
 const login = 'a[href="/login"]';
@@ -63,19 +64,21 @@ try {
       await controls(true);
       await page.mouse.move(440, 390);
       await controls(false);
-      await page.waitForSelector('.welcome-cloud[data-active]');
-      await page.waitForSelector('.welcome-sky i[style*="--dx"]');
-      await page.waitForFunction(() => getComputedStyle(document.querySelector('.welcome-cloud')!, '::after').opacity === '1');
-      assert(await page.$eval('.welcome-cloud', cloud => {
-        const lens = getComputedStyle(cloud, '::after');
-        const matrix = new DOMMatrix(lens.transform);
-        return !getComputedStyle(cloud, '::before').backgroundImage.includes('radial-gradient')
-          && Math.hypot(matrix.a, matrix.b) < 1 && matrix.b !== 0;
-      }), 'The pointer bends the nebula inward without adding a spotlight');
-      assert(await page.$$eval('.welcome-sky i[style*="--dx"]', stars => stars.every(star => {
+      const nearbyStar = await page.waitForSelector(movedStars);
+      assert(nearbyStar);
+      assert(await page.$eval('.welcome-cloud', cloud =>
+        !cloud.hasAttribute('style') && getComputedStyle(cloud, '::after').content === 'none'
+      ), 'Pointer movement leaves the nebula untouched');
+      assert(await page.$$eval(movedStars, stars => stars.every(star => {
         const matrix = new DOMMatrix(getComputedStyle(star, '::before').transform);
-        return matrix.a === 1 && matrix.d === 1;
-      })), 'Gravity moves stars without enlarging them');
+        const style = (star as HTMLElement).style;
+        const distance = Math.hypot(parseFloat(style.getPropertyValue('--dx')), parseFloat(style.getPropertyValue('--dy')));
+        return distance <= 15 && matrix.a === 1 && matrix.d === 1;
+      })), 'Nearby stars move slightly without enlarging');
+      await page.mouse.move(5, 5);
+      await page.waitForFunction(star =>
+        !(star as HTMLElement).style.getPropertyValue('--dx') && new DOMMatrix(getComputedStyle(star, '::before').transform).isIdentity,
+        {}, nearbyStar);
       await page.focus('.welcome-primary');
       await page.keyboard.press('Tab');
       await controls(true);
@@ -83,7 +86,7 @@ try {
       assert(await page.$('.welcome-film-tools :focus-visible'));
     } else {
       await page.touchscreen.tap(20, 70);
-      assert.equal(await page.$('.welcome-cloud[data-active]'), null);
+      assert.equal(await page.$(movedStars), null);
     }
     await page.click('.welcome-header .appearance-switch');
     await page.waitForSelector('html[data-theme=dark] .welcome-sky', {visible: true});
@@ -124,12 +127,12 @@ try {
       await page.waitForSelector('button[aria-label="全屏观看"]');
       await page.mouse.move(210, 280);
       await controls(false);
-      await page.waitForSelector('.welcome-cloud[data-active]');
+      await page.waitForSelector(movedStars);
       await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
-      await page.waitForSelector('.welcome-cloud[data-active]', {hidden:true});
+      await page.waitForSelector(movedStars, {hidden:true});
       assert.equal((await skyState()).total, 0);
       assert.equal(await page.$eval('.welcome-copy', el => el.getAnimations({subtree:true}).length), 0);
-      console.log('PASS pointer field, controls, soundtrack, fullscreen and live motion preferences');
+      console.log('PASS star interaction, controls, soundtrack, fullscreen and live motion preferences');
     }
     await page.click('.welcome-header .appearance-switch');
     await page.waitForSelector('html[data-theme=light]');
