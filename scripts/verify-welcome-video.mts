@@ -19,13 +19,17 @@ try {
     const page = await browser.newPage();
     const reduced = width === 320;
     const skyState = () => page.$eval('.welcome-sky', sky => {
-      const animations = sky.getAnimations({subtree:true});
+      const animations = sky.getAnimations({subtree:true}).filter(animation => animation instanceof CSSAnimation);
       return {
         running: animations.filter(animation => animation.playState === 'running').length,
         total: animations.length
       };
     });
-    await page.setViewport({width, height: 844, isMobile: width < 720});
+    const touch = width < 720;
+    const controls = (shown: boolean) => page.waitForFunction(expected =>
+      getComputedStyle(document.querySelector('.welcome-film-tools')!).opacity === (expected ? '1' : '0'),
+      {}, shown);
+    await page.setViewport({width, height: 844, isMobile: touch, hasTouch: touch});
     await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference'}]);
     await page.goto(base, {waitUntil: 'networkidle2'});
     await page.waitForSelector(film, {visible: true});
@@ -42,7 +46,28 @@ try {
     assert(layout.valid && layout.fits && Math.abs(layout.ratio - 16 / 9) < 0.02, JSON.stringify(layout));
     assert(await page.$('.welcome-header ' + login));
     assert(await page.$('main ' + login));
-    assert.equal((await skyState()).total, 0, 'Light theme has no sky animation');
+    assert.equal(await page.$('.welcome-swap,.product-demo'), null);
+    await controls(touch);
+    if (!reduced) {
+      await page.waitForSelector('.welcome-film[data-playing=true]');
+      assert((await skyState()).running > 1, 'Light theme has an animated sky');
+    }
+    if (!touch) {
+      await page.hover(film);
+      await controls(true);
+      await page.mouse.move(440, 390);
+      await controls(false);
+      await page.waitForSelector('.welcome-cloud[data-active]');
+      await page.waitForSelector('.welcome-sky i[style*="--dx"]');
+      await page.focus('.welcome-primary');
+      await page.keyboard.press('Tab');
+      await controls(true);
+      await page.keyboard.press('Tab', {delay: 20});
+      assert(await page.$('.welcome-film-tools :focus-visible'));
+    } else {
+      await page.touchscreen.tap(20, 70);
+      assert.equal(await page.$('.welcome-cloud[data-active]'), null);
+    }
     await page.click('.welcome-header .appearance-switch');
     await page.waitForSelector('html[data-theme=dark] .welcome-sky', {visible: true});
     if (reduced) {
@@ -56,7 +81,7 @@ try {
     await page.click(pause);
     await page.waitForSelector(play, {visible: true});
     const pausedAt = await page.$eval(film, el => (el as HTMLVideoElement).currentTime);
-    await page.setViewport({width, height: 800, isMobile: width < 720});
+    await page.setViewport({width, height: 800, isMobile: touch, hasTouch: touch});
     await page.waitForNetworkIdle();
     assert.equal((await skyState()).running, 0, 'Pausing the film holds the sky still');
     assert(await page.$eval(film, (el, at) => {
@@ -80,12 +105,13 @@ try {
       });
       await page.click('button[aria-label="退出全屏"]');
       await page.waitForSelector('button[aria-label="全屏观看"]');
-      await page.click('.welcome-swap');
-      await page.waitForSelector('.product-demo');
-      assert.equal(await page.$(film), null);
-      await page.click('.welcome-swap');
-      await page.waitForSelector(film);
-      console.log('PASS soundtrack, fullscreen and interactive demo');
+      await page.mouse.move(210, 280);
+      await controls(false);
+      await page.waitForSelector('.welcome-cloud[data-active]');
+      await page.emulateMediaFeatures([{name:'prefers-reduced-motion', value:'reduce'}]);
+      await page.waitForSelector('.welcome-cloud[data-active]', {hidden:true});
+      assert.equal((await skyState()).total, 0);
+      console.log('PASS pointer field, controls, soundtrack, fullscreen and live motion preferences');
     }
     await page.click('.welcome-header .appearance-switch');
     await page.waitForSelector('html[data-theme=light]');
@@ -126,10 +152,11 @@ try {
     else void req.continue();
   });
   await page.goto(base);
-  await page.waitForSelector('.product-demo', {visible: true});
+  await page.waitForSelector('img.welcome-film-video', {visible: true});
+  assert.equal(await page.$('.product-demo,.welcome-film-tools'), null);
   assert.equal(await page.$(film), null);
   assert(await page.$(login));
-  console.log('PASS video network failure · product demo and login remain available');
+  console.log('PASS video network failure · poster and login remain available');
 } finally {
   await browser.close();
 }
