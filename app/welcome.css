@@ -1,3 +1,16 @@
+/* Keep the public sky and sign-in page in their own warm palette. */
+html[data-theme=light]:has(.welcome-page){
+ --ui-bg:#faf9f6;--ui-soft:#f1f0eb;--ui-text:#24231f;--ui-body:#514f48;--ui-muted:#6a685f;--ui-line:#e6e4dd;
+ --ui-accent:#f8cc5c;--ui-accent-text:#78580f;--ui-accent-soft:#fff4d7;--ui-on-accent:#322608;
+ --ui-action-border:#dfddd5;--ui-action-hover:#f6f5f1;--ui-focus-ring:#896312;
+ --ui-shadow:0 1px 3px #342b1606,0 14px 38px #342b160a;
+}
+html[data-theme=dark]:has(.welcome-page){
+ --ui-bg:#141415;--ui-surface:#1e1e20;--ui-elevated:#222224f7;--ui-soft:#2b2b2e;--ui-selected:#414143;
+ --ui-text:#f4f3ee;--ui-body:#d1cfc8;--ui-muted:#a9a79f;--ui-chrome:#212123ed;
+ --ui-accent:#f4ce72;--ui-accent-text:#f0cf83;--ui-accent-soft:#f4ce721a;--ui-on-accent:#30250a;
+ --ui-action-hover:#303032;--ui-focus-ring:#f0cf83;
+}
 .welcome-page{
  --gutter:clamp(20px,5vw,72px);display:flex;flex-direction:column;min-height:100svh;
  background:var(--ui-bg);color:var(--ui-text);overflow-x:clip

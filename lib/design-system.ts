@@ -3,18 +3,18 @@ import {productControlsCss} from './product-controls-css';
 export const productFontFamily='-apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
 export const productThemes={
  light:{
-  bg:'#faf9f6',surface:'#ffffff',elevated:'#fffffff7',soft:'#f1f0eb',selected:'#ffffff',
-  text:'#24231f',body:'#514f48',muted:'#6a685f',line:'#e6e4dd',chrome:'#ffffffed',
-  accent:'#f8cc5c',accentText:'#78580f',accentSoft:'#fff4d7',onAccent:'#322608',
-  error:'#a9423b',success:'#327158',actionBorder:'#dfddd5',actionHover:'#f6f5f1',focusRing:'#896312',
-  chromeShadow:'0 3px 14px #342b160d',sheetShadow:'0 -8px 40px #342b160b',
-  shadow:'0 1px 3px #342b1606,0 14px 38px #342b160a'
+  bg:'#fafafa',surface:'#ffffff',elevated:'#fffffff7',soft:'#f4f4f4',selected:'#ffffff',
+  text:'#171717',body:'#424242',muted:'#666666',line:'#e5e5e5',chrome:'#ffffffed',
+  accent:'#212121',accentText:'#333333',accentSoft:'#ececec',onAccent:'#ffffff',
+  error:'#a9423b',success:'#327158',actionBorder:'#dedede',actionHover:'#f5f5f5',focusRing:'#666666',
+  chromeShadow:'0 3px 14px #0000000d',sheetShadow:'0 -8px 40px #0000000b',
+  shadow:'0 1px 3px #00000006,0 14px 38px #0000000a'
  },
  dark:{
-  bg:'#141415',surface:'#1e1e20',elevated:'#222224f7',soft:'#2b2b2e',selected:'#414143',
-  text:'#f4f3ee',body:'#d1cfc8',muted:'#a9a79f',line:'#ffffff1c',chrome:'#212123ed',
-  accent:'#f4ce72',accentText:'#f0cf83',accentSoft:'#f4ce721a',onAccent:'#30250a',
-  error:'#f3a59f',success:'#8bd5ae',actionBorder:'#ffffff26',actionHover:'#303032',focusRing:'#f0cf83',
+  bg:'#212121',surface:'#2a2a2a',elevated:'#2f2f2ff7',soft:'#353535',selected:'#454545',
+  text:'#f5f5f5',body:'#d4d4d4',muted:'#bdbdbd',line:'#ffffff1c',chrome:'#2f2f2fed',
+  accent:'#f5f5f5',accentText:'#ebebeb',accentSoft:'#404040',onAccent:'#171717',
+  error:'#f3a59f',success:'#8bd5ae',actionBorder:'#ffffff26',actionHover:'#383838',focusRing:'#bdbdbd',
   chromeShadow:'0 4px 20px #0003',sheetShadow:'0 -8px 40px #0002',
   shadow:'0 1px 0 #ffffff06 inset,0 16px 44px #0003'
  },
@@ -27,7 +27,7 @@ export const productDesignCss=`
  --ui-motion-fast:160ms;--ui-press-scale:.98;
  --ui-radius-control:12px;--ui-radius-card:18px;--ui-radius-panel:22px;--ui-control-height:40px;
  --ui-action-height:44px;--ui-action-radius:14px;--ui-action-icon:18px;--ui-action-font:14px;--ui-action-padding:16px;--ui-action-gap:8px;
- --ui-action-shadow:inset 0 0 0 1px var(--ui-action-border),0 1px 2px #241c0a06;
+ --ui-action-shadow:inset 0 0 0 1px var(--ui-action-border),0 1px 2px #00000006;
  --ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-5:20px;--ui-space-6:24px;--ui-space-8:32px;
  ${variables(productThemes.light)}
 }
@@ -59,7 +59,7 @@ html[data-theme=dark]{${variables(productThemes.dark)}}
 .app-action[data-emphasis=confirm-destructive]{background:var(--ui-error);color:var(--ui-bg);box-shadow:none}
 .app-segmented{display:inline-flex;align-items:stretch;gap:4px;padding:4px;border-radius:var(--ui-action-radius);background:var(--ui-soft)}
 .app-segmented>button{min-width:44px;min-height:calc(var(--ui-action-height) - 8px);padding:6px 14px;gap:6px;color:var(--ui-muted);font-size:var(--ui-text-label);background:transparent;border-radius:calc(var(--ui-action-radius) - 4px)}
-.app-segmented>button:is([aria-pressed=true],[aria-selected=true],[aria-current=page]){background:var(--ui-selected);color:var(--ui-text);font-weight:600;box-shadow:0 1px 3px #211c1110}
+.app-segmented>button:is([aria-pressed=true],[aria-selected=true],[aria-current=page]){background:var(--ui-selected);color:var(--ui-text);font-weight:600;box-shadow:0 1px 3px #00000010}
 @media(max-width:650px),(pointer:coarse){
  .app-segmented>button,.app-action[data-size=small]{min-height:44px}
 }

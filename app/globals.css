@@ -83,7 +83,7 @@ a, button, input, summary { -webkit-tap-highlight-color: transparent; }
   justify-content: center;
   gap: 8px;
   background: var(--accent);
-  color: var(--ink);
+  color: var(--ui-on-accent);
   min-height: 46px;
   padding: 0 16px;
   border-radius: 10px;
@@ -91,7 +91,7 @@ a, button, input, summary { -webkit-tap-highlight-color: transparent; }
   font-size: 14px;
   transition: background-color 150ms ease, box-shadow 150ms ease;
 }
-.primary:hover:not(:disabled) { background: #ffda75; }
+.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 90%, var(--ui-on-accent)); }
 .add-button {
   flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%;
   transition: background-color 150ms ease, transform 120ms ease;

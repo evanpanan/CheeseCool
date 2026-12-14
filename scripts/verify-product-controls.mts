@@ -8,6 +8,22 @@ await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const origin='http://
 try{for(const width of [320,390,1280]){
  const page=await browser.newPage(),errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{errors.push('native dialog: '+d.type());await d.dismiss();});await page.setViewport({width,height:width===320?568:844});await page.goto(origin);await page.waitForSelector('[aria-label="标签"].cc-select-trigger');
  assert(await page.$$eval('select',rows=>rows.every(el=>el.hidden&&getComputedStyle(el).display==='none')));assert.equal(await page.$('input[type=date]'),null);assert.equal(await page.$eval('input[type=checkbox]',el=>getComputedStyle(el).appearance),'none');
+ if(width===390){
+  const checkbox='input[type=checkbox]';
+  await page.click(checkbox);
+  for(const mode of ['dark','light'] as const){
+   await page.evaluate(theme=>document.documentElement.dataset.theme=theme,mode);
+   assert(await page.$eval(checkbox,(el,theme)=>{
+    const probe=document.createElement('span');
+    probe.style.color=theme.accent;
+    const fill=probe.style.color;
+    probe.style.color=theme.onAccent;
+    const mark=getComputedStyle(el,'::before');
+    return getComputedStyle(el).backgroundColor===fill&&mark.borderBottomColor===probe.style.color&&mark.borderBottomWidth!=='0px';
+   },productThemes[mode]),mode+' checkbox should use the contrasting mark');
+  }
+  await page.click(checkbox);
+ }
  await page.click('[aria-label="标签"].cc-select-trigger');await page.waitForSelector('.cc-select-search');assert.equal(await page.$eval('.cc-select-search',el=>el===document.activeElement),false,'pointer opening must not summon the mobile keyboard');await page.type('.cc-select-search','中文长标签');await page.waitForFunction(()=>document.querySelectorAll('[role=option]').length===1);
  const menu=await page.$eval('.cc-select-menu',el=>{const r=el.getBoundingClientRect();return{left:r.left,right:r.right,top:r.top,bottom:r.bottom}});assert(menu.left>=0&&menu.right<=width&&menu.top>=0&&menu.bottom<=(width===320?568:844));await page.screenshot({path:'/tmp/product-controls-'+width+'-light.png',fullPage:true});
  await page.click('.cc-select-option[data-value="tag:999"]');await page.waitForFunction(()=>document.querySelector('[aria-label="标签"].cc-select-trigger')?.textContent?.includes('中文长标签'));

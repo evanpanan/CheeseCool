@@ -93,7 +93,6 @@ html[data-theme=dark] :is(.login-form input, .settings-form input, .settings-for
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
-html[data-theme=dark] .primary { color: #251c0d; }
 html[data-theme=dark] .account-avatar { background: #3b3023; color: #f8d58d; box-shadow: inset 0 0 0 1px #705937; }
 
 html[data-theme=dark] :is(.capture-field, .workspace-composer .capture-field, .unified-input[data-expanded=false] .capture-field, .atlas-controls-panel, .network-inspector, .account-panel) {
