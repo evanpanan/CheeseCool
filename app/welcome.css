@@ -53,6 +53,42 @@ html:has(.welcome-film[data-expanded=true]){overflow:hidden}
 .welcome-film[data-expanded=true] .welcome-film-video{height:100%;aspect-ratio:auto}
 .welcome-film[data-expanded=true] .welcome-film-tools{inset:auto max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 
+/* Carry the film's original sky across the dark landing page. */
+html[data-theme=dark] .welcome-page:not(.auth-page){
+  --sky-shade:
+    linear-gradient(90deg,#050714dc,#060713a0 56%,#07061377),
+    linear-gradient(#03041085,transparent 38%,transparent 65%,#040510a6);
+  background:var(--sky-shade),#060711 url(/cheesecool-nebula.webp) center / cover no-repeat;
+}
+html[data-theme=dark] .welcome-page:not(.auth-page) :is(.welcome-nav-link,.welcome-swap){
+  background:#ffffff0a;
+  border-color:#ffffff30;
+}
+html[data-theme=dark] .welcome-page:not(.auth-page) :is(.welcome-nav-link,.welcome-swap):hover{
+  background:#ffffff18;
+}
+@media(max-width:820px){
+  html[data-theme=dark] .welcome-page:not(.auth-page){
+    --sky-shade:linear-gradient(#060711c9,#060711c0 52%,#06071174 75%,#0607119e);
+    background-position:65% center;
+  }
+}
+/* Feather only the picture. Keep controls and fullscreen playback crisp. */
+@supports (mask-composite:intersect){
+  html[data-theme=dark] .welcome-film[data-expanded=false]{
+    background:radial-gradient(ellipse closest-side,#02030bdb 38%,transparent 100%);
+    box-shadow:none;border-radius:0
+  }
+  html[data-theme=dark] .welcome-film[data-expanded=false] .welcome-film-video{
+    mix-blend-mode:screen;
+    mask-image:
+      linear-gradient(to right, transparent, #000 5%, #000 90%, transparent),
+      linear-gradient(transparent, #000e 6%, #000 20%, #000 80%, transparent);
+    mask-composite:intersect;
+  }
+}
+
+
 /* Demo: keep the stage and its controls in a common, stable frame. */
 .product-demo,.auth-card{border:1px solid var(--ui-line);border-radius:var(--ui-radius-panel);background:var(--ui-surface);box-shadow:var(--ui-shadow)}
 .product-demo{--demo-pad:20px;overflow:hidden;position:relative}
