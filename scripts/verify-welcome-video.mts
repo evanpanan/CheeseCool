@@ -30,11 +30,31 @@ try {
     const controls = (shown: boolean) => page.waitForFunction(expected =>
       getComputedStyle(document.querySelector('.welcome-film-tools')!).opacity === (expected ? '1' : '0'),
       {}, shown);
-    await page.setViewport({width, height: 844, isMobile: touch, hasTouch: touch});
+    const checkTouchFilm = async () => {
+      const clean = await page.$eval('.welcome-film', frame => {
+        const video = frame.querySelector('video')!.getBoundingClientRect();
+        const [target, ...others] = Array.from(frame.querySelectorAll('button'));
+        const box = target.getBoundingClientRect();
+        return Math.abs(box.width-video.width)<1 && Math.abs(box.height-video.height)<1
+          && getComputedStyle(target,'::before').display==='none'
+          && getComputedStyle(target.querySelector('svg')!).display==='none'
+          && others.every(button => !button.getClientRects().length);
+      });
+      assert(clean, 'Only the video-sized play/pause target should remain, without any overlay icons');
+    };
+    await page.setViewport({width, height: width === 320 ? 568 : 844, isMobile: touch, hasTouch: touch});
     await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference'}]);
     await page.goto(base, {waitUntil: 'networkidle2'});
     await page.waitForSelector(film, {visible: true});
-    await page.$eval(film, el => el.scrollIntoView({block: 'center'}));
+    if (touch) {
+      assert(await page.$eval(film, el => {
+        const rect=el.getBoundingClientRect();
+        return rect.top >= document.querySelector('.welcome-header')!.getBoundingClientRect().bottom
+          && rect.bottom <= document.querySelector('.welcome-copy')!.getBoundingClientRect().top
+          && document.querySelector('.welcome-primary')!.getBoundingClientRect().bottom <= innerHeight;
+      }), 'On phones the film comes before the headline and the CTA fits on the first screen');
+      await checkTouchFilm();
+    } else await controls(false);
     const layout = await page.$eval(film, el => {
       const video = el as HTMLVideoElement;
       const rect = video.getBoundingClientRect();
@@ -48,7 +68,6 @@ try {
     assert(await page.$('.welcome-header ' + login));
     assert(await page.$('main ' + login));
     assert.equal(await page.$('.welcome-swap,.product-demo'), null);
-    await controls(touch);
     const lineDelays = await page.$$eval('.welcome-copy h1>span', lines =>
       lines.map(line => parseFloat(getComputedStyle(line).animationDelay)));
     if (reduced) assert.deepEqual(lineDelays, [0, 0]);
@@ -92,14 +111,16 @@ try {
     await page.waitForSelector('html[data-theme=dark] .welcome-sky', {visible: true});
     if (reduced) {
       assert(await page.$eval(film, el => (el as HTMLVideoElement).paused), 'Reduced motion should keep the poster still');
-      await page.click(play);
+      await page.tap('.welcome-film');
     }
     await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2);
     const sky = await skyState();
     if (reduced) assert.equal(sky.total, 0, 'Explicit film playback still respects reduced motion for the sky');
     else assert(sky.running > 1, 'The nebula and stars move in dark mode');
-    await page.click(pause);
+    if (touch) await page.tap('.welcome-film');
+    else await page.click(pause);
     await page.waitForSelector(play, {visible: true});
+    if (touch) await checkTouchFilm();
     const pausedAt = await page.$eval(film, el => (el as HTMLVideoElement).currentTime);
     await page.setViewport({width, height: 800, isMobile: touch, hasTouch: touch});
     await page.waitForNetworkIdle();
@@ -108,7 +129,8 @@ try {
       const v = el as HTMLVideoElement;
       return v.paused && Math.abs(v.currentTime - at) < 0.05;
     }, pausedAt), 'Explicit pause should survive a resize');
-    await page.click(play);
+    if (touch) await page.tap('.welcome-film');
+    else await page.click(play);
     await page.waitForFunction(at => (document.querySelector('video')?.currentTime ?? 0) > at + 0.1, {}, pausedAt);
     assert.equal((await skyState()).running, sky.running);
     if (width === 1280) {
@@ -144,6 +166,7 @@ try {
   }
 
   const saver = await browser.newPage();
+  await saver.setViewport({width: 1280, height: 800});
   await saver.setCacheEnabled(false);
   await saver.evaluateOnNewDocument(() => {
     Object.defineProperty(navigator, 'connection', {value: {saveData: true}});
