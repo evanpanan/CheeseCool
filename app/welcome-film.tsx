@@ -70,7 +70,7 @@ export function WelcomeFilm({onError}: {onError: () => void}) {
     }
   }
 
-  return <div className="welcome-film" data-expanded={expanded}>
+  return <div className="welcome-film" data-expanded={expanded} data-playing={playing}>
     <video ref={videoRef} className="welcome-film-video" width="1280" height="720"
       aria-label="CheeseCool 宣传片，30 秒。收藏网页、视频和笔记，AI 将相关收藏连成星群，可提问并分享。"
       poster="/cheesecool-universe-v3.webp" src="/cheesecool-universe-v3.mp4"

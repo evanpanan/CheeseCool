@@ -18,6 +18,13 @@ try {
   for (const width of [1280, 390, 320]) {
     const page = await browser.newPage();
     const reduced = width === 320;
+    const skyState = () => page.$eval('.welcome-sky', sky => {
+      const animations = sky.getAnimations({subtree:true});
+      return {
+        running: animations.filter(animation => animation.playState === 'running').length,
+        total: animations.length
+      };
+    });
     await page.setViewport({width, height: 844, isMobile: width < 720});
     await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference'}]);
     await page.goto(base, {waitUntil: 'networkidle2'});
@@ -35,22 +42,30 @@ try {
     assert(layout.valid && layout.fits && Math.abs(layout.ratio - 16 / 9) < 0.02, JSON.stringify(layout));
     assert(await page.$('.welcome-header ' + login));
     assert(await page.$('main ' + login));
+    assert.equal((await skyState()).total, 0, 'Light theme has no sky animation');
+    await page.click('.welcome-header .appearance-switch');
+    await page.waitForSelector('html[data-theme=dark] .welcome-sky', {visible: true});
     if (reduced) {
       assert(await page.$eval(film, el => (el as HTMLVideoElement).paused), 'Reduced motion should keep the poster still');
       await page.click(play);
     }
     await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0.2);
+    const sky = await skyState();
+    if (reduced) assert.equal(sky.total, 0, 'Explicit film playback still respects reduced motion for the sky');
+    else assert(sky.running > 1, 'The nebula and stars move in dark mode');
     await page.click(pause);
     await page.waitForSelector(play, {visible: true});
     const pausedAt = await page.$eval(film, el => (el as HTMLVideoElement).currentTime);
     await page.setViewport({width, height: 800, isMobile: width < 720});
     await page.waitForNetworkIdle();
+    assert.equal((await skyState()).running, 0, 'Pausing the film holds the sky still');
     assert(await page.$eval(film, (el, at) => {
       const v = el as HTMLVideoElement;
       return v.paused && Math.abs(v.currentTime - at) < 0.05;
     }, pausedAt), 'Explicit pause should survive a resize');
     await page.click(play);
     await page.waitForFunction(at => (document.querySelector('video')?.currentTime ?? 0) > at + 0.1, {}, pausedAt);
+    assert.equal((await skyState()).running, sky.running);
     if (width === 1280) {
       await page.click('button[aria-label="打开配乐"]');
       await page.waitForFunction(() => document.querySelector('video')?.muted === false);
@@ -58,6 +73,7 @@ try {
       await page.waitForFunction(() => document.querySelector('video')?.muted === true);
       await page.click('button[aria-label="全屏观看"]');
       await page.waitForSelector('button[aria-label="退出全屏"]');
+      assert.equal((await skyState()).running, 0, 'Fullscreen suspends background motion');
       await page.waitForFunction(() => {
         const frame = document.querySelector('.welcome-film')!.getBoundingClientRect();
         return frame.width === innerWidth && frame.height === innerHeight;
@@ -71,6 +87,8 @@ try {
       await page.waitForSelector(film);
       console.log('PASS soundtrack, fullscreen and interactive demo');
     }
+    await page.click('.welcome-header .appearance-switch');
+    await page.waitForSelector('html[data-theme=light]');
     await page.goto(new URL('/login', base).href);
     await page.waitForSelector('.auth-card');
     assert.equal(await page.$(film), null);

@@ -52,6 +52,16 @@ export function ProductDemo({compact=false}:{compact?:boolean}) {
     <div className="demo-caption" aria-live="off"><strong>{stages[stage].title}</strong><p>{stages[stage].desc}</p></div>
   </section>;
 }
+// Fixed positions and phases keep server rendering and hydration identical.
+const stars = Array.from({length: 48}, (_, i) => (
+  <i key={i} style={{
+    left: `${((i * 7549 + 500) % 10000) / 100}%`,
+    top: `${((i * 5698 + 1200) % 10000) / 100}%`,
+    animationDuration: `${16 + (i * 7) % 17}s`,
+    animationDelay: `-${((i * 137) % 310) / 10}s`
+  }}/>
+));
+
 export function WelcomePage({demoHref='/login'}:{demoHref?:string}) {
   const [showcase, setShowcase] = useState<'film' | 'demo' | 'fallback'>('film');
   const film = showcase === 'film';
@@ -61,6 +71,7 @@ export function WelcomePage({demoHref='/login'}:{demoHref?:string}) {
     }
   }, [showcase]);
   return <div className="welcome-page">
+    <div className="welcome-sky" aria-hidden="true">{stars}</div>
     <WelcomeHeader/>
     <main className="welcome-main">
       <section className="welcome-copy">
