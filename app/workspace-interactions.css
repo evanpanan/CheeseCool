@@ -19,7 +19,7 @@ html[data-theme] .capture-field input:focus-visible{outline:none}
 .workspace-restore-status button{min-height:44px;padding:8px 12px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-soft);color:var(--ui-text);font:inherit;cursor:pointer}
 .first-capture-intro{font-size:15px;line-height:1.8;color:var(--ui-muted);margin:12px 0 24px}.first-capture-start{min-height:48px;padding-inline:24px}.first-capture-types{display:block;margin-top:14px;color:var(--ui-muted);font-size:12px;line-height:1.8}.first-capture-notice{display:block;margin-bottom:8px;font-size:12px;color:var(--ui-accent-text)}@media(max-width:650px){.first-capture-intro{font-size:14px;margin:10px 0 20px}.first-capture-start{min-height:48px}}
 
-/* A stable entry: only an explicit fold changes its size. */
+/* Search and capture share one action. */
 html[data-theme] .unified-input .add-button{display:flex;align-items:center;justify-content:center;gap:6px;width:78px;min-width:78px;border:0;border-radius:var(--ui-action-radius)}
 .composer-action-label{font-size:13px;font-weight:550;line-height:20px;white-space:nowrap}
 .unified-input .capture-field input{min-width:0;border:0;background:transparent;box-shadow:none}
@@ -29,6 +29,16 @@ html[data-theme] .capture-page .workspace-composer .capture-field:focus-within{
 }
 @media(max-width:650px){html[data-theme] .capture-page .unified-input .add-button{width:72px;min-width:72px;height:var(--ui-action-height);border-radius:var(--ui-action-radius)}.capture-page .composer-action-label{font-size:14px}}
 @media(max-width:360px){html[data-theme] .capture-page .unified-input .add-button{width:58px;min-width:58px}.capture-page .add-button .action-glyph{display:none}.capture-page .add-button:disabled .action-glyph:has(.capture-progress){display:flex}.capture-page .add-button:has(.capture-progress) .composer-action-label{display:none}}
+
+/* Keep the field centered as it expands. Touch layouts keep the full composer. */
+@media(min-width:651px){
+ .workspace-composer .unified-input{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:60px}
+ .workspace-composer:has(.unified-input[data-expanded=false]){width:min(260px,calc(100% - 32px))}
+ .unified-input[data-expanded=false] .capture-field{min-height:44px;padding:5px 14px}
+ .unified-input[data-expanded=false] .capture-field input{font-size:14px;padding-block:3px}
+ html[data-theme] .unified-input[data-expanded=false] :is(.composer-clear,.composer-fold,.add-button){display:none}
+}
+@media(prefers-reduced-motion:reduce){.workspace-composer{transition:none}}
 
 /* The centered composer shares the 1100px header with four tools.
    Reserve 270px per side inside the frame (including the 28px outer inset on smaller desktops). */

@@ -36,7 +36,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const previousSearch = useRef(search);
   const [value, setValue] = useState('');
   useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const [focused, setFocused] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [feedbackLeaving, setFeedbackLeaving] = useState(false);
@@ -56,6 +56,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
       const active=document.activeElement;
       if(active instanceof HTMLElement && form.current?.contains(active))active.blur();
       setFocused(false);
+      setExpanded(false);
     };
     const outside=(event:PointerEvent)=>{
       if(event.target instanceof Node && !form.current?.contains(event.target))dismissCommands();
@@ -84,7 +85,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   useEffect(() => {
     if(state.kind==='save'&&(state.ok||state.error)&&captureToken.current){window.dispatchEvent(new CustomEvent('cheesecool:capture',{detail:{token:captureToken.current,phase:'result',id:state.id,trashed:state.trashed,duplicate:state.duplicate,error:state.error}}));captureToken.current='';}
     if (!state.ok || (state.kind === 'search' && discardSearch.current)) return;
-    if (state.kind === 'save') {setValue(current => current === submitted.current ? '' : current);setFocused(false);input.current?.blur();}
+    if (state.kind === 'save') {setValue(current => current === submitted.current ? '' : current);setFocused(false);setExpanded(false);input.current?.blur();}
     onResult(state);
   }, [state, onResult]);
 
@@ -109,7 +110,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
     const composer = form.current;
     if (!composer || !value.trim() || pending || inFlight.current) return;
     if (!composer.reportValidity()) return;
-    if(workspaceIntent(value).kind==='search'){setFocused(false);input.current?.blur();}
+    if(intent==='search'){setFocused(false);setExpanded(false);input.current?.blur();}
     submitted.current = value;
     discardSearch.current = false;
     setShowResult(true);
@@ -161,14 +162,23 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         if(commandIndex>=0)chooseCommand(commands[commandIndex]);else submit();
       }else{setFocused(false);input.current?.blur();}
     }}
-    data-expanded={expanded} aria-busy={pending} aria-label="收藏或搜索芝士库"
-    onPointerEnter={event => {
-      if (event.pointerType === 'mouse') { setExpanded(true); }
+    data-expanded={expanded || pending} aria-busy={pending} aria-label="收藏或搜索芝士库"
+    onPointerLeave={event => {
+      if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) setExpanded(false);
     }}
     onFocus={() => setExpanded(true)}
-    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
+    onBlur={event => {
+      if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+      setFocused(false);
+      setExpanded(false);
+    }}
     onSubmit={event => { event.preventDefault(); submit(); }}>
-    <div className="capture-field">
+    <div className="capture-field"
+      onPointerEnter={event => { if (event.pointerType === 'mouse') setExpanded(true); }}
+      onMouseDown={event => {
+        // Safari blurs the input before firing a button click, which would hide the button.
+        if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
+      }}>
       <span className="capture-link-icon">{pending?<AiSignal state="thinking" size={22}/>:value?<Icon name={intent === 'save' ? 'link' : 'search'} size={19}/>:<AiSignal state={focused?'listening':'idle'} size={22}/>}</span>
       <input ref={input} id="capture-url" name="url" aria-label="粘贴链接收藏，或输入文字搜索芝士库"
         onFocus={()=>{setFocused(true);setActiveCommand(-1);}}

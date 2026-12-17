@@ -1,7 +1,12 @@
-.workspace-create{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--ui-line);border-radius:50%;color:var(--ui-body);background:var(--ui-elevated);text-decoration:none}.workspace-create:hover{background:var(--ui-soft)}.workspace-create:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}@media(max-width:360px){.workspace-brand .brand-wordmark{display:none}.workspace-brand .brand-source{gap:0}.workspace-header-actions{gap:6px}}
+.workspace-create{display:grid;place-items:center;width:44px;height:44px;flex:none;border:1px solid var(--ui-line);border-radius:50%;color:var(--ui-body);background:var(--ui-elevated);text-decoration:none}.workspace-create:hover{background:var(--ui-soft)}.workspace-create:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:3px}@media(max-width:360px){.workspace-brand .brand-wordmark{display:none}.workspace-brand .brand-source{gap:0}}
+
+@media(max-width:390px){
+ .workspace-topbar .topbar-inner{padding-inline:12px;column-gap:4px}
+ .workspace-topbar .workspace-header-actions{gap:4px}
+}
 
 /* Profile imagery stays circular; workspace tools share the same quiet target. */
-.workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger,.appearance-switch){
+.workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger){
  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;
  width:44px;height:44px;min-width:44px;min-height:44px;border:0;border-radius:var(--ui-action-radius);padding:0;
  background:transparent;box-shadow:none;color:var(--ui-body)
@@ -10,7 +15,7 @@
  width:var(--ui-action-icon);height:var(--ui-action-icon)
 }
 @media(hover:hover){
- .workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger,.appearance-switch):hover{
+ .workspace-topbar .workspace-header-actions :is(.workspace-create,.collection-share-trigger):hover{
   color:var(--ui-text);background:var(--ui-soft);transform:none
  }
 }

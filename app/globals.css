@@ -612,14 +612,10 @@ body:has(.account-panel[open]) { overflow: hidden; }
 }
 
 .workspace-composer { transition: width 260ms cubic-bezier(.22, 1, .36, 1); }
-.workspace-composer:has(.unified-input[data-expanded=false]) { width: min(260px, calc(100% - 32px)); }
 .unified-input .capture-field { gap: 8px; padding-right: 8px; }
 .unified-input .composer-clear { min-width: 32px; min-height: 40px; }
 .unified-input .composer-fold { min-width: 26px; min-height: 40px; color: #858991; }
 .unified-input .composer-fold svg { transform: rotate(180deg); }
-.unified-input[data-expanded=false] .capture-field { min-height: 44px; padding: 5px 14px; background: #ffffffd9; box-shadow: 0 3px 16px #10182805; }
-.unified-input[data-expanded=false] .capture-field input { font-size: 14px; padding-block: 3px; cursor: text; }
-.unified-input[data-expanded=false] :is(.composer-clear, .composer-fold, .add-button) { display: none; }
 .network-query { overflow-wrap: anywhere; }
 .atlas-save-flash { pointer-events: none; transform-box: fill-box; transform-origin: center; }
 @media (prefers-reduced-motion: no-preference) {

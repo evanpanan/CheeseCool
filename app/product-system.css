@@ -98,21 +98,21 @@ html[data-theme] :is(.collection-share-panel .collection-primary,.connection-cre
 @media(prefers-reduced-motion:reduce){
  .collection-switch::before,.collection-switch i,.connection-notes i,.connection-notes i::before{transition:none}
 }
-/* Public navigation pairs a quiet theme control with the labelled action. */
-:is(.welcome-header,.shared-topbar) .header-control.appearance-switch{
+/* Keep both faces of the theme switch in the same grid cell on every header. */
+:is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch{
  border:0;border-radius:var(--ui-action-radius);background:transparent;color:var(--ui-body);
  box-shadow:none;transform:none;transition:background-color var(--ui-motion-fast),color var(--ui-motion-fast)
 }
-:is(.welcome-header,.shared-topbar) .header-control.appearance-switch::after{display:none}
-:is(.welcome-header,.shared-topbar) .header-control.appearance-switch svg{width:var(--ui-action-icon);height:var(--ui-action-icon)}
-:is(.welcome-header,.shared-topbar) .header-control.appearance-switch:focus-visible{outline-color:var(--ui-focus-ring)}
+:is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch::after{display:none}
+:is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch svg{width:var(--ui-action-icon);height:var(--ui-action-icon)}
+:is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch:focus-visible{outline-color:var(--ui-focus-ring)}
 @media(hover:hover){
- :is(.welcome-header,.shared-topbar) .header-control.appearance-switch:hover{background:var(--ui-soft);color:var(--ui-text);transform:none;box-shadow:none}
+ :is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch:hover{background:var(--ui-soft);color:var(--ui-text);transform:none;box-shadow:none}
 }
-:is(.welcome-header,.shared-topbar) .header-control.appearance-switch:active{background:var(--ui-soft);transform:scale(var(--ui-press-scale))}
+:is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch:active{background:var(--ui-soft);transform:scale(var(--ui-press-scale))}
 @media(prefers-reduced-motion:reduce){
- :is(.welcome-header,.shared-topbar) .header-control.appearance-switch{transition:none}
- :is(.welcome-header,.shared-topbar) .header-control.appearance-switch:active{transform:none}
+ :is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch{transition:none}
+ :is(.welcome-header,.shared-topbar,.topbar) .header-control.appearance-switch:active{transform:none}
 }
 .frame.shared-unavailable{min-height:calc(100svh - var(--topbar-height));gap:0;padding:64px 24px;text-align:center}
 .frame.shared-unavailable h1{font-size:var(--ui-text-title)}

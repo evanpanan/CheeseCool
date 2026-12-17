@@ -1,6 +1,7 @@
 // Run against a local Next.js server with a Chromium build supporting H.264.
 // BASE_URL=http://127.0.0.1:3341 node --import tsx scripts/verify-welcome-video.mts
 import assert from 'node:assert/strict';
+import {checkHeader} from './check-header.mts';
 import puppeteer from 'puppeteer-core';
 
 const base = process.env.BASE_URL || 'http://127.0.0.1:3341';
@@ -46,6 +47,7 @@ try {
     await page.emulateMediaFeatures([{name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference'}]);
     await page.goto(base, {waitUntil: 'networkidle2'});
     await page.waitForSelector(film, {visible: true});
+    await checkHeader(page);
     if (touch) {
       assert(await page.$eval(film, el => {
         const rect=el.getBoundingClientRect();
@@ -111,6 +113,7 @@ try {
     }
     await page.click('.welcome-header .appearance-switch');
     await page.waitForSelector('html[data-theme=dark] .welcome-sky', {visible: true});
+    await checkHeader(page);
     if (reduced) {
       assert(await page.$eval(film, el => (el as HTMLVideoElement).paused), 'Reduced motion should keep the poster still');
       await page.tap('.welcome-film');
@@ -162,6 +165,7 @@ try {
     await page.waitForSelector('html[data-theme=light]');
     await page.goto(new URL('/login', base).href);
     await page.waitForSelector('.auth-card');
+    await checkHeader(page);
     assert.equal(await page.$(film), null);
     await page.close();
     console.log('PASS', width, 'px · layout, playback, pause, resume, login', reduced ? '· reduced motion' : '');
