@@ -59,7 +59,9 @@ try {
       const video = el as HTMLVideoElement;
       const rect = video.getBoundingClientRect();
       return {
-        valid: video.muted && video.playsInline && video.loop && !video.controls && !!video.poster,
+        valid: video.muted && video.playsInline && video.loop && !video.controls
+          && video.src.endsWith('/cheesecool-universe-v4.mp4')
+          && video.poster.endsWith('/cheesecool-universe-v4.webp'),
         fits: rect.left >= 0 && rect.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth,
         ratio: rect.width / rect.height
       };
@@ -192,11 +194,11 @@ try {
   await page.setCacheEnabled(false);
   await page.setRequestInterception(true);
   page.on('request', req => {
-    if (new URL(req.url()).pathname === '/cheesecool-universe-v3.mp4') void req.abort();
+    if (new URL(req.url()).pathname === '/cheesecool-universe-v4.mp4') void req.abort();
     else void req.continue();
   });
   await page.goto(base);
-  await page.waitForSelector('img.welcome-film-video', {visible: true});
+  await page.waitForSelector('img.welcome-film-video[src="/cheesecool-universe-v4.webp"]', {visible: true});
   assert.equal(await page.$('.product-demo,.welcome-film-tools'), null);
   assert.equal(await page.$(film), null);
   assert(await page.$(login));

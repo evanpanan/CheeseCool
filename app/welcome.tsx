@@ -45,7 +45,7 @@ export function WelcomePage() {
       </section>
       <div className="welcome-showcase">
         {failed ? <div className="welcome-film" data-expanded="false">
-          <img className="welcome-film-video" src="/cheesecool-universe-v3.webp" alt="CheeseCool · 你的 AI 知识库" width="1280" height="720"/>
+          <img className="welcome-film-video" src="/cheesecool-universe-v4.webp" alt="CheeseCool · 你的 AI 知识库" width="1280" height="720"/>
         </div> : <WelcomeFilm onError={() => setFailed(true)}/>}
       </div>
     </main>
