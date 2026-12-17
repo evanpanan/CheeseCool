@@ -47,3 +47,75 @@ test('sidebar category clicks immediately update list scope, pagination, actions
  f.send({type:'cheesecool:library-page-result',request:request.request,page:{items:[{id:'stale',detail_title:'旧响应',tags:[]}],next:null,previous:null}});assert.equal(f.w.document.querySelector('[data-full-node]'),null);
  f.send({type:'cheesecool:library-page-result',request:all.request,page:{items:[],next:null,previous:null}});f.send({type:'cheesecool:library-tags-result',tags:[{key:'tag:ui',label:'UI'}]});const select=f.w.document.querySelector<HTMLSelectElement>('[data-full-tag]')!;select.value='tag:ui';select.dispatchEvent(new f.w.Event('change',{bubbles:true}));assert.equal(f.w.eval('fullLibraryTag'),'tag:ui');f.w.document.querySelector<HTMLButtonElement>('#filters button[data-g="-1"]')!.click();assert.equal(f.messages.filter(m=>m.type==='cheesecool:library-page').at(-1).tag,'');assert.equal(f.w.eval('fullLibraryPage'),0);assert.deepEqual(f.errors,[]);
 }finally{f.dom.window.close();}});
+
+function mouseBrowsing(){
+ const f=fixture(),{w}=f;
+ w.eval('topicsCollapsed=false;syncTopicsDisclosure()');
+ const button=(selector:string)=>w.document.querySelector<HTMLButtonElement>(selector)!;
+ const move=(element:Element,pointerType='mouse',buttons=0)=>{
+  element.dispatchEvent(Object.assign(new w.MouseEvent('pointermove',{bubbles:true,buttons}),{pointerType}));
+ };
+ const leave=(element:Element)=>element.dispatchEvent(new w.MouseEvent('pointerout',{bubbles:true}));
+ return {...f,button,move,leave};
+}
+const rest=(ms=230)=>new Promise(resolve=>setTimeout(resolve,ms));
+
+test('resting selects a category in graph and list, keeps the scope and never toggles it off on a trailing click',async()=>{
+ const {dom,w,button,move,leave,messages,errors}=mouseBrowsing();
+ try{
+  const a=button('[data-g="0"]'),b=button('[data-g="1"]'),list=button('[data-presentation=list]');
+  move(a);leave(a);move(b.querySelector('svg')!);
+  assert.equal(w.eval('filter'),-1);
+  await rest();assert.equal(w.eval('filter'),1);
+  b.click();leave(b);assert.equal(w.eval('filter'),1);
+  move(list);await rest(300);leave(list);
+  assert.equal(w.eval('libraryMode'),'list');
+  move(a);await rest();leave(a);
+  assert.equal(w.eval('filter'),0);
+  assert.equal(w.document.querySelector('.library-heading h2')!.textContent,w.eval('groups[0].name'));
+  assert.equal(w.document.querySelectorAll('[data-library-node]').length,30);
+  assert.equal(messages.some(m=>m.type.includes('share')||m.type.includes('copy')),false);
+  move(button('[data-g="-1"]'));await rest();
+  assert.equal(w.eval('filter'),-1);
+  assert.equal(w.eval('libraryNodes().length'),70);
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
+
+test('a fly-by, scroll, focus loss, touch, drag and narrow layouts cannot change the view',async()=>{
+ const {dom,w,button,move,leave,errors}=mouseBrowsing();
+ try{
+  const list=button('[data-presentation=list]'),topic=button('[data-g="0"]');
+  for(const event of ['wheel','scroll','keydown','pointerdown']){
+   move(list);topic.dispatchEvent(new w.Event(event,{bubbles:true}));
+  }
+  move(topic);w.dispatchEvent(new w.Event('blur'));
+  move(list);leave(list);move(topic,'touch');move(topic,'pen');move(topic,'mouse',1);
+  await rest(300);
+  assert.equal(w.eval('libraryMode'),'graph');assert.equal(w.eval('filter'),-1);
+  Object.defineProperty(w,'innerWidth',{value:390});
+  move(topic);move(list);await rest(300);
+  assert.equal(w.eval('filter'),-1);assert.equal(w.eval('libraryMode'),'graph');
+  list.click();assert.equal(w.eval('libraryMode'),'list');
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
+
+test('hover never closes a detail, drops a search, or silently resets a tag',async()=>{
+ const {dom,w,move,leave,button,send,messages,errors}=mouseBrowsing();
+ try{
+  const category=button('[data-g="0"]');
+  w.eval('show(nodes[0])');move(category);await rest();leave(category);
+  assert(w.eval('selected===nodes[0]'));assert.equal(w.eval('filter'),-1);
+  send({type:'cheesecool:state',mode:'light',query:'资料',searchIds:['3','1'],focus:'',paused:true});
+  move(category);await rest();leave(category);
+  assert.equal(w.eval('query'),'资料');assert.equal(w.eval('searchIds.size'),2);
+  assert.equal(messages.some(m=>m.type==='cheesecool:clear-search'),false);
+  send({type:'cheesecool:state',mode:'light',query:'',focus:'',paused:true,libraryPaging:true});
+  w.eval('fullLibraryTag="tag:ui";setLibraryMode("list")');
+  move(category);await rest();
+  assert.equal(w.eval('filter'),-1);assert.equal(w.eval('fullLibraryTag'),'tag:ui');
+  category.click();assert.equal(w.eval('filter'),0);
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});

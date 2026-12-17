@@ -140,20 +140,20 @@ test('mobile sheet continuously resizes with the finger and a pause cancels flic
 test('public share detail keeps a visible close button on narrow and wide screens',()=>{for(const width of[320,390,650]){const{dom,w,errors}=fixture(true,width);try{w.eval('payload.readOnly=true;show(nodes[0])');const panel=w.document.querySelector<HTMLElement>('.panel')!;assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert(panel.querySelector('[data-share-neighborhood]'));w.eval('setSheetDetent("reading");renderPanel()');assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));w.eval('w=1024;renderPanel()');assert(panel.querySelector('[data-close]'));w.eval('w=390;renderPanel()');assert(panel.querySelector('[data-close][aria-label="关闭详情"]'));assert.equal(panel.querySelector('[data-sheet-expand]'),null);assert.deepEqual(errors,[]);}finally{dom.window.close();}}});
 
 
-test('desktop detail tabs switch on mouse hover without selecting nodes, moving the camera or repeatedly replacing the active view',()=>{
+test('desktop detail tabs switch on mouse hover without selecting nodes, moving the camera or repeatedly replacing the active view',async()=>{
  const{dom,w,messages,errors}=fixture(true);try{
   w.eval('show(byId.get("0"))');const selected=w.eval('selected.id'),camera=w.eval('[scale,ox,oy].join()'),count=messages.length;
-  const hover=(tab:string,type='mouse')=>{const target=w.document.querySelector('[data-tab="'+tab+'"]')!;const event=new w.MouseEvent('pointerover',{bubbles:true});Object.defineProperty(event,'pointerType',{value:type});target.dispatchEvent(event);};
-  hover('relations');assert.equal(w.eval('detailTab'),'relations');assert.equal(w.document.querySelector('[data-tab="relations"]')!.getAttribute('aria-pressed'),'true');
-  const tabs=w.document.querySelector('.detail-tabs');hover('relations');assert.equal(w.document.querySelector('.detail-tabs'),tabs);
-  hover('overview');assert.equal(w.eval('detailTab'),'overview');assert.equal(w.eval('selected.id'),selected);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.equal(messages.length,count);
-  w.eval('detailTab="evidence";relationView={target:"1",token:"test"};renderPanel()');hover('relations');assert.equal(w.eval('detailTab'),'evidence','hovering the active relationship tab preserves the evidence reader');
-  hover('overview');assert.equal(w.eval('detailTab'),'overview');assert.equal(w.eval('relationView'),null);assert.deepEqual(errors,[]);
+  const hover=async(tab:string,type='mouse')=>{const target=w.document.querySelector('[data-tab="'+tab+'"]')!;const event=new w.MouseEvent('pointermove',{bubbles:true});Object.defineProperty(event,'pointerType',{value:type});target.dispatchEvent(event);await new Promise(resolve=>setTimeout(resolve,155));};
+  await hover('relations');assert.equal(w.eval('detailTab'),'relations');assert.equal(w.document.querySelector('[data-tab="relations"]')!.getAttribute('aria-pressed'),'true');
+  const tabs=w.document.querySelector('.detail-tabs');await hover('relations');assert.equal(w.document.querySelector('.detail-tabs'),tabs);
+  await hover('overview');assert.equal(w.eval('detailTab'),'overview');assert.equal(w.eval('selected.id'),selected);assert.equal(w.eval('[scale,ox,oy].join()'),camera);assert.equal(messages.length,count);
+  w.eval('detailTab="evidence";relationView={target:"1",token:"test"};renderPanel()');await hover('relations');assert.equal(w.eval('detailTab'),'evidence','hovering the active relationship tab preserves the evidence reader');
+  await hover('overview');assert.equal(w.eval('detailTab'),'overview');assert.equal(w.eval('relationView'),null);assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
 test('touch and pen hover do not switch detail tabs; explicit clicks still work on mobile and desktop',()=>{
  for(const width of[390,1280]){const{dom,w,errors}=fixture(true,width);try{
-  w.eval('show(byId.get("0"))');for(const type of['touch','pen']){const event=new w.MouseEvent('pointerover',{bubbles:true});Object.defineProperty(event,'pointerType',{value:type});w.document.querySelector('[data-tab="relations"]')!.dispatchEvent(event);assert.equal(w.eval('detailTab'),'overview');}
+  w.eval('show(byId.get("0"))');for(const type of['touch','pen']){const event=new w.MouseEvent('pointermove',{bubbles:true});Object.defineProperty(event,'pointerType',{value:type});w.document.querySelector('[data-tab="relations"]')!.dispatchEvent(event);assert.equal(w.eval('detailTab'),'overview');}
   w.document.querySelector<HTMLButtonElement>('[data-tab="relations"]')!.click();assert.equal(w.eval('detailTab'),'relations');w.document.querySelector<HTMLButtonElement>('[data-tab="overview"]')!.click();assert.equal(w.eval('detailTab'),'overview');assert.deepEqual(errors,[]);
  }finally{dom.window.close();}}
 });

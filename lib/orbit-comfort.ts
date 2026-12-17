@@ -1,5 +1,16 @@
 /** Presentation only: keep the reading space and familiar action labels on small screens. */
 export const orbitComfortCss=String.raw`
+.library-preview{
+ position:fixed;z-index:40;pointer-events:none;width:min(390px,calc(100vw - 32px));max-height:42vh;overflow:hidden;
+ background:var(--ui-elevated);color:var(--ui-text);font:14px/1.75 var(--ui-font);overflow-wrap:anywhere;
+ border:1px solid var(--ui-line);border-radius:16px;padding:16px 18px;box-shadow:var(--ui-chrome-shadow)
+}
+.library-preview strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.library-preview p{margin:6px 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;color:var(--ui-body)}
+@media(prefers-reduced-motion:no-preference){
+ .library-preview,main[data-presentation=list] #material-list:not([hidden]){animation:library-in .15s ease-out}
+ @keyframes library-in{from{opacity:0}to{opacity:1}}
+}
 main[data-presentation=list] #view-controls,main[data-presentation=list] .view-zoom,main[data-presentation=list] #reset,
 .library-paging:has(button:disabled:first-child):has(button:disabled:last-child){display:none!important}
 #material-list .library-record p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

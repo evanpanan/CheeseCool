@@ -49,7 +49,7 @@ export function OrbitCanvas(props: Props) {
   useEffect(()=>()=>{libraryRequest.current?.abort();libraryRestoreAbort.current?.abort();},[]);
   const questionDrafts=useRef(new Map<string,string>());
   const [questionScope,setQuestionScope]=useState<QuestionScope|null>(null),[questionOpen,setQuestionOpen]=useState(false);
-  const {navigationUserId,navigationReady}=useWorkspaceActivity();
+  const {navigationUserId,navigationReady,composing}=useWorkspaceActivity();
   const navigation=useRef({userId:navigationUserId,ready:navigationReady});navigation.current={userId:navigationUserId,ready:navigationReady};
   // Keep restored focus until React acknowledges it; queued empty state messages must not reopen or recenter the sheet.
   const restoredNavigation=useRef(false),frameReady=useRef(false),restoringFocus=useRef<string|null>(null);
@@ -77,6 +77,9 @@ export function OrbitCanvas(props: Props) {
   const currentDocument = useRef(document);
   currentDocument.current = document;
   const [paintedDocument, setPaintedDocument] = useState('');
+  useEffect(()=>{
+    frame.current?.contentWindow?.postMessage({type:'cheesecool:composer-focus',active:composing},'*');
+  },[composing,paintedDocument]);
 
   const [revision,setRevision]=useState(0);
   const [recovery,setRecovery]=useState<'idle'|'retrying'|'failed'>('idle');
@@ -213,6 +216,11 @@ export function OrbitCanvas(props: Props) {
     window.addEventListener('cheesecool:appearance', synchronize);
     window.addEventListener('storage', synchronize);
     function command(event:Event){const data=(event as CustomEvent).detail;if(!data||!['topic','fit','restore'].includes(data.action))return;frame.current?.contentWindow?.postMessage({...data,type:'cheesecool:command'},'*');}
+    // Hover never moves keyboard focus into the sandbox.
+    function dismissHover(event:KeyboardEvent){
+      if(event.key==='Escape')frame.current?.contentWindow?.postMessage({type:'cheesecool:dismiss-hover'},'*');
+    }
+    window.addEventListener('keydown',dismissHover);
     window.addEventListener('cheesecool:command',command);
     function check(){
       const now=Date.now(),action=canvasHealthAction(now,lastHealthCheck.current,lastHealth.current,window.document.hidden,{started:lastRestart.current,ready:frameReady.current,applied:navigationAppliedRef.current});lastHealthCheck.current=now;
@@ -228,6 +236,7 @@ export function OrbitCanvas(props: Props) {
       window.removeEventListener('message', receive);
       window.removeEventListener('cheesecool:appearance', synchronize);
       window.removeEventListener('storage', synchronize);
+      window.removeEventListener('keydown',dismissHover);
       window.removeEventListener('cheesecool:command',command);
       window.clearInterval(healthTimer);
       window.removeEventListener('pageshow',resume);

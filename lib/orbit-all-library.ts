@@ -49,10 +49,6 @@ function resetFullLibraryRange(){
  fullLibraryData=null;fullLibraryLoaded=false;fullLibraryLoading=false;fullLibraryError='';fullLibraryScroll=0;
  ++fullLibraryRequest;
 }
-topicNavigation.addEventListener('click',event=>{
- const button=event.target.closest('button[data-g]');
- if(libraryMode==='list'&&libraryPaging&&filter<0&&button?.dataset.g==='-1')resetFullLibraryRange();
-},true);
 const setLibraryFilter=setFilter;
 setFilter=function(value){
  const previous=filter;setLibraryFilter(value);
