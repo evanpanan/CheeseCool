@@ -67,3 +67,77 @@ test('search evidence is shown consistently in result rows, detail reading and c
   (row as HTMLButtonElement).click();assert.match(h.w.document.querySelector('[aria-label="搜索匹配依据"]')!.textContent!,/正文命中/);assert.equal(h.w.document.querySelector('.search-detail-reason mark')!.textContent,'马斯克');assert.deepEqual(h.errors,[]);
  }finally{h.dom.window.close();}
 });
+
+test('returning from details restores search scroll, keyboard focus and mobile reading height only for that query',async()=>{
+ const h=await fixture(true);
+ try{
+  const {document}=h.w;
+  const ids=['node-0','node-1','node-2'];
+  h.state('观点',ids);
+  h.w.eval('setSheetDetent("reading")');
+  const results=()=>document.querySelector<HTMLElement>('.search-result-list')!;
+  const row=()=>document.querySelector<HTMLButtonElement>('[data-search-node="node-1"]')!;
+  for(const exit of ['[data-search-back]','[data-close]']){
+   results().scrollTop=187;
+   row().focus();
+   row().click();
+   assert.equal(document.querySelector('.panel')!.getAttribute('data-detent'),'peek');
+   document.querySelector<HTMLButtonElement>(exit)!.click();
+   assert.equal(results().scrollTop,187);
+   assert.equal(document.querySelector('.panel')!.getAttribute('data-detent'),'reading');
+   assert.equal(document.activeElement,row());
+  }
+  row().click();
+  h.state('新问题',ids);
+  assert.equal(results().scrollTop,0);
+  assert.equal(document.querySelector('.panel')!.getAttribute('data-detent'),'peek');
+  assert.notEqual(document.activeElement,row());
+  assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});
+
+test('list keeps its scroll for the same search but starts at the first match when the query changes',async()=>{
+ const h=await fixture();
+ try{
+  const ids=['node-0','node-1'];
+  h.state('原问题',ids);
+  h.w.eval('setLibraryMode("list")');
+  const list=h.w.document.querySelector<HTMLElement>('#material-list')!;
+  list.scrollTop=270;
+  h.state('原问题',ids);
+  assert.equal(list.scrollTop,270);
+  h.state('新问题',ids);
+  assert.equal(list.scrollTop,0);
+  list.querySelector<HTMLButtonElement>('[data-library-exit]')!.click();
+  assert(h.messages.some(m=>m.type==='cheesecool:clear-search'));
+  assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});
+
+test('graph and list have independent return positions, and exiting discards both',async()=>{
+ const h=await fixture(true);
+ try{
+  const {document}=h.w;
+  const ids=['node-0','node-1','node-2'];
+  const results=()=>document.querySelector<HTMLElement>('.search-result-list')!;
+  const list=document.querySelector<HTMLElement>('#material-list')!;
+  h.state('观点',ids);
+  h.w.eval('setSheetDetent("reading")');
+  results().scrollTop=241;
+  h.w.eval('setLibraryMode("list")');
+  list.scrollTop=123;
+  list.querySelector<HTMLButtonElement>('[data-library-node]')!.click();
+  document.querySelector<HTMLButtonElement>('[data-search-back]')!.click();
+  assert.equal(list.scrollTop,123);
+  h.w.eval('setLibraryMode("graph")');
+  assert.equal(results().scrollTop,241);
+  assert.equal(document.querySelector<HTMLElement>('.panel')!.dataset.detent,'reading');
+  document.querySelector<HTMLButtonElement>('[data-search-clear]')!.click();
+  h.state('',null);
+  h.state('观点',ids);
+  assert.equal(results().scrollTop,0);
+  assert.equal(list.scrollTop,0);
+  assert.equal(document.querySelector<HTMLElement>('.panel')!.dataset.detent,'peek');
+  assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});

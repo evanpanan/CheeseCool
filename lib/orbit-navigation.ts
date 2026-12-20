@@ -13,7 +13,8 @@ const renderNavigationPanel=renderPanel;
 renderPanel=function(){
  const signature=panel.dataset.content,scroll=panel.querySelector('.detail-viewport')?.scrollTop||0;
  renderNavigationPanel();
- if(signature&&panel.dataset.content===signature){const body=panel.querySelector('.detail-viewport');if(body)body.scrollTop=scroll;}
+ // Search restores its own position, including a return from a hidden list view.
+ if(panel.dataset.search!=='true'&&signature&&panel.dataset.content===signature){const body=panel.querySelector('.detail-viewport');if(body)body.scrollTop=scroll;}
 };
 function navigationSnapshot(){
  const camera=cameraTween?.to||{scale,ox,oy};

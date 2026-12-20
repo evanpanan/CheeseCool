@@ -49,6 +49,21 @@ html[data-theme] .panel .detail-toolbar .search-result-back+.tag{display:none}
 }
 .detail-copy-scope{flex:0 0 100%;margin:0;min-width:0;text-align:center;font:400 12px/1.5 var(--ui-font);color:var(--ui-muted)}
 html[data-theme] .panel .detail-pagination:has(.detail-copy-scope){row-gap:4px;padding-top:4px}
+/* Keep search feedback visible even on the half sheet, without an empty footer. */
+.panel[data-search=true]>.detail-toolbar{margin:0;flex:none}
+.panel[data-search=true] .search-result-actions:empty,
+#material-list .library-actions:empty{display:none}
+.panel[data-search=true]:not(:has([data-search-node])) .detail-header>.search-result-description{display:block}
+#material-list .library-heading:has(.library-search-exit)>div:first-child{flex:1 1 110px}
+#material-list .library-heading:has(.library-search-exit) h2{
+ display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden
+}
+#material-list .library-search-exit{flex:none;white-space:nowrap;padding-inline:10px}
+@media(max-width:650px) and (max-height:600px){
+ html[data-theme] .panel[data-search=true][data-detent=peek]{gap:6px;padding-block:8px calc(8px + env(safe-area-inset-bottom))}
+ .panel[data-search=true][data-detent=peek] .detail-header h2{-webkit-line-clamp:1}
+ .panel[data-search=true][data-detent=peek] .search-result-actions{padding-top:6px}
+}
 html[data-theme] .search-result-actions [data-search-copy],html[data-theme] .library-actions [data-full-copy]{height:auto;line-height:1.4;padding:6px;white-space:normal}
 html[data-theme] :is([data-search-copy],[data-full-copy]) small{display:block;font:400 11px/1.45 var(--ui-font);color:var(--ui-muted)}
 html[data-theme] .search-result-actions [data-search-copy]{flex:1.35}

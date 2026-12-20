@@ -5,7 +5,7 @@ import chromium from '@sparticuz/chromium';
 import {buildNetwork} from '../lib/knowledge-network';
 import {orbitDocument} from '../lib/orbit-document';
 
-const graph = buildNetwork([0,1,2].map(i => ({
+const graph = buildNetwork(Array.from({length:18}, (_,i) => ({
   id:'n'+i, title:'深入理解界面设计', original_url:'https://example.invalid/'+i,
   final_url:null, platform:'web', summary:'真实案例', ai_summary:'理解产品的使用场景，做出更好的交互设计。'.repeat(10),
   status:'indexed', tags:['人工智能']
@@ -23,6 +23,47 @@ try {
     const frame = await (await page.$('iframe'))!.contentFrame();
     assert(frame);
     await frame.setContent(doc);
+    await frame.evaluate(`
+      function searchFor(term, count=18){
+        dispatchEvent(new MessageEvent('message',{source:parent,data:{
+          type:'cheesecool:state',mode:'light',query:term,searchIds:payload.nodes.slice(0,count).map(n=>n.id),focus:'',paused:true
+        }}));
+      }
+      searchFor('没有结果',0);
+    `);
+    assert(await frame.$eval('.detail-header .search-result-description',el=>el.getClientRects().length>0),
+      'empty search message should be visible at '+width);
+    await frame.evaluate("searchFor('设计');if(w<=650)setSheetDetent('reading')");
+    await frame.evaluate(async () => {
+      await Promise.all(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished.catch(()=>{})));
+    });
+    const position = await frame.evaluate(() => {
+      const row = document.querySelectorAll<HTMLButtonElement>('[data-search-node]')[13];
+      row.focus();
+      row.scrollIntoView({block:'center'});
+      const before = document.querySelector('.search-result-list')!.scrollTop;
+      row.click();
+      document.querySelector<HTMLButtonElement>('[data-search-back]')!.click();
+      return {before,after:document.querySelector('.search-result-list')!.scrollTop,
+        detent:document.querySelector<HTMLElement>('.panel')!.dataset.detent,
+        focused:document.activeElement?.getAttribute('data-search-node')===row.dataset.searchNode};
+    });
+    assert(position.before>0 && position.after===position.before && position.focused && position.detent==='reading',
+      width+'px return from result '+JSON.stringify(position));
+    if (width===390) {
+      await page.setViewport({width:height,height:width});
+      await frame.waitForSelector('[data-search-clear].detail-close',{visible:true});
+      assert(await frame.$eval('.panel',el=>el.getBoundingClientRect().bottom<=innerHeight),'landscape search must fit');
+      await page.setViewport({width,height});
+      await frame.waitForSelector('[data-search-clear].scope-exit',{visible:true});
+    }
+    await frame.evaluate("setLibraryMode('list');libraryList.scrollTop=450;searchFor('新搜索')");
+    assert.equal(await frame.$eval('#material-list',el=>el.scrollTop),0);
+    assert(await frame.$eval('[data-library-exit]',el=>{
+      const box=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+    }), 'list search exit should be reachable at '+width);
+    await frame.evaluate("searchFor('');setLibraryMode('graph')");
     await frame.evaluate(`
       document.documentElement.dataset.theme='light';
       verifiedVideoUrls.set('n0','https://example.invalid/video');
