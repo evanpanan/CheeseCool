@@ -22,7 +22,31 @@ html[data-theme] .panel .detail-pagination .detail-tool{height:54px;min-height:5
 .detail-tool[data-copy-count]::after{content:attr(data-copy-count);position:absolute;top:1px;left:calc(50% + 8px);padding:0 3px;font:600 10px/14px var(--ui-font);border-radius:7px;color:var(--ui-accent-text);background:var(--ui-surface);pointer-events:none}
 
 .detail-source-title{border:1px solid var(--ui-line)}
-.detail-toolbar .tag{letter-spacing:0}
+/* Keep the full hit areas and focus rings inside the panel, even with a long category. */
+.panel .detail-header{overflow:visible}
+.detail-header .detail-toolbar{margin:0 0 8px;min-height:44px;gap:4px}
+.detail-header .detail-toolbar button{flex:none;white-space:nowrap}
+.detail-header .detail-toolbar .tag{
+ min-width:0;letter-spacing:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis
+}
+html[data-theme] .panel:not([data-detent=peek]) .detail-toolbar .tag{display:block}
+/* The return button takes the category slot, just like “上一条”. */
+html[data-theme] .panel .detail-toolbar .search-result-back+.tag{display:none}
+.detail-header .detail-toolbar .tag::before{display:inline-block;margin-right:7px;vertical-align:middle}
+.detail-header .detail-toolbar [data-close]::after{content:none}
+@media(max-width:900px){
+ /* Full-width details must sit above the view switch and category controls. */
+ main .panel.show{z-index:9}
+}
+@media(min-width:651px) and (max-height:500px){
+ .panel.show:not([data-search=true]){padding-block:8px;gap:5px;overflow-y:auto}
+ .panel:not([data-search=true]) .detail-header{display:flex;flex-wrap:wrap;align-items:center}
+ .detail-header .detail-toolbar{flex:0 0 100%;min-width:0;margin-bottom:4px}
+ .detail-header .detail-title-row{flex:1 1 100px;align-items:center}
+ html[data-theme] .detail-header .detail-title-toggle{margin:0}
+ .panel:not([data-search=true]) .detail-viewport{min-height:28px}
+ .panel .detail-tools{padding-block:0}
+}
 .detail-copy-scope{flex:0 0 100%;margin:0;min-width:0;text-align:center;font:400 12px/1.5 var(--ui-font);color:var(--ui-muted)}
 html[data-theme] .panel .detail-pagination:has(.detail-copy-scope){row-gap:4px;padding-top:4px}
 html[data-theme] .search-result-actions [data-search-copy],html[data-theme] .library-actions [data-full-copy]{height:auto;line-height:1.4;padding:6px;white-space:normal}
@@ -38,11 +62,9 @@ html[data-theme] .library-actions{flex-wrap:wrap;max-width:100%}
 .detail-viewport:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:-2px}
 @media(max-width:650px){
  html[data-theme] .panel:not([data-search=true]),html[data-theme] .panel.show:not([data-search=true]){gap:12px;padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
- .panel:not([data-search=true]) .detail-toolbar{margin-bottom:4px;min-height:44px}
+ .panel:not([data-search=true]) .detail-toolbar{margin-bottom:4px;gap:8px}
  html[data-theme] .detail-toolbar [data-close]{flex:none;min-width:44px;min-height:44px}
  .detail-toolbar :is([data-back],.search-result-back){flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-inline:2px}
- .detail-toolbar .detail-ask{flex:none;white-space:nowrap}
- .detail-toolbar .tag{white-space:nowrap;text-overflow:ellipsis}
  html[data-theme] .panel[data-detent=peek] .detail-pagination:has(.detail-copy-scope){row-gap:2px;padding-top:2px}
  html[data-theme] .panel .detail-title-row h2{font-size:21px;line-height:1.4}
  html[data-theme] .panel[data-detent=peek] .detail-title-row h2{font-size:19px;line-height:1.4}
@@ -144,7 +166,7 @@ html[data-theme] :is(.panel,.workspace-modes,#material-list) :is(button,a):focus
  #material-list .library-actions:has([data-full-copy]){display:grid;grid-template-columns:auto minmax(0,1fr) auto}
  #material-list .library-actions [data-full-copy]{padding-inline:4px}
  #material-list .library-actions :is([data-full-refresh],[data-full-share]){padding-inline:12px}
- html[data-theme] .panel .detail-title-edit{margin-block:-6px}
+ html[data-theme] .panel .detail-title-edit{margin-block:-2px -6px}
 }
 @media(max-width:360px){
  .workspace-modes.app-segmented button{padding-inline:9px}
