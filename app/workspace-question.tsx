@@ -7,6 +7,11 @@ import './workspace-question.css';
 export type QuestionScope={ids:string[];title:string};
 type Citation={chunk_id:string;bookmark_id:string;title:string;quote:string;archive_url?:string};
 type Turn={question:string;answer:string;citations:Citation[]};
+const researchPrompts=[
+ ['梳理脉络','请按主题梳理这些资料的核心问题和主要结论，标出各条资料之间的联系并引用依据。'],
+ ['比较观点','请比较这些资料的共识与分歧，列出各自的原文依据，并指出还缺少哪些证据。'],
+ ['提炼新想法','请结合这些资料提出值得进一步验证的新想法。区分原文事实和你的推断，并给出验证方法。']
+] as const;
 export function WorkspaceQuestion({scope,open,onClose,draft,onDraft}:{scope:QuestionScope;open:boolean;onClose:()=>void;draft?:string;onDraft?:(text:string)=>void}){
  const [turns,setTurns]=useState<Turn[]>([]),[question,setQuestion]=useState(draft||''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[conflict,setConflict]=useState(false),[thread,setThread]=useState<{id:string;version:number}|null>(null);
  const root=useRef<HTMLDivElement>(null),field=useRef<HTMLTextAreaElement>(null),request=useRef<AbortController|null>(null),generation=useRef(0),previousFocus=useRef<HTMLElement|null>(null),messages=useRef<HTMLDivElement>(null);
@@ -44,7 +49,13 @@ export function WorkspaceQuestion({scope,open,onClose,draft,onDraft}:{scope:Ques
  return createPortal(<div ref={root} className="workspace-question-overlay" onClick={e=>{if(e.target===e.currentTarget)onClose();}}><section className="workspace-question" role="dialog" aria-modal="true" aria-labelledby="workspace-question-title" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose();}if(e.key==='Tab'){const items=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),textarea,a,summary')],first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
  <header><div><h2 id="workspace-question-title">问 AI</h2><p title={scope.title}>{scope.title}</p></div><div className="question-header-actions">{thread&&<button type="button" className="app-action" disabled={busy} onClick={()=>{setTurns([]);setThread(null);setError('');setConflict(false);field.current?.focus();}}>新对话</button>}<button className="app-icon-button" aria-label="返回资料" onClick={onClose}>×</button></div></header>
  <div className="question-scope">仅使用所选 {scope.ids.length} 条资料的已采集正文</div>
- <div className="question-messages" ref={messages} aria-live="polite">{!turns.length&&<div className="question-empty"><h3>从这些资料继续思考</h3><p>可以提炼要点、比较观点，或核对一个具体问题。回答会附上可查证的原文片段。</p></div>}{turns.map((turn,i)=><article key={i}><h3>{turn.question}</h3><div className="question-answer">{turn.answer.split(/\n\n/).map((paragraph,k)=>{
+ <div className="question-messages" ref={messages} aria-live="polite">{!turns.length&&<div className="question-empty"><h3>从这些资料继续思考</h3><p>可以提炼要点、比较观点，或核对一个具体问题。回答会附上可查证的原文片段。</p>
+ {scope.ids.length>1&&!question&&!busy&&<div className="research-prompts">
+   {researchPrompts.map(([label,text])=><button type="button" className="app-action" key={label} onClick={()=>{
+     setQuestion(text);onDraft?.(text);field.current?.focus();
+   }}>{label}</button>)}
+ </div>}
+ </div>}{turns.map((turn,i)=><article key={i}><h3>{turn.question}</h3><div className="question-answer">{turn.answer.split(/\n\n/).map((paragraph,k)=>{
    const suffix=paragraph.match(/(?:〔\d+〕)+$/)?.[0]||'';
    const refs=Array.from(suffix.matchAll(/〔(\d+)〕/g),m=>Number(m[1])-1);
    if(!refs.length||refs.some(n=>!turn.citations[n]))return <ReactMarkdown key={k} components={{a:({children})=><span>{children}</span>}}>{paragraph}</ReactMarkdown>;

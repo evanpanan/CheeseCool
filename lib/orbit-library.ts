@@ -41,6 +41,21 @@ function decorateImportedScope(){
  }else{panel.querySelector('.search-detail-reason')?.remove();const back=panel.querySelector('[data-search-back]');if(back){back.textContent='‹ 已加入的星群';back.setAttribute('aria-label','返回已加入的星群');}}
  if(libraryMode==='list'){const meta=libraryList.querySelector('.library-heading small');if(meta)meta.textContent=count+' 条已加入的资料'+(total>count?' · 共 '+total+' 条，可搜索其余内容':'');}
 }
-const renderLibraryPanel=renderPanel;renderPanel=function(){renderLibraryPanel();panel.dataset.resultKind=resultKind;renderLibrary();decorateImportedScope();if(libraryMode==='list'&&!selected&&panel.dataset.search==='true'){panel.hidden=true;panel.classList.remove('show');}if(!payload.readOnly&&selected&&!panel.querySelector('[data-ask-ai]')){const toolbar=panel.querySelector('.detail-toolbar');if(toolbar){const ask=document.createElement('button');ask.type='button';ask.className='detail-ask app-action';ask.dataset.askAi='';ask.textContent='问 AI';ask.setAttribute('aria-label','仅基于当前资料问 AI');toolbar.insertBefore(ask,toolbar.querySelector('[data-share-neighborhood],[data-close]'));}}if(!payload.readOnly&&panel.dataset.search==='true'&&searchResultNodes().length&&!panel.querySelector('[data-search-ask]')){const actions=panel.querySelector('.search-result-actions');if(actions){const button=document.createElement('button');button.type='button';button.dataset.searchAsk='';button.className='app-action';button.textContent='问 AI';button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids:searchResultNodes().map(n=>n.id),title:'“'+query+'”的搜索结果'},'*');actions.append(button);}}};
+function addClusterResearch(){
+ const list=panel.querySelector('.detail-related-list');
+ if(!list||payload.readOnly||!selected||detailTab!=='relations'||panel.querySelector('[data-research-cluster]'))return;
+ const ids=[...new Set([selected.id,...neighbors(selected).map(node=>node.id)])];
+ if(ids.length<2||ids.length>2000)return;
+ const title=(payloadById.get(selected.id)?.detail_title||selected.shortLabel||selected.label)+' · 关联星群';
+ const button=document.createElement('button');
+ button.type='button';
+ button.className='app-action';
+ button.dataset.researchCluster='';
+ button.textContent='研究此星群 · '+ids.length+' 条';
+ button.setAttribute('aria-label','用 AI 研究当前芝士和直接关联，共 '+ids.length+' 条');
+ button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids,title},'*');
+ list.before(button);
+}
+const renderLibraryPanel=renderPanel;renderPanel=function(){renderLibraryPanel();addClusterResearch();panel.dataset.resultKind=resultKind;renderLibrary();decorateImportedScope();if(libraryMode==='list'&&!selected&&panel.dataset.search==='true'){panel.hidden=true;panel.classList.remove('show');}if(!payload.readOnly&&selected&&!panel.querySelector('[data-ask-ai]')){const toolbar=panel.querySelector('.detail-toolbar');if(toolbar){const ask=document.createElement('button');ask.type='button';ask.className='detail-ask app-action';ask.dataset.askAi='';ask.textContent='问 AI';ask.setAttribute('aria-label','仅基于当前资料问 AI');toolbar.insertBefore(ask,toolbar.querySelector('[data-share-neighborhood],[data-close]'));}}if(!payload.readOnly&&panel.dataset.search==='true'&&searchResultNodes().length&&!panel.querySelector('[data-search-ask]')){const actions=panel.querySelector('.search-result-actions');if(actions){const button=document.createElement('button');button.type='button';button.dataset.searchAsk='';button.className='app-action';button.textContent='问 AI';button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids:searchResultNodes().map(n=>n.id),title:'“'+query+'”的搜索结果'},'*');actions.append(button);}}};
 window.addEventListener('message',event=>{if(event.source===parent&&['cheesecool:state','cheesecool:graph','cheesecool:command'].includes(event.data?.type))renderLibrary();});
 `;

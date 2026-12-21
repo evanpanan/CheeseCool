@@ -119,3 +119,22 @@ test('hover never closes a detail, drops a search, or silently resets a tag',asy
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
+
+test('cluster research is limited to the selected record and direct neighbors, with single-record questions unchanged',()=>{
+ for(const readOnly of [false,true]){
+  const f=fixture(readOnly);
+  try{
+   f.w.eval('adjacency.clear();adjacency.set(nodes[0],new Set([nodes[1],nodes[2]]));adjacency.set(nodes[1],new Set([nodes[3]]));show(nodes[0]);switchDetailTab("relations")');
+   const button=f.w.document.querySelector<HTMLButtonElement>('[data-research-cluster]');
+   if(readOnly){assert.equal(button,null);continue;}
+   assert.match(button!.textContent!,/3 条/);
+   button!.click();
+   const ids=Array.from(f.w.eval('nodes.slice(0,3).map(n=>n.id)') as string[]);
+   const last=()=>f.messages.filter(m=>m.type==='cheesecool:ask-scope').at(-1);
+   assert.deepEqual([...last().ids],ids);
+   f.w.document.querySelector<HTMLButtonElement>('[data-ask-ai]')!.click();
+   assert.deepEqual([...last().ids],ids.slice(0,1));
+   assert.deepEqual(f.errors,[]);
+  }finally{f.dom.window.close();}
+ }
+});

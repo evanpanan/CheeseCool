@@ -21,6 +21,7 @@ html[data-theme] .panel .detail-pagination .detail-tool{height:54px;min-height:5
 .detail-tool[data-copy-count]{position:relative}
 .detail-tool[data-copy-count]::after{content:attr(data-copy-count);position:absolute;top:1px;left:calc(50% + 8px);padding:0 3px;font:600 10px/14px var(--ui-font);border-radius:7px;color:var(--ui-accent-text);background:var(--ui-surface);pointer-events:none}
 
+.panel .detail-viewport [data-research-cluster]{width:100%;min-height:44px;margin:0 0 6px}
 .detail-source-title{border:1px solid var(--ui-line)}
 /* Keep the full hit areas and focus rings inside the panel, even with a long category. */
 .panel .detail-header{overflow:visible}

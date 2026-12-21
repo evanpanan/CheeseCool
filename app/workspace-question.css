@@ -10,3 +10,6 @@
 
 .question-header-actions .app-icon-button{font-size:22px}
 .workspace-question footer .app-action{min-width:80px}
+
+.research-prompts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.research-prompts .app-action{min-height:44px;padding-inline:12px;font-size:14px}
