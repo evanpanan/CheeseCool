@@ -19,3 +19,34 @@ test('writing keyboard saves respect required content, IME input and the active 
 test('a full local draft store is reported honestly and does not prevent explicit cloud saving',async()=>{const h=await fixture();try{Object.defineProperty(h.w.Storage.prototype,'setItem',{configurable:true,value(){throw new h.w.DOMException('full','QuotaExceededError');}});await h.fill('#composition-title','需要保存到云端');await h.fill('#composition-body','不能丢掉的本机输入');await h.wait(()=>h.w.document.querySelector('.write-status')!.textContent!.includes('空间不足'));assert(!h.w.document.querySelector('.write-status')!.textContent!.includes('草稿已保留'));h.click('保存');await h.wait(()=>h.requests.length===1);await h.wait(()=>h.w.document.querySelector('.write-status')!.textContent!.includes('已保存到芝士库'));assert.equal(h.requests[0].content,'不能丢掉的本机输入');assert.deepEqual(h.errors,[]);}finally{h.dom.window.close();}});
 
 test('reference-search errors remain inside the active dialog and clearing search recovers focus immediately',async()=>{const h=await fixture();try{const original=h.w.fetch.bind(h.w);let fail=true;h.w.fetch=(async(...args:Parameters<typeof fetch>)=>{if(fail&&String(args[0]).includes('?q='))return Response.json({error:'查找服务暂不可用，请重试'},{status:503});return original(...args);})as typeof fetch;h.click('＋ 引用芝士');await h.wait(()=>!!h.w.document.querySelector('#reference-search'));await h.fill('#reference-search','来源');await h.wait(()=>!!h.w.document.querySelector('.write-picker [role=alert]'));assert.match(h.w.document.querySelector('.write-picker [role=alert]')!.textContent!,/暂不可用/);assert(!h.w.document.querySelector('.write-picker-results')!.textContent!.includes('没有匹配'));h.w.document.querySelector<HTMLButtonElement>('[aria-label="清空引用搜索"]')!.click();await h.wait(()=>h.w.document.querySelector<HTMLInputElement>('#reference-search')!.value==='');assert.equal(h.w.document.activeElement!.id,'reference-search');assert.equal(h.w.document.querySelector('.write-picker [role=alert]'),null);fail=false;await h.fill('#reference-search','来源');await h.wait(()=>!!h.w.document.querySelector('.write-picker-results button'));assert.deepEqual(h.errors,[]);}finally{h.dom.window.close();}});
+
+test('topic suggestions require explicit addition and save, and history reopens within the saved scope',async()=>{
+ const h=await fixture();
+ try{
+  const original=h.w.fetch.bind(h.w);
+  h.w.HTMLElement.prototype.scrollTo=()=>{};
+  h.w.fetch=(async(url,init)=>{
+   if(String(url).includes('/api/workspace/research?'))return Response.json({
+    suggestions:[{id:target,title:'新资料',reason:'共同标签 · 界面'}],
+    history:[{id:owner,title:'前次研究',updated_at:'2026-01-01'}]});
+   if(String(url).includes('/api/knowledge?id='))return Response.json({conversation:{
+    id:owner,version:1,scope_ids:[target,h.requests[0].id],turns:[{question:'前次研究',answer:'研究结论',citations:[]}]}}
+   );
+   return original(url,init);
+  }) as typeof fetch;
+  h.click('＋ 新建专题');await h.fill('#composition-title','界面设计');h.click('保存');
+  await h.wait(()=>!!h.w.document.querySelector('.topic-thread'));
+  assert.equal(h.requests[0].references.length,0);
+  h.click('＋ 加入');
+  await h.wait(()=>!!h.w.document.querySelector('.write-reference-title'));
+  assert.equal(h.requests.length,1);
+  h.click('保存');
+  await h.wait(()=>h.requests.length===2&&!!h.w.document.querySelector('.topic-thread:not(:disabled)'));
+  assert.equal(h.requests[1].references[0].target_id,target);
+  h.w.document.querySelector<HTMLButtonElement>('.topic-thread')!.click();
+  await h.wait(()=>!!h.w.document.querySelector('.question-answer'));
+  assert.match(h.w.document.querySelector('.question-answer')!.textContent!,/研究结论/);
+  assert.ok(h.w.document.querySelector('#workspace-question-input'));
+  assert.deepEqual(h.errors,[]);
+ }finally{h.dom.window.close();}
+});

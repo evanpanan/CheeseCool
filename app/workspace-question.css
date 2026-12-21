@@ -13,3 +13,13 @@
 
 .research-prompts{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
 .research-prompts .app-action{min-height:44px;padding-inline:12px;font-size:14px}
+.question-scope:has(button){display:flex;align-items:center;justify-content:space-between;gap:8px}
+.question-scope button,.research-draft button.app-action{flex:none;font-size:13px;padding-inline:10px}
+.research-draft{overflow-wrap:anywhere;font-size:14px}
+.research-draft label{display:grid;gap:8px;margin-bottom:18px}
+.research-draft input,.research-draft textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--ui-line);background:var(--ui-surface);color:inherit;font-size:16px;line-height:1.6}
+.research-draft>div,.research-member{display:flex;align-items:center;gap:12px;min-height:46px;width:100%;text-align:left;padding:8px;background:none;color:inherit;border:0;border-bottom:1px solid var(--ui-line)}
+.research-member[aria-pressed=true] span{color:var(--ui-accent-text)}
+.research-member:hover{background:var(--ui-soft)}
+.research-save{padding:16px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--ui-line)}
+.research-save button{width:100%;min-height:44px}

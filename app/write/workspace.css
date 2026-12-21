@@ -169,3 +169,15 @@ html[data-theme] .write-reference-search input:focus-visible{outline:none}
 .write-title-block:focus-within,.write-document:focus-within{border-color:var(--ui-muted);box-shadow:0 0 0 3px var(--ui-soft)}
 .write-title-block:focus-within>.write-title-label,.write-document:focus-within>.write-body-label{color:var(--ui-text)}
 .write-references>.write-empty{margin-bottom:0}
+
+.topic-research{margin:16px 0;padding:12px 16px;background:var(--ui-soft);border:1px solid var(--ui-line);border-radius:16px;font-size:14px}
+.topic-research div,.topic-thread{display:flex;align-items:center;gap:10px;justify-content:space-between;min-height:44px}
+.topic-research>div{flex-wrap:wrap;font-size:13px;color:var(--ui-muted)}
+.topic-research span{flex:1;overflow-wrap:anywhere}
+.topic-research details{border-top:1px solid var(--ui-line);margin-top:10px}
+.topic-research summary{cursor:pointer;line-height:44px;font-weight:550}
+.topic-research small{display:block;color:var(--ui-muted);line-height:1.7}
+.topic-research .app-action{min-height:44px;padding:8px 12px;font-size:14px}
+.topic-thread{width:100%;padding:8px;text-align:left;border:0;background:none;color:inherit;cursor:pointer;border-radius:10px}
+.topic-thread:hover{background:var(--ui-surface)}
+@media(max-width:550px){.topic-research>div span{order:3;flex-basis:100%}}
