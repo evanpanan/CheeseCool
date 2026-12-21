@@ -38,6 +38,12 @@ html[data-theme] .panel .detail-toolbar .search-result-back+.tag{display:none}
  /* Full-width details must sit above the view switch and category controls. */
  main .panel.show{z-index:9}
 }
+/* Leave room for the summary on shorter desktop windows without shrinking the buttons. */
+@media(min-width:901px) and (min-height:501px) and (max-height:680px){
+ .panel.show:not([data-search=true]){gap:10px;padding-block:16px}
+ .detail-header .detail-toolbar{margin-bottom:4px}
+ html[data-theme] .detail-header .detail-title-toggle{margin-top:2px}
+}
 @media(min-width:651px) and (max-height:500px){
  .panel.show:not([data-search=true]){padding-block:8px;gap:5px;overflow-y:auto}
  .panel:not([data-search=true]) .detail-header{display:flex;flex-wrap:wrap;align-items:center}

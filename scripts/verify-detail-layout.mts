@@ -13,7 +13,7 @@ const graph = buildNetwork(Array.from({length:18}, (_,i) => ({
 const doc = orbitDocument.replace('__PAYLOAD__', 'window.__cheesecool='+JSON.stringify(graph)+';');
 const browser = await puppeteer.launch({executablePath:await chromium.executablePath(),headless:true,args:['--no-sandbox']});
 try {
-  for (const [width,height] of [[1280,800],[1024,422],[820,600],[680,355],[390,770],[320,508]]) {
+  for (const [width,height] of [[1280,800],[1366,640],[1440,980],[1024,422],[820,600],[680,355],[390,770],[320,508]]) {
     const page = await browser.newPage();
     const errors:string[] = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -100,7 +100,13 @@ try {
         }
         if (toolbar.offsetHeight>46) problems.push('toolbar wrapped');
         if (panel.scrollWidth>panel.clientWidth) problems.push('horizontal overflow');
-        if (panel.querySelector('.detail-viewport')!.clientHeight<24) problems.push('no reading space');
+        const readingHeight = panel.querySelector('.detail-viewport')!.clientHeight;
+        if (readingHeight<24) problems.push('no reading space');
+        if (innerWidth>900 && innerHeight>=640) {
+          const box = panel.getBoundingClientRect();
+          if (box.top<16 || box.bottom>innerHeight-16) problems.push('missing panel clearance');
+          if (readingHeight<Math.min(innerHeight,800)-500) problems.push('cramped reading area: '+readingHeight);
+        }
         for (const el of panel.querySelectorAll<HTMLElement>('.detail-header button,.detail-header .tag,.detail-tabs button,.detail-pagination :is(a,button)')) {
           const r = el.getBoundingClientRect();
           if (!r.width || !r.height || el.matches(':disabled')) continue;
