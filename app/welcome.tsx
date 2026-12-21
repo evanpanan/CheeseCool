@@ -9,7 +9,7 @@ import { WelcomeSky } from './welcome-sky';
 import './welcome.css';
 
 export function WelcomeHeader({login=false}:{login?:boolean}) {
-  return <header className="welcome-header"><Link href="/" aria-label="CheeseCool 首页"><Brand/></Link><nav><ThemeSwitch/><Link className="app-action welcome-nav-link" href={login?'/':'/login'}>{login?'返回首页':'登录'}</Link></nav></header>;
+  return <header className="welcome-header"><Link href="/"><Brand/></Link><nav><ThemeSwitch/><Link className="app-action welcome-nav-link" href={login?'/':'/login'}>{login?'返回首页':'登录'}</Link></nav></header>;
 }
 
 function StarTrail({className}: {className: string}) {

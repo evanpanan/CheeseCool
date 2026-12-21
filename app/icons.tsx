@@ -1,3 +1,4 @@
+import { BrandWordmark } from './brand-wordmark';
 import { InteractiveBrand } from './interactive-brand';
 
 type IconName = 'adjust' | 'chevron' | 'plus' | 'search' | 'archive' | 'close' | 'lock' | 'link' | 'check';
@@ -24,6 +25,6 @@ export function CheeseMark({ size = 32 }: { size?: number }) {
 export function Brand() {
   return <InteractiveBrand>
     <CheeseMark/>
-    <span className="brand-wordmark">Cheese<span className="brand-accent">Cool</span></span>
+    <BrandWordmark/>
   </InteractiveBrand>;
 }

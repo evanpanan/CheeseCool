@@ -164,6 +164,7 @@ export function InteractiveBrand({ children }: { children: ReactNode }) {
             const range = document.createRange();
             range.setStart(textNode, index); range.setEnd(textNode, index + 1);
             const glyph = range.getBoundingClientRect();
+            if (!glyph.width || !glyph.height) continue;
             const metrics = brush.measureText(text[index]);
             const descent = Number.isFinite(metrics.fontBoundingBoxDescent) ? metrics.fontBoundingBoxDescent : fontSize * .22;
             brush.fillText(text[index], glyph.left - box.left, glyph.bottom - box.top - descent);

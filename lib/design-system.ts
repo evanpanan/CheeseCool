@@ -21,6 +21,9 @@ export const productThemes={
 } as const;
 const variables=(theme:typeof productThemes.light|typeof productThemes.dark)=>Object.entries(theme).map(([key,value])=>'--ui-'+key.replace(/[A-Z]/g,c=>'-'+c.toLowerCase())+':'+value+';').join('');
 export const productDesignCss=`
+.brand-zh:not(:lang(zh)),.brand-default:lang(zh){display:none}
+.brand-wordmark:lang(zh){letter-spacing:.02em}
+.brand-home-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 :root{
  --ui-font:${productFontFamily};--ui-text-xs:11px;--ui-text-sm:12px;--ui-text-label:13px;--ui-text-body:14px;--ui-text-section:18px;--ui-text-title:28px;
  --ui-weight-body:400;--ui-weight-control:500;--ui-weight-heading:600;--ui-leading-body:1.75;--ui-leading-reading:1.85;--ui-leading-heading:1.4;
