@@ -14,7 +14,7 @@ test('in-place source editing keeps text on a failed save, retries, and preserve
  const h=await fixture(true);try{
   const submit=h.w.document.querySelector<HTMLButtonElement>('button[type=submit]')!;assert(submit.disabled);const raw='\n 用户粘贴的第一段原文。\n\n第二段也应该原样保留。  ';await h.fill(raw);assert(!submit.disabled);h.submit();await h.wait(()=>h.w.document.querySelector('[role=alert]')!.textContent!.includes('暂时保存失败'));
   assert.equal(h.w.document.querySelector('textarea')!.value,raw);assert.equal((h.w as any).__draft,raw);h.submit();await h.wait(()=>(h.w as any).__saved===1);
-  assert.equal(h.requests.length,2);assert.equal(h.requests[1].endpoint,'/api/bookmarks/'+id+'/annotations');assert.equal(h.requests[1].operation,'supplement');assert.equal(h.requests[1].content,raw);assert.equal(h.requests[1].html,undefined);assert.equal(h.w.location.href,'https://cheese.test/');assert.equal(h.w.document.querySelector('[role=dialog]'),null);assert.deepEqual(h.errors,[]);
+  assert.equal(h.requests.length,2);assert.equal(h.requests[1].endpoint,'/api/bookmarks/'+id+'/annotations');assert.equal(h.requests[1].operation,'supplement');assert.equal(h.requests[1].content,raw);assert.equal(h.requests[1].html,undefined);assert.equal(h.w.location.href,'https://cheese.test/');await h.wait(()=>!h.w.document.querySelector('[role=dialog]'));assert.equal(h.w.document.querySelector('[role=dialog]'),null);assert.deepEqual(h.errors,[]);
  }finally{h.dom.window.close();}
 });
 test('cancel retains the per-page draft; ordinary Enter never submits and invalid content cannot be saved',async()=>{

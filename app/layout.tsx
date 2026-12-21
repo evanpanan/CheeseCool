@@ -1,3 +1,6 @@
+import {LanguageSync} from './language';
+import {languageBootstrap} from '@/lib/language';
+import './language.css';
 import type { Metadata, Viewport } from 'next';
 import { siteMetadata, siteStructuredData } from '@/lib/site-metadata';
 import { appearanceBootstrap } from '@/lib/appearance';
@@ -25,7 +28,7 @@ export const viewport: Viewport = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   const structured=siteStructuredData();
   return <html lang="zh-CN" suppressHydrationWarning>
-    <head><style id="cheesecool-design-system" dangerouslySetInnerHTML={{__html:productDesignCss}}/><script dangerouslySetInnerHTML={{ __html: appearanceBootstrap }}/>{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structured).replace(/</g,'\\u003c')}}/>}</head>
-    <body>{children}<SessionMotion/><ProductValidation/></body>
+    <head><style id="cheesecool-design-system" dangerouslySetInnerHTML={{__html:productDesignCss}}/><script dangerouslySetInnerHTML={{ __html: languageBootstrap+appearanceBootstrap }}/>{structured && <script type="application/ld+json" dangerouslySetInnerHTML={{__html:JSON.stringify(structured).replace(/</g,'\\u003c')}}/>}</head>
+    <body><LanguageSync/>{children}<SessionMotion/><ProductValidation/></body>
   </html>;
 }

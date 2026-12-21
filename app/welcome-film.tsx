@@ -1,8 +1,11 @@
 'use client';
 
+import {useText} from '@/app/language';
 import { useEffect, useRef, useState } from 'react';
 
 export function WelcomeFilm({onError}: {onError: () => void}) {
+  const tr=useText();
+
   const videoRef = useRef<HTMLVideoElement>(null);
   const manualPlay = useRef<boolean | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -77,18 +80,18 @@ export function WelcomeFilm({onError}: {onError: () => void}) {
       preload="none" muted={muted} loop playsInline
       onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onError={onError}/>
     <div className="welcome-film-tools">
-      <button onClick={togglePlayback} aria-label={playing ? '暂停宣传片' : '播放宣传片'}>
+      <button onClick={togglePlayback} aria-label={playing ? tr("暂停宣传片") : tr("播放宣传片")}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
           <path d={playing ? 'M5.5 5h4.5v14H5.5zm8.5 0h4.5v14H14z' : 'M6 4v16l14-8z'}/>
         </svg>
       </button>
-      <button onClick={() => setMuted(!muted)} aria-label={muted ? '打开配乐' : '静音'}>
+      <button onClick={() => setMuted(!muted)} aria-label={muted ? tr("打开配乐") : tr("静音")}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor">
           <path d="M3 9h4l5-4v14l-5-4H3z"/>
           <path d={muted ? 'm16 10 5 5m0-5-5 5' : 'M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14'}/>
         </svg>
       </button>
-      <button onClick={toggleFullscreen} aria-label={expanded ? '退出全屏' : '全屏观看'}>
+      <button onClick={toggleFullscreen} aria-label={expanded ? tr("退出全屏") : tr("全屏观看")}>
         <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor">
           <path d={expanded ? 'M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5' : 'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'}/>
         </svg>

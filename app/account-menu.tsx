@@ -1,5 +1,6 @@
 'use client';
 
+import {useText,LanguageSwitch} from '@/app/language';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { signOut } from './auth/client';
@@ -9,6 +10,8 @@ import { finishAuthNavigation } from './session-motion';
 export type AccountMenuProps = { email?: string; avatarUrl?: string; displayName?: string; showAdmin?: boolean; adminPage?: boolean };
 
 export function AccountMenu({ email, avatarUrl, displayName, showAdmin, adminPage }: AccountMenuProps) {
+  const tr=useText();
+
   const panel = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const pointerActivation = useRef(false);
@@ -68,7 +71,7 @@ export function AccountMenu({ email, avatarUrl, displayName, showAdmin, adminPag
   }
 
   return <div className="account-menu">
-    <button ref={trigger} type="button" className="account-trigger header-control" title="账户" aria-haspopup="dialog" aria-label="账户菜单" aria-expanded={open} aria-controls={panelId}
+    <button ref={trigger} type="button" className="account-trigger header-control" title={tr("账户")} aria-haspopup="dialog" aria-label={tr("账户菜单")} aria-expanded={open} aria-controls={panelId}
       onPointerDown={() => { pointerActivation.current = true; }}
       onKeyDown={() => { pointerActivation.current = false; }}
       onClick={event => {
@@ -88,28 +91,29 @@ export function AccountMenu({ email, avatarUrl, displayName, showAdmin, adminPag
       onClick={event => { if (event.target === event.currentTarget) void closePanel(); }}>
       <div className="account-panel-content">
         <div className="account-panel-header">
-          <h2 id={titleId} data-account-heading tabIndex={-1}>账户</h2>
-          <button type="button" className="icon-button" aria-label="关闭账户菜单" onClick={() => void closePanel()}>
+          <h2 id={titleId} data-account-heading tabIndex={-1}>{tr("账户")}</h2>
+          <button type="button" className="icon-button" aria-label={tr("关闭账户菜单")} onClick={() => void closePanel()}>
             <Icon name="close" size={19}/>
           </button>
         </div>
         <div className="account-identity">
           <span className="account-profile-avatar" aria-hidden="true">{avatar}</span>
-          <div><p className="account-name">{profileName || '我的账户'}</p>
+          <div><p className="account-name">{profileName || tr("我的账户")}</p>
             {email && <p className="account-email">{email}</p>}</div>
         </div>
-        <nav className="account-navigation" aria-label="账户管理">          <Link className="account-action" href="/manage" onClick={()=>panel.current?.close()}>
-            <Icon name="archive"/><span>内容管理</span><Icon name="chevron" size={16}/>
+        <nav className="account-navigation" aria-label={tr("账户管理")}>          <Link className="account-action" href="/manage" onClick={()=>panel.current?.close()}>
+            <Icon name="archive"/><span>{tr("内容管理")}</span><Icon name="chevron" size={16}/>
           </Link>
-<Link className="account-action" href="/offline" onClick={()=>panel.current?.close()}><Icon name="archive"/><span>离线资料</span><Icon name="chevron" size={16}/></Link><Link className="account-action" href="/connections" onClick={()=>panel.current?.close()}><Icon name="link"/><span>AI 连接</span><Icon name="chevron" size={16}/></Link>
+<Link className="account-action" href="/offline" onClick={()=>panel.current?.close()}><Icon name="archive"/><span>{tr("离线资料")}</span><Icon name="chevron" size={16}/></Link><Link className="account-action" href="/connections" onClick={()=>panel.current?.close()}><Icon name="link"/><span>{tr("AI 连接")}</span><Icon name="chevron" size={16}/></Link>
 
           {showAdmin && <Link className="account-action" href="/settings" aria-current={adminPage ? 'page' : undefined}
-            onClick={() => panel.current?.close()}><Icon name="adjust"/><span>站点管理</span><Icon name="chevron" size={16}/></Link>}
+            onClick={() => panel.current?.close()}><Icon name="adjust"/><span>{tr("站点管理")}</span><Icon name="chevron" size={16}/></Link>}
         </nav>
+        <LanguageSwitch inline/>
         <form action={action} className="account-signout">
-          <button type="submit" className="account-action" disabled={pending || state.ok}>{state.ok ? '已退出 ✓' : pending ? '正在退出…' : '退出登录'}</button>
+          <button type="submit" className="account-action" disabled={pending || state.ok}>{state.ok ? tr("已退出 ✓") : pending ? tr("正在退出…") : tr("退出登录")}</button>
         </form>
-        {state.offlinePending&&<div><Link className="account-action" href="/offline" onClick={()=>panel.current?.close()}>处理离线修改</Link><Link className="account-action" href="/write" onClick={()=>panel.current?.close()}>处理创作草稿</Link><form action={action}><button className="account-action" name="clearOffline" value="yes" disabled={pending}>退出并清除此设备的未同步修改</button></form></div>}{state.error && <p className="error" role="alert">{state.error}</p>}
+        {state.offlinePending&&<div><Link className="account-action" href="/offline" onClick={()=>panel.current?.close()}>{tr("处理离线修改")}</Link><Link className="account-action" href="/write" onClick={()=>panel.current?.close()}>{tr("处理创作草稿")}</Link><form action={action}><button className="account-action" name="clearOffline" value="yes" disabled={pending}>{tr("退出并清除此设备的未同步修改")}</button></form></div>}{state.error && <p className="error" role="alert">{state.error}</p>}
       </div>
     </dialog>
   </div>;

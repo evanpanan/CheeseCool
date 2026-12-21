@@ -201,7 +201,7 @@ export function InteractiveBrand({ children }: { children: ReactNode }) {
     target.addEventListener('blur', leave);
     document.addEventListener('visibilitychange', visibility);
     const themeObserver = new MutationObserver(rasterize);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme','lang'] });
     const resizeObserver = new ResizeObserver(rasterize);
     resizeObserver.observe(source);
     document.fonts?.ready.then(() => { if (!disposed) rasterize(); });

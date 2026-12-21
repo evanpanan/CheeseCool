@@ -95,6 +95,7 @@ export function OrbitCanvas(props: Props) {
   }
 
   function synchronize() {
+    frame.current?.contentWindow?.postMessage({type:'cheesecool:language',locale:window.document.documentElement.lang},'*');
     const value = latest.current;
     const savedNavigation=navigation.current.userId?readWorkspaceNavigation(workspaceNavigationStorage(window),navigation.current.userId):null;
     if(restoringFocus.current!==null&&value.selected===restoringFocus.current)restoringFocus.current=null;
@@ -215,6 +216,7 @@ export function OrbitCanvas(props: Props) {
     }
     window.addEventListener('message', receive);
     // Theme chrome changes immediately; do not wait for a React passive effect.
+    window.addEventListener('cheesecool:language', synchronize);
     window.addEventListener('cheesecool:appearance', synchronize);
     window.addEventListener('storage', synchronize);
     function command(event:Event){const data=(event as CustomEvent).detail;if(!data||!['topic','fit','restore'].includes(data.action))return;frame.current?.contentWindow?.postMessage({...data,type:'cheesecool:command'},'*');}
@@ -236,7 +238,8 @@ export function OrbitCanvas(props: Props) {
     window.document.addEventListener('visibilitychange',resume);
     return () => {
       window.removeEventListener('message', receive);
-      window.removeEventListener('cheesecool:appearance', synchronize);
+      window.removeEventListener('cheesecool:language', synchronize);
+    window.removeEventListener('cheesecool:appearance', synchronize);
       window.removeEventListener('storage', synchronize);
       window.removeEventListener('keydown',dismissHover);
       window.removeEventListener('cheesecool:command',command);

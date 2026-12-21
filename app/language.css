@@ -1,0 +1,21 @@
+.language-switch{position:relative;flex:none}
+.language-switch>.app-icon-button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.language-options{display:flex;padding:4px;border-radius:15px;background:var(--ui-soft);gap:2px}
+.language-switch .language-options{position:absolute;right:0;top:calc(100% + 8px);width:142px;z-index:99;flex-direction:column;background:var(--ui-surface);border:1px solid var(--ui-line);box-shadow:var(--ui-shadow)}
+.language-options button{flex:1;min-height:44px;cursor:pointer;color:var(--ui-muted);background:none;border:none;font-size:14px;border-radius:11px;padding:6px}
+.language-options button:is(:hover,[aria-pressed=true]){background:var(--ui-surface);color:var(--ui-text)}
+.language-switch button:is(:hover,[aria-pressed=true]){background:var(--ui-soft)}
+.language-options button[aria-pressed=true]{font-weight:600;box-shadow:0 1px 4px #0001}
+.language-inline{padding:8px 4px 12px}
+.language-inline>span{display:block;margin:0 0 8px 10px;font-size:13px;color:var(--ui-muted)}
+.shared-topbar .language-switch{margin-left:auto;margin-right:8px}
+html:not(:lang(zh)) .welcome-copy h1{font-size:clamp(34px,4.25vw,58px)}
+html:not(:lang(zh)) .welcome-copy h1>span{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:540px){
+ html:not(:lang(zh)) .welcome-copy h1{font-size:clamp(28px,8vw,40px)}
+ .welcome-page .welcome-header{padding-inline:12px;gap:4px}
+ .welcome-page .welcome-header nav{gap:2px}
+ .welcome-page .welcome-header .welcome-nav-link{padding-inline:8px}
+ .welcome-page .welcome-header .brand{font-size:17px;gap:4px}
+ .welcome-page .welcome-header .brand img{width:24px;height:24px}
+}

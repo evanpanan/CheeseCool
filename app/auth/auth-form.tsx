@@ -1,4 +1,5 @@
 'use client';
+import {useText} from '@/app/language';
 import { useActionState, useEffect, useState } from 'react';
 import { oauthSignIn } from './client';
 import { finishAuthNavigation } from '../session-motion';
@@ -7,11 +8,15 @@ import { particleStory } from '@/lib/cheese-particles';
 import { GenerativeText } from '../generative-text';
 
 function GenerativeHeading({index,paused}:{index:number;paused:boolean}) {
+  const tr=useText();
+
   return <header className="auth-heading auth-generative-heading">
-    <h1 aria-label="登录你的芝士库"><GenerativeText text={particleStory[index].copy} paused={paused}/></h1>
+    <h1 aria-label={tr("登录你的芝士库")}><GenerativeText text={tr(particleStory[index].copy)} paused={paused}/></h1>
   </header>;
 }
 export function AuthForm({callbackError=false}:{callbackError?:boolean}) {
+  const tr=useText();
+
   const [state,action,pending]=useActionState(oauthSignIn,{});
   const [provider,setProvider]=useState<'google'|'github'>('google');
   const leaving=Boolean(state.redirectTo);
@@ -47,12 +52,12 @@ export function AuthForm({callbackError=false}:{callbackError?:boolean}) {
         <input type="hidden" name="provider" value={value}/>
         <button className={`app-action oauth-button oauth-${value}`} disabled={pending || leaving} aria-busy={pending && provider===value}>
           <span className="oauth-provider-icon" aria-hidden="true">{pending && provider===value?<span className="capture-progress"/>:<ProviderIcon provider={value}/>}</span>
-          <span>{(pending || leaving) && provider===value?'正在连接…':`使用 ${value==='google'?'Google':'GitHub'} 继续`}</span>
+          <span>{(pending || leaving) && provider===value?tr("正在连接…"):tr('使用 {provider} 继续').replace('{provider}',value==='google'?'Google':'GitHub')}</span>
         </button>
       </form>)}
     </div>
     {state.error && <p className="auth-notice error" role="alert">{state.error}</p>}
-    {callbackError && !state.error && <p className="auth-notice error" role="alert">登录未完成，请重新选择账号登录。</p>}
+    {callbackError && !state.error && <p className="auth-notice error" role="alert">{tr("登录未完成，请重新选择账号登录。")}</p>}
   </div>;
 }
 function ProviderIcon({provider}:{provider:'google'|'github'}) {

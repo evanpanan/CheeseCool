@@ -1,4 +1,6 @@
+'use client';
+import {useText} from './language';
 import { BrandLoader } from './brand-loader';
 export default function Loading() {
-  return <main className="app-state" role="status"><BrandLoader/><p>正在加载你的空间…</p></main>;
+  const tr=useText();return <main className="app-state" role="status"><BrandLoader/><p>{tr("正在加载你的空间…")}</p></main>;
 }

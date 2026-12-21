@@ -1,3 +1,4 @@
+import {useText} from '@/app/language';
 import {useEffect,useState,type ComponentProps} from 'react';
 import {WorkspaceQuestion} from '../workspace-question';
 import type {Material} from '@/lib/topic-research';
@@ -6,6 +7,8 @@ type Conversation=NonNullable<ComponentProps<typeof WorkspaceQuestion>['initial'
 type Research={history:(Material&{updated_at:string})[];suggestions:(Material&{reason:string})[]};
 
 export function TopicResearch({ids,title,ready,disabled,add}:{ids:string[];title:string;ready:boolean;disabled:boolean;add:(item:Material)=>void}){
+  const tr=useText();
+
  const id=ids[0];
  const [refresh,setRefresh]=useState(0),[data,setData]=useState<Research>(),[error,setError]=useState('');
  const [selected,setSelected]=useState<string>(),[session,setSession]=useState<Conversation|null>();
@@ -42,15 +45,15 @@ export function TopicResearch({ids,title,ready,disabled,add}:{ids:string[];title
  },[selected,id,ready]);
  const suggestions=data?.suggestions.filter(item=>!ids.includes(item.id))||[];
  return <section className="topic-research" aria-label="专题研究">
-  <div><button className="app-action" disabled={!ready||!!selected} onClick={()=>setSession(null)}>研究专题 · 问 AI</button>
-   <span>{ready?'专题笔记和 '+(ids.length-1)+' 条资料':'保存后可继续研究'}</span>
-   <button className="app-action" aria-label="刷新专题记录" onClick={()=>setRefresh(n=>n+1)}>刷新</button></div>
+  <div><button className="app-action" disabled={!ready||!!selected} onClick={()=>setSession(null)}>{tr("研究专题 · 问 AI")}</button>
+   <span>{ready?tr('研究笔记')+' · '+(ids.length-1)+' '+tr('条'):tr("保存后可继续研究")}</span>
+   <button className="app-action" aria-label="刷新专题记录" onClick={()=>setRefresh(n=>n+1)}>{tr("刷新")}</button></div>
   {error&&<p role="alert">{error}</p>}
-  {!!suggestions.length&&<details><summary>可能相关的新收藏 · {suggestions.length}</summary>
+  {!!suggestions.length&&<details><summary>{tr("可能相关的新收藏 ·")} {suggestions.length}</summary>
    {suggestions.map(item=><div key={item.id}><span>{item.title}<small>{item.reason}</small></span>
-    <button className="app-action" disabled={disabled||ids.length>=201} onClick={()=>add(item)}>＋ 加入</button></div>)}
-   <small>加入后请保存专题。最多引用 200 条。</small></details>}
-  {!!data?.history.length&&<details><summary>最近的研究对话 · {data.history.length}</summary>
+    <button className="app-action" disabled={disabled||ids.length>=201} onClick={()=>add(item)}>{tr("＋ 加入")}</button></div>)}
+   <small>{tr("加入后请保存专题。最多引用 200 条。")}</small></details>}
+  {!!data?.history.length&&<details><summary>{tr("最近的研究对话 ·")} {data.history.length}</summary>
    {data.history.map(h=><button className="topic-thread" key={h.id} disabled={!ready||!!selected} onClick={()=>setSelected(h.id)}>
     <span>{h.title}</span><small>{new Date(h.updated_at).toLocaleDateString()}</small></button>)}</details>}
   {session!==undefined&&<WorkspaceQuestion scope={{ids,title,topicId:id}} initial={session||undefined} open onClose={()=>{setSession(undefined);setRefresh(n=>n+1);}}/>}

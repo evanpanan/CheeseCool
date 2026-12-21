@@ -1,5 +1,6 @@
 'use client';
 
+import {useText} from '@/app/language';
 import { startTransition, useActionState, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {useRouter} from 'next/navigation';
 import {workspaceCommands,type WorkspaceCommand} from '@/lib/workspace-commands';
@@ -24,6 +25,8 @@ async function submitWithFeedback(state: WorkspaceResult, form: FormData): Promi
 }
 
 export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: WorkspaceResult) => void;restoredQuery?:string }) {
+  const tr=useText();
+
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
@@ -142,8 +145,8 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const saved = showResult && !pending && state.kind === 'save' && state.ok;
   const found = showResult && !pending && state.kind === 'search' && state.ok;
   const matches=state.bookmarks?.length ?? 0;
-  const message = pending ? (workspaceIntent(submitted.current).kind === 'save' ? '正在保存链接' : '正在寻找相关芝士')
-    : error || (saved ? (state.duplicate ? '已在芝士库，已为你定位' : '已收藏，内容将在后台解析') : found ? (matches ? `${state.searchMode==='semantic'?'语义匹配':'找到'} ${matches} 条相关芝士${matches===60?'（最多显示 60 条）':''}` : '暂未找到相关芝士，试试其他关键词') : '');
+  const message = pending ? (workspaceIntent(submitted.current).kind === 'save' ? tr("正在保存链接") : tr("正在寻找相关芝士"))
+    : error || (saved ? (state.duplicate ? tr("已在芝士库，已为你定位") : tr("已收藏，内容将在后台解析")) : found ? (matches ? tr(state.searchMode==='semantic'?'语义匹配':'找到')+' '+matches+tr(' 条相关芝士')+(matches===60?tr('（最多显示 60 条）'):'') : tr("暂未找到相关芝士，试试其他关键词")) : '');
   const failedSearch = Boolean(error && state.kind === 'search' && submitted.current === value);
   const previousResults = search?.kind === 'import' ? search.title : search?.query;
   const feedbackState = pending ? 'pending' : error ? 'error' : saved ? 'saved' : found ? 'matched' : 'idle';
@@ -162,7 +165,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         if(commandIndex>=0)chooseCommand(commands[commandIndex]);else submit();
       }else{setFocused(false);input.current?.blur();}
     }}
-    data-expanded={expanded || pending} aria-busy={pending} aria-label="收藏或搜索芝士库"
+    data-expanded={expanded || pending} aria-busy={pending} aria-label={tr("收藏或搜索芝士库")}
     onPointerLeave={event => {
       if (event.pointerType === 'mouse' && !event.currentTarget.contains(document.activeElement)) setExpanded(false);
     }}
@@ -180,12 +183,12 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         if (event.target instanceof Element && event.target.closest('button')) event.preventDefault();
       }}>
       <span className="capture-link-icon">{pending?<AiSignal state="thinking" size={22}/>:value?<Icon name={intent === 'save' ? 'link' : 'search'} size={19}/>:<AiSignal state={focused?'listening':'idle'} size={22}/>}</span>
-      <input ref={input} id="capture-url" name="url" aria-label="粘贴链接收藏，或输入文字搜索芝士库"
+      <input ref={input} id="capture-url" name="url" aria-label={tr("粘贴链接收藏，或输入文字搜索芝士库")}
         onFocus={()=>{setFocused(true);setActiveCommand(-1);}}
         role="combobox" aria-autocomplete="list" aria-expanded={commandsOpen} aria-controls="workspace-command-list" aria-activedescendant={commandsOpen&&commandIndex>=0?'workspace-command-'+commandIndex:undefined}
         aria-invalid={Boolean(error)} aria-describedby="capture-feedback"
         autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
-        enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? '粘贴链接或搜索芝士' : '收藏或搜索芝士…'}
+        enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? tr("粘贴链接或搜索芝士") : tr("收藏或搜索芝士…")}
         required maxLength={8000} value={value}
         onChange={event => { setValue(event.target.value);setFocused(true);setActiveCommand(-1); setShowResult(false); }}
         onKeyDown={event => {
@@ -198,22 +201,22 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
             else { input.current?.blur(); setExpanded(false); }
           }
         }}/>
-      {(value || search) && <button type="button" className="composer-clear icon-button" aria-label="清空输入与搜索" onClick={clear}><Icon name="close" size={17}/></button>}
+      {(value || search) && <button type="button" className="composer-clear icon-button" aria-label={tr("清空输入与搜索")} onClick={clear}><Icon name="close" size={17}/></button>}
       <button className="primary add-button" type="button" onClick={submit}
-        aria-label={intent === 'save' ? '收藏链接' : '搜索芝士库'}
-        title={intent === 'save' ? '收藏链接' : '搜索芝士库'} disabled={pending || !value.trim()}>
+        aria-label={intent === 'save' ? tr("收藏链接") : tr("搜索芝士库")}
+        title={intent === 'save' ? tr("收藏链接") : tr("搜索芝士库")} disabled={pending || !value.trim()}>
         <span className="action-glyph" key={pending ? 'pending' : saved && !value ? 'saved' : intent}>
           {pending ? <span className="capture-progress" aria-hidden="true"/> :
             <Icon name={saved && !value ? 'check' : intent === 'save' ? 'plus' : 'search'} size={20}/>}
         </span>
-        <span className="composer-action-label">{intent === 'save' ? '收藏' : '搜索'}</span>
+        <span className="composer-action-label">{intent === 'save' ? tr("收藏") : tr("搜索")}</span>
       </button>
-      <button type="button" className="composer-fold icon-button" aria-label="收起输入框"
+      <button type="button" className="composer-fold icon-button" aria-label={tr("收起输入框")}
         onClick={() => { input.current?.blur(); setFocused(false); setExpanded(false); }}>
         <Icon name="chevron" size={16}/>
       </button>
     </div>
-    {commandsOpen&&<div className="workspace-command-panel"><div className="workspace-command-list" id="workspace-command-list" role="listbox" aria-label="芝士、主题和快捷操作">{commands.map((command,index)=><div key={command.id}>{(index===0||commands[index-1].type!==command.type)&&<div className="workspace-command-group">{command.type==='bookmark'?'芝士':command.type==='topic'?'主题':'操作'}</div>}<div role="option" id={'workspace-command-'+index} aria-selected={index===commandIndex}><button type="button" tabIndex={-1} onPointerDown={e=>e.preventDefault()} onClick={()=>chooseCommand(command)}><Icon name={command.type==='bookmark'?'link':command.type==='topic'?'search':'chevron'} size={17}/><span><strong>{command.label}</strong><small>{command.description}</small></span></button></div></div>)}</div><div className="workspace-command-footer">Enter 搜索 · ↑ ↓ 选择 · Esc 收起<span>⌘ / Ctrl K</span></div></div>}
+    {commandsOpen&&<div className="workspace-command-panel"><div className="workspace-command-list" id="workspace-command-list" role="listbox" aria-label={tr("芝士、主题和快捷操作")}>{commands.map((command,index)=><div key={command.id}>{(index===0||commands[index-1].type!==command.type)&&<div className="workspace-command-group">{command.type==='bookmark'?tr("芝士"):command.type==='topic'?tr("主题"):tr("操作")}</div>}<div role="option" id={'workspace-command-'+index} aria-selected={index===commandIndex}><button type="button" tabIndex={-1} onPointerDown={e=>e.preventDefault()} onClick={()=>chooseCommand(command)}><Icon name={command.type==='bookmark'?'link':command.type==='topic'?'search':'chevron'} size={17}/><span><strong>{command.type==='action'||command.type==='search'?tr(command.label):command.label}</strong><small>{command.type==='action'?tr(command.description):command.type==='search'?tr('搜索')+'「'+command.value+'」':command.description}</small></span></button></div></div>)}</div><div className="workspace-command-footer">{tr("Enter 搜索 · ↑ ↓ 选择 · Esc 收起")}<span>⌘ / Ctrl K</span></div></div>}
     <div className="capture-feedback" hidden={(!pending&&!!state.trashed)||!error&&(pending?workspaceIntent(submitted.current).kind==='save':saved)} data-visible={Boolean(message)} data-leaving={feedbackLeaving}>
       <span className={message ? 'capture-status' : undefined} data-phase={feedbackState}>
         {message && <AiSignal size={18} state={pending ? 'thinking' : error ? 'error' : saved ? 'done' : 'connected'}/>}
@@ -221,7 +224,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
           {message}
           {failedSearch&&previousResults&&<span className="search-previous-results">仍显示「{previousResults}」的结果</span>}
         </span>
-        {failedSearch&&<button className="search-retry" type="button" onClick={submit} aria-label="重试搜索">重试</button>}
+        {failedSearch&&<button className="search-retry" type="button" onClick={submit} aria-label={tr("重试搜索")}>{tr("重试")}</button>}
         {pending && <span className="capture-elapsed" aria-hidden="true">{elapsed.toFixed(1)}s</span>}
       </span>
     </div>

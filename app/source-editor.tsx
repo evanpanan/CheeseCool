@@ -1,4 +1,5 @@
 'use client';
+import {useText} from '@/app/language';
 import {useEffect,useId,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import './title-editor.css';
@@ -6,6 +7,8 @@ import './source-editor.css';
 import {waitTranscript,requestTranscript,transcriptProgress,type TranscriptProgress} from '@/lib/transcript-client';
 export type SourceEditorItem={id:string;title:string;url:string;video?:boolean};
 export function SourceEditor({item,draft,onDraft,onClose,onSaved,titleDraft,onTitleDraft,mode='edit'}:{mode?:'supplement'|'notes'|'edit';titleDraft?:string;onTitleDraft?:(text:string)=>void;item:SourceEditorItem;draft:string;onDraft:(text:string)=>void;onClose:()=>void;onSaved:(data?:{id:string;title:string;title_edited_at:string;renamed?:boolean})=>void}){
+  const tr=useText();
+
  const [mounted,setMounted]=useState(false),[value,setValue]=useState(draft),[title,setTitle]=useState(titleDraft??item.title),[busy,setBusy]=useState(false),[error,setError]=useState(''),[extracting,setExtracting]=useState(false),[transcriptNote,setTranscriptNote]=useState('');
  const overlay=useRef<HTMLDivElement>(null),panel=useRef<HTMLElement>(null),field=useRef<HTMLTextAreaElement>(null),pending=useRef(false),alive=useRef(true),controller=useRef<AbortController|null>(null);
  const heading=useId(),label=useId(),help=useId(),errorId=useId(),isEdit=mode==='edit',isNotes=mode!=='supplement',limit=mode==='notes'?10000:500000,cleanTitle=title.replace(/\s+/gu,' ').trim(),titleCount=Array.from(cleanTitle).length,titleValid=!isEdit||title===item.title||(titleCount>0&&titleCount<=240),valid=titleValid&&(isNotes?value.length<=limit:value.trim().length>=8&&value.length<=limit);
@@ -54,16 +57,16 @@ export function SourceEditor({item,draft,onDraft,onClose,onSaved,titleDraft,onTi
    if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.nativeEvent.isComposing){e.preventDefault();void save();}
    if(e.key==='Tab'){const controls=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),textarea:not(:disabled),a[href]')],first=controls[0],last=controls.at(-1);if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
   }}>
-   <header><h2 id={heading}>{isEdit?'编辑标题与笔记':isNotes?'我的笔记':'补充原文'}</h2><button type="button" className="title-editor-close app-icon-button" aria-label={isEdit?'关闭编辑':isNotes?'关闭我的笔记':'关闭补充原文'} disabled={busy} onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
+   <header><h2 id={heading}>{isEdit?tr("编辑标题与笔记"):isNotes?tr("我的笔记"):tr("补充原文")}</h2><button type="button" className="title-editor-close app-icon-button" aria-label={isEdit?tr("关闭编辑"):isNotes?'关闭我的笔记':'关闭补充原文'} disabled={busy} onClick={onClose}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header>
    {!isEdit&&<p className="source-editor-context" title={item.title}>{item.title}</p>}
    <form onSubmit={e=>{e.preventDefault();void save();}}>
-    {isEdit&&<div className="unified-title-field"><label htmlFor={heading+'-title'}>标题</label><input id={heading+'-title'} value={title} maxLength={1000} disabled={busy||extracting} onChange={e=>{setTitle(e.target.value);onTitleDraft?.(e.target.value);setError('');}}/><small>{titleCount} / 240</small></div>}
-    {item.video&&(isEdit||!isNotes)&&<div className="source-transcript-tools"><button className="app-action" type="button" disabled={busy||extracting} aria-busy={extracting} onClick={()=>void extract()}><img src="/lightvid-mark.svg" width={16} height={16} alt=""/>{extracting?'正在提取文案…':'提取视频文案'}</button>{extracting&&<button className="app-action" type="button" onClick={()=>void cancelTranscript()}>停止转写</button>}<p role="status">{transcriptNote}</p></div>}
-    <label id={label} htmlFor={heading+'-content'}>{isEdit?'我的笔记':isNotes?'记录你的想法':'补充内容'}</label>
-    <textarea ref={field} id={heading+'-content'} aria-labelledby={label} aria-describedby={help+(error?' '+errorId:'')} aria-invalid={Boolean(error)} rows={9} placeholder={isNotes?'记录想法、补充正文，或粘贴视频文案…':'粘贴你能阅读的正文、视频字幕或转写内容…'} value={value} disabled={busy||extracting} onChange={e=>{setValue(e.target.value);onDraft(e.target.value);setError('');}}/>
+    {isEdit&&<div className="unified-title-field"><label htmlFor={heading+'-title'}>{tr("标题")}</label><input id={heading+'-title'} value={title} maxLength={1000} disabled={busy||extracting} onChange={e=>{setTitle(e.target.value);onTitleDraft?.(e.target.value);setError('');}}/><small>{titleCount} / 240</small></div>}
+    {item.video&&(isEdit||!isNotes)&&<div className="source-transcript-tools"><button className="app-action" type="button" disabled={busy||extracting} aria-busy={extracting} onClick={()=>void extract()}><img src="/lightvid-mark.svg" width={16} height={16} alt=""/>{extracting?'正在提取文案…':tr("提取视频文案")}</button>{extracting&&<button className="app-action" type="button" onClick={()=>void cancelTranscript()}>{tr("停止转写")}</button>}<p role="status">{transcriptNote}</p></div>}
+    <label id={label} htmlFor={heading+'-content'}>{isEdit?tr("我的笔记"):isNotes?tr("记录你的想法"):tr("补充内容")}</label>
+    <textarea ref={field} id={heading+'-content'} aria-labelledby={label} aria-describedby={help+(error?' '+errorId:'')} aria-invalid={Boolean(error)} rows={9} placeholder={isNotes?tr("记录想法、补充正文，或粘贴视频文案…"):'粘贴你能阅读的正文、视频字幕或转写内容…'} value={value} disabled={busy||extracting} onChange={e=>{setValue(e.target.value);onDraft(e.target.value);setError('');}}/>
     <div className="title-editor-hint" id={help}><span>{isNotes?'默认私密，分享时可选择包含；保存不会重新读取链接':'追加到详情并保留日期，不重新读取链接'}</span><span data-invalid={value.length>limit}>{value.length.toLocaleString()} / {limit.toLocaleString()}</span></div>
     <p className="title-editor-error" id={errorId} role="alert">{error}</p>
-    <footer><button type="button" className="app-action" disabled={busy} onClick={onClose}>取消</button><button type="submit" className="app-action" data-emphasis="primary" disabled={busy||extracting||!valid} aria-busy={busy}>{busy?'正在保存…':isEdit?'保存':isNotes?'保存笔记':'添加补充'}</button></footer>
+    <footer><button type="button" className="app-action" disabled={busy} onClick={onClose}>{tr("取消")}</button><button type="submit" className="app-action" data-emphasis="primary" disabled={busy||extracting||!valid} aria-busy={busy}>{busy?tr("正在保存…"):isEdit?tr("保存"):isNotes?tr("保存笔记"):tr("添加补充")}</button></footer>
    </form>
   </section>
  </div>,document.body);

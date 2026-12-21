@@ -1,4 +1,5 @@
 'use client';
+import {useText} from '@/app/language';
 import {useEffect,useId,useRef,useState,type CSSProperties} from 'react';
 import {createPortal} from 'react-dom';
 import {mp3FormatId,estimateMp3Bytes,downloadMediaType,videoFormatSize,downloadFilename,lightvidHandoff,videoDownloadLimit,videoDownloadUrl,type VideoDownloadInfo,type VideoFormat} from '@/lib/video-download';
@@ -14,6 +15,8 @@ function DownloadGlyph({name}:{name:'download'|'video'|'audio'|'check'|'chevron'
 }
 function fileSize(bytes:number){return bytes<1024*1024?Math.max(1,Math.round(bytes/1024))+' KB':(bytes/1024/1024).toFixed(1)+' MB';}
 function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];value:string;disabled:boolean;onChange:(id:string)=>void}){
+  const tr=useText();
+
  const [open,setOpen]=useState(false),[active,setActive]=useState(0);const root=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null),list=useId(),label=useId();
  const selected=formats.find(f=>f.id===value)||formats[0];
  useEffect(()=>{if(!open)return;function outside(e:PointerEvent){if(!root.current?.contains(e.target as Node))setOpen(false);}document.addEventListener('pointerdown',outside);return()=>document.removeEventListener('pointerdown',outside);},[open]);
@@ -21,8 +24,8 @@ function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];v
  // The menu participates in panel layout; reveal its full scroll area even in short windows.
  useEffect(()=>{if(open)root.current?.querySelector<HTMLElement>('[role=listbox]')?.scrollIntoView?.({block:'nearest'});},[open]);
  function choose(id:string){onChange(id);setOpen(false);trigger.current?.focus();}
- const description=<><span className="video-format-icon"><DownloadGlyph name={selected.audioOnly?'audio':'file'}/></span><span className="video-format-copy"><strong>{selected.label}</strong><small>{selected.audioOnly?'音频文件':'视频文件'} · {selected.ext.toUpperCase()} · {videoFormatSize(selected)}</small></span></>;
- return <div ref={root} className="video-format-picker"><span id={label} className="video-download-label">文件格式{formats.length>1&&<small>{formats.length} 种可选</small>}</span>
+ const description=<><span className="video-format-icon"><DownloadGlyph name={selected.audioOnly?'audio':'file'}/></span><span className="video-format-copy"><strong>{selected.label}</strong><small>{selected.audioOnly?tr("音频文件"):tr("视频文件")} · {selected.ext.toUpperCase()} · {videoFormatSize(selected)}</small></span></>;
+ return <div ref={root} className="video-format-picker"><span id={label} className="video-download-label">{tr("文件格式")}{formats.length>1&&<small>{formats.length} {tr("种可选")}</small>}</span>
   {formats.length===1?<div className="video-format-single">{description}<span className="video-format-check"><DownloadGlyph name="check"/></span></div>:<>
    <button type="button" className="video-format-trigger" ref={trigger} aria-haspopup="listbox" aria-expanded={open} aria-controls={list} aria-labelledby={label+' '+list+'-value'} disabled={disabled} onClick={()=>{setActive(Math.max(0,formats.findIndex(f=>f.id===value)));setOpen(v=>!v);}} onKeyDown={e=>{if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();setActive(Math.max(0,formats.findIndex(f=>f.id===value)));setOpen(true);}}}><span id={list+'-value'} className="video-format-value">{description}</span><DownloadGlyph name="chevron"/></button>
    {open&&<div id={list} role="listbox" aria-labelledby={label} className="video-format-options" onKeyDown={e=>{
@@ -35,15 +38,19 @@ function FormatPicker({formats,value,disabled,onChange}:{formats:VideoFormat[];v
 }
 type Target={id:string;title:string;url:string;attributes?:Record<string,unknown>;record_type?:string};
 export function VideoDownloadButton({item}:{item:Target}){
+  const tr=useText();
+
  const [open,setOpen]=useState(false),[verified,setVerified]=useState('');const slot=useRef<HTMLSpanElement>(null);
  const known=videoDownloadUrl(item),inspect=needsXMediaInspection(item),key=item.id+':'+item.url;
  useEffect(()=>{if(known||!inspect)return;let alive=true;const element=slot.current?.closest('article')||slot.current;if(!element)return;
   const observer=new IntersectionObserver(entries=>{if(!entries.some(e=>e.isIntersecting))return;observer.disconnect();void requestVideoPresence(item.id,item.url).then(result=>{if(alive&&result.video)setVerified(key);});},{rootMargin:'100px'});observer.observe(element);return()=>{alive=false;observer.disconnect();};
  },[known,inspect,key,item.id,item.url]);
  if(!known&&(!inspect||verified!==key))return inspect?<span ref={slot} className="video-download-slot"/>:null;
- return <><button type="button" className="video-download-trigger app-action" onClick={()=>setOpen(true)}><DownloadGlyph name="download"/>下载视频</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
+ return <><button type="button" className="video-download-trigger app-action" onClick={()=>setOpen(true)}><DownloadGlyph name="download"/>{tr("下载视频")}</button>{open&&<VideoDownloadPanel item={item} onClose={()=>setOpen(false)}/>}</>;
 }
 export function VideoDownloadPanel({item,onClose,onTranscript}:{item:Target;onClose:()=>void;onTranscript?:()=>void}){
+  const tr=useText();
+
  const panel=useRef<HTMLElement>(null),overlay=useRef<HTMLDivElement>(null),abort=useRef<AbortController|null>(null),objectUrl=useRef(''),closeTimer=useRef<ReturnType<typeof setTimeout>|null>(null),close=useRef(onClose);
  const sheetTouch=useRef<{id:number;y:number}|null>(null);
  close.current=onClose;
@@ -53,7 +60,7 @@ export function VideoDownloadPanel({item,onClose,onTranscript}:{item:Target;onCl
  function dismiss(){if(closeTimer.current!==null)return;abort.current?.abort();setClosing(true);closeTimer.current=setTimeout(()=>close.current(),window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:160);}
  async function prepare(){
   abort.current?.abort();const controller=new AbortController();abort.current=controller;setPhase('loading');setError('');
-  try{const response=await fetch('/api/video-download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,operation:'prepare'}),signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.error||'暂时无法获取下载文件');if(controller.signal.aborted)return;
+  try{const response=await fetch('/api/video-download',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:item.id,operation:'prepare'}),signal:controller.signal});const data=await response.json();if(!response.ok)throw Error(data.error||tr("暂时无法获取下载文件"));if(controller.signal.aborted)return;
    setInfo(data);const first=data.formats.find((f:VideoFormat)=>!f.audioOnly)||data.formats[0];setSelected(first.id);setKind(first.audioOnly?'audio':'video');setPhase('ready');
   }catch(e){if(!controller.signal.aborted){setError(e instanceof Error?e.message:'读取失败，请重试');setPhase('error');}}
  }
@@ -104,21 +111,21 @@ export function VideoDownloadPanel({item,onClose,onTranscript}:{item:Target;onCl
     if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel.current)){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
    }
   }}>
-   <header onPointerDown={e=>{if(e.pointerType==='touch'&&!((e.target as HTMLElement).closest('button'))){sheetTouch.current={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}} onPointerUp={e=>{const start=sheetTouch.current;sheetTouch.current=null;if(start?.id===e.pointerId&&e.clientY-start.y>65)dismiss();}} onPointerCancel={()=>{sheetTouch.current=null;}}><div className="video-download-heading"><span className="video-download-emblem"><DownloadGlyph name="download"/></span><h2 id={heading}>{kind==='audio'?'下载音频':'下载视频'}</h2></div><button type="button" className="video-download-close app-icon-button" aria-label="关闭下载" onClick={dismiss}><DownloadGlyph name="close"/></button></header>
+   <header onPointerDown={e=>{if(e.pointerType==='touch'&&!((e.target as HTMLElement).closest('button'))){sheetTouch.current={id:e.pointerId,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);}}} onPointerUp={e=>{const start=sheetTouch.current;sheetTouch.current=null;if(start?.id===e.pointerId&&e.clientY-start.y>65)dismiss();}} onPointerCancel={()=>{sheetTouch.current=null;}}><div className="video-download-heading"><span className="video-download-emblem"><DownloadGlyph name="download"/></span><h2 id={heading}>{kind==='audio'?tr("下载音频"):tr("下载视频")}</h2></div><button type="button" className="video-download-close app-icon-button" aria-label="关闭下载" onClick={dismiss}><DownloadGlyph name="close"/></button></header>
    <p id={description} className="video-download-title" title={info?.title||item.title}>{info?.title||item.title}</p>
    <div className="video-download-content" aria-busy={busy}>
-    {phase==='loading'?<div className="video-download-loading"><div className="video-download-state" role="status"><AiSignal state="thinking" size={22}/><span>正在读取视频<small>查找可用的下载格式</small></span></div><div className="video-download-skeleton" aria-hidden="true"><i/><i/></div></div>:phase==='error'?<div className="video-download-failure"><div className="video-download-state" role="alert"><span className="video-download-state-icon"><DownloadGlyph name="alert"/></span><span>暂时无法获取下载文件</span></div><div className="video-download-recovery"><a className="video-download-primary" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">前往 <LightvidBrand/><DownloadGlyph name="arrow"/></a><button type="button" className="video-download-secondary" onClick={()=>void prepare()}>重试</button></div></div>:<>
-     {info&&<><div className="video-download-kinds" role="group" aria-label="下载类型" data-kind={kind}><i aria-hidden="true"/><button type="button" aria-pressed={kind==='video'} disabled={busy} onClick={()=>choose('video')}><DownloadGlyph name="video"/>视频</button><button type="button" aria-pressed={kind==='audio'} disabled={busy} onClick={()=>choose('audio')}><DownloadGlyph name="audio"/>音频{mp3?.size&&<small>{videoFormatSize(mp3)}</small>}</button></div>
-      {formats.length>0?<FormatPicker key={kind} formats={formats} value={selected} disabled={busy} onChange={id=>{clearFile();setSelected(id);setPhase('ready');setError('');}}/>:<p className="video-download-empty">{kind==='audio'?'这个来源没有独立音频文件。':'这个来源没有可直接下载的完整视频。'}</p>}
+    {phase==='loading'?<div className="video-download-loading"><div className="video-download-state" role="status"><AiSignal state="thinking" size={22}/><span>{tr("正在读取视频")}<small>{tr("查找可用的下载格式")}</small></span></div><div className="video-download-skeleton" aria-hidden="true"><i/><i/></div></div>:phase==='error'?<div className="video-download-failure"><div className="video-download-state" role="alert"><span className="video-download-state-icon"><DownloadGlyph name="alert"/></span><span>{tr("暂时无法获取下载文件")}</span></div><div className="video-download-recovery"><a className="video-download-primary" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">{tr("前往")} <LightvidBrand/><DownloadGlyph name="arrow"/></a><button type="button" className="video-download-secondary" onClick={()=>void prepare()}>{tr("重试")}</button></div></div>:<>
+     {info&&<><div className="video-download-kinds" role="group" aria-label="下载类型" data-kind={kind}><i aria-hidden="true"/><button type="button" aria-pressed={kind==='video'} disabled={busy} onClick={()=>choose('video')}><DownloadGlyph name="video"/>{tr("视频")}</button><button type="button" aria-pressed={kind==='audio'} disabled={busy} onClick={()=>choose('audio')}><DownloadGlyph name="audio"/>{tr("音频")}{mp3?.size&&<small>{videoFormatSize(mp3)}</small>}</button></div>
+      {formats.length>0?<FormatPicker key={kind} formats={formats} value={selected} disabled={busy} onChange={id=>{clearFile();setSelected(id);setPhase('ready');setError('');}}/>:<p className="video-download-empty">{kind==='audio'?tr("这个来源没有独立音频文件。"):tr("这个来源没有可直接下载的完整视频。")}</p>}
      </>}
      {error&&<p className="video-download-error" role="alert">{error.replace(/(?:可|请)前往.*$/,'').trim()}</p>}
      <div className="video-download-actions" key={phase}>
-      {phase==='downloading'?<div className="video-download-progress"><div className="video-download-transfer"><AiSignal state="thinking" size={20}/><span role="status">{received?'正在传输文件':kind==='audio'?'正在提取 MP3 音频':'正在连接视频来源'}<small>{received?fileSize(received)+(total?' / '+fileSize(total):''):kind==='audio'?'提取完成后即可保存到本地':'正在建立下载连接'}</small></span><b>{progress!==undefined?progress+'%':''}</b></div><div role="progressbar" aria-label="文件传输进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="video-download-track" data-indeterminate={progress===undefined}><i style={{'--download-progress':(progress||0)+'%'} as CSSProperties}/></div><button type="button" className="video-download-cancel" onClick={()=>{abort.current?.abort();setPhase('ready');}}>取消下载</button></div>:phase==='prepared'?<div className="video-download-save"><div className="video-download-complete" role="status"><span><DownloadGlyph name="check"/></span><div>下载完成<small>{file?fileSize(file.size)+' · '+file.name.split('.').at(-1)?.toUpperCase():''}</small></div></div>{mobile&&shareable?<button type="button" className="video-download-primary" onClick={()=>void share()}><DownloadGlyph name="download"/>{kind==='video'?'保存到相册':'保存音频'}</button>:mobile&&kind==='video'?<><a className="video-download-primary" href={fileUrl} target="_blank" rel="noopener noreferrer"><DownloadGlyph name="video"/>打开视频</a><p className="video-download-error" role="status">当前浏览器不支持系统相册分享。打开视频后，可使用浏览器的分享菜单保存。</p></>:<a className="video-download-primary" href={fileUrl} download={file?.name}><DownloadGlyph name="download"/>保存到本地</a>}</div>:formats.length>0&&<button type="button" className="video-download-primary" onClick={()=>void download()}><DownloadGlyph name="download"/>下载{kind==='audio'?'音频':'视频'}</button>}
+      {phase==='downloading'?<div className="video-download-progress"><div className="video-download-transfer"><AiSignal state="thinking" size={20}/><span role="status">{received?tr("正在传输文件"):kind==='audio'?tr("正在提取 MP3 音频"):tr("正在连接视频来源")}<small>{received?fileSize(received)+(total?' / '+fileSize(total):''):kind==='audio'?tr("提取完成后即可保存到本地"):tr("正在建立下载连接")}</small></span><b>{progress!==undefined?progress+'%':''}</b></div><div role="progressbar" aria-label="文件传输进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} className="video-download-track" data-indeterminate={progress===undefined}><i style={{'--download-progress':(progress||0)+'%'} as CSSProperties}/></div><button type="button" className="video-download-cancel" onClick={()=>{abort.current?.abort();setPhase('ready');}}>{tr("取消下载")}</button></div>:phase==='prepared'?<div className="video-download-save"><div className="video-download-complete" role="status"><span><DownloadGlyph name="check"/></span><div>{tr("下载完成")}<small>{file?fileSize(file.size)+' · '+file.name.split('.').at(-1)?.toUpperCase():''}</small></div></div>{mobile&&shareable?<button type="button" className="video-download-primary" onClick={()=>void share()}><DownloadGlyph name="download"/>{kind==='video'?tr("保存到相册"):tr("保存音频")}</button>:mobile&&kind==='video'?<><a className="video-download-primary" href={fileUrl} target="_blank" rel="noopener noreferrer"><DownloadGlyph name="video"/>{tr("打开视频")}</a><p className="video-download-error" role="status">{tr("当前浏览器不支持系统相册分享。打开视频后，可使用浏览器的分享菜单保存。")}</p></>:<a className="video-download-primary" href={fileUrl} download={file?.name}><DownloadGlyph name="download"/>{tr("保存到本地")}</a>}</div>:formats.length>0&&<button type="button" className="video-download-primary" onClick={()=>void download()}><DownloadGlyph name="download"/>{tr("下载")}{kind==='audio'?tr("音频"):tr("视频")}</button>}
      </div>
     </>}
    </div>
-   {onTranscript&&<button type="button" className="video-download-secondary" disabled={phase==='downloading'} onClick={onTranscript}>提取视频文案</button>}
-   {phase!=='error'&&<footer><a className="video-download-credit" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">由 <LightvidBrand/> 提供支持<DownloadGlyph name="arrow"/></a></footer>}
+   {onTranscript&&<button type="button" className="video-download-secondary" disabled={phase==='downloading'} onClick={onTranscript}>{tr("提取视频文案")}</button>}
+   {phase!=='error'&&<footer><a className="video-download-credit" href={lightvidHandoff(item.url)} target="_blank" rel="noopener noreferrer">{tr("由")} <LightvidBrand/> {tr("提供支持")}<DownloadGlyph name="arrow"/></a></footer>}
   </section>
  </div>,document.body);
 }
