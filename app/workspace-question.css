@@ -23,3 +23,11 @@
 .research-member:hover{background:var(--ui-soft)}
 .research-save{padding:16px 20px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--ui-line)}
 .research-save button{width:100%;min-height:44px}
+.workspace-question-overlay[data-graph-focus=true]{backdrop-filter:none;background:rgba(0,0,0,.04)}
+@media(max-width:650px){
+ .workspace-question-overlay[data-graph-focus=true]{align-items:flex-end}
+ .workspace-question-overlay[data-graph-focus=true] .workspace-question{height:76%;border-radius:24px 24px 0 0}
+}
+@media(max-width:650px) and (max-height:560px){
+ .workspace-question-overlay[data-graph-focus=true] .workspace-question{height:100%}
+}

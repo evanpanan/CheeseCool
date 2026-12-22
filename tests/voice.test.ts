@@ -107,3 +107,44 @@ test('voice stop ends listening without sending a question or enabling the playb
   await click('开始说话');assert.equal(mics.length,3);
  }finally{w.close();}
 });
+
+test('interim speech previews locally and a final result submits before recognition ends exactly once',async()=>{
+ const {w,click,calls,mics}=await fixture();
+ try{
+  const previews:string[]=[];
+  w.addEventListener('cheesecool:question-preview',(event:any)=>previews.push(event.detail.question));
+  await click('开始说话');
+  const mic=mics[0];
+  mic.onresult({results:[{0:{transcript:'马斯克'},isFinal:false}]});
+  await new Promise(resolve=>setTimeout(resolve,200));
+  assert.deepEqual(previews,['马斯克']);assert.equal(calls.length,0);
+  mic.onresult({results:[{0:{transcript:'马斯克的第一性原理'},isFinal:true}]});
+  assert.equal(calls.length,1);
+  mic.onend();mic.onerror();
+  await wait();assert.equal(calls.length,1);
+  assert.equal(calls[0][1].question,'马斯克的第一性原理');
+ }finally{w.close();}
+});
+
+test('unchanged interim speech settles once and manual stop cancels pending auto-submit',async()=>{
+ const {w,click,calls,mics}=await fixture();
+ try{
+  const original=w.setTimeout.bind(w);
+  w.setTimeout=(fn:()=>void,delay:number)=>original(fn,delay===1800?180:delay);
+  await click('开始说话');
+  const partial={results:[{0:{transcript:'星群'},isFinal:false}]};
+  mics[0].onresult(partial);await wait();await click('正在听 · 停止');
+  await new Promise(resolve=>setTimeout(resolve,230));
+  assert.equal(calls.length,0);
+  await click('×');
+ }finally{w.close();}
+ const other=await fixture();
+ try{
+  const original=other.w.setTimeout.bind(other.w);
+  other.w.setTimeout=(fn:()=>void,delay:number)=>original(fn,delay===1800?180:delay);
+  await other.click('开始说话');
+  other.mics[0].onresult({results:[{0:{transcript:'另一个问题'},isFinal:false}]});
+  await new Promise(resolve=>setTimeout(resolve,230));
+  other.mics[0].onend();assert.equal(other.calls.length,1);
+ }finally{other.w.close();}
+});

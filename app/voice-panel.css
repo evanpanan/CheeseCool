@@ -30,3 +30,8 @@ html[data-theme] .capture-page .unified-input .voice-entry~.add-button:disabled{
  .voice-panel section{max-height:26dvh}
 }
 .voice-panel .voice-options{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+@media(max-width:650px){
+ .voice-panel[data-live=true]{max-height:72dvh;gap:9px}
+ .voice-panel[data-live=true]>:is(nav,.voice-options,small){display:none}
+ .voice-panel[data-live=true] section{max-height:28dvh}
+}

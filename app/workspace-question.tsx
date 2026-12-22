@@ -15,13 +15,26 @@ const researchPrompts=[
  ['比较观点','请比较这些资料的共识与分歧，列出各自的原文依据，并指出还缺少哪些证据。'],
  ['提炼新想法','请结合这些资料提出值得进一步验证的新想法。区分原文事实和你的推断，并给出验证方法。']
 ] as const;
-export function WorkspaceQuestion({scope,open,onClose,draft,onDraft,initial}:{initial?:{id:string;version:number;turns:Turn[];scope_ids:string[]};scope:QuestionScope;open:boolean;onClose:()=>void;draft?:string;onDraft?:(text:string)=>void}){
+export function WorkspaceQuestion({scope,open,onClose,draft,onDraft,initial,graphFocus=false}:{graphFocus?:boolean;initial?:{id:string;version:number;turns:Turn[];scope_ids:string[]};scope:QuestionScope;open:boolean;onClose:()=>void;draft?:string;onDraft?:(text:string)=>void}){
   const tr=useText();
 
  const [seed,setSeed]=useState<DraftSeed|null>(null);
  const [archived,setArchived]=useState(()=>!!initial&&[...initial.scope_ids].sort().join()!==[...scope.ids].sort().join());
  const [turns,setTurns]=useState<Turn[]>(initial?.turns||[]),[question,setQuestion]=useState(draft||''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[conflict,setConflict]=useState(false),[thread,setThread]=useState<{id:string;version:number}|null>(initial?{id:initial.id,version:initial.version}:null);
  const root=useRef<HTMLDivElement>(null),field=useRef<HTMLTextAreaElement>(null),request=useRef<AbortController|null>(null),generation=useRef(0),previousFocus=useRef<HTMLElement|null>(null),messages=useRef<HTMLDivElement>(null);
+ useEffect(()=>{
+  if(!graphFocus||!open)return;
+  const focus=(ids:string[])=>window.dispatchEvent(new CustomEvent('cheesecool:voice-focus',{detail:ids}));
+  if(question.trim()){
+   const timer=setTimeout(()=>window.dispatchEvent(new CustomEvent('cheesecool:question-preview',{detail:{question,scope:scope.ids}})),120);
+   return ()=>clearTimeout(timer);
+  }
+  if(turns.length)focus(turns.at(-1)!.citations.map(c=>c.bookmark_id));
+  else window.dispatchEvent(new CustomEvent('cheesecool:question-preview',{detail:{scope:scope.ids,question:''}}));
+ },[graphFocus,open,turns,question,scope.ids]);
+ useEffect(()=>{
+  if(graphFocus&&open)return ()=>{window.dispatchEvent(new CustomEvent('cheesecool:voice-focus',{detail:[]}));};
+ },[graphFocus,open]);
  useEffect(()=>()=>{generation.current++;request.current?.abort();},[]);
  useEffect(()=>{
   if(!open||!root.current)return;
@@ -53,7 +66,7 @@ export function WorkspaceQuestion({scope,open,onClose,draft,onDraft,initial}:{in
  }
  function stop(){generation.current++;request.current?.abort();request.current=null;setBusy(false);setError('已停止等待，问题已保留。后台可能仍在完成本轮回答，可在内容管理的问答历史中查看。');}
  if(!open)return null;
- return createPortal(<div ref={root} className="workspace-question-overlay" onClick={e=>{if(!seed&&e.target===e.currentTarget)onClose();}}><section className="workspace-question" role="dialog" aria-modal="true" aria-labelledby="workspace-question-title" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();if(!seed)onClose();}if(e.key==='Tab'){const items=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),textarea,input,a,summary')],first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
+ return createPortal(<div ref={root} className="workspace-question-overlay" data-graph-focus={graphFocus} onClick={e=>{if(!seed&&e.target===e.currentTarget)onClose();}}><section className="workspace-question" role="dialog" aria-modal="true" aria-labelledby="workspace-question-title" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();if(!seed)onClose();}if(e.key==='Tab'){const items=[...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),textarea,input,a,summary')],first=items[0],last=items.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus();}}}}>
  {seed?<ResearchDraft seed={seed} back={()=>setSeed(null)}/>:<>
  <header><div><h2 id="workspace-question-title">{tr("问 AI")}</h2><p title={scope.title}>{scope.title}</p></div><div className="question-header-actions">{thread&&<button type="button" className="app-action" disabled={busy} onClick={()=>{setArchived(false);setTurns([]);setThread(null);setError('');setConflict(false);field.current?.focus();}}>{tr("新对话")}</button>}<button className="app-icon-button" aria-label={tr("返回资料")} onClick={onClose}>×</button></div></header>
  <div className="question-scope">{archived?tr("专题资料已变化，这段对话仅供回顾。点击「新对话」使用当前资料。"):<>{tr("仅使用所选")} {scope.ids.length} {tr("条资料的已采集正文")}</>}

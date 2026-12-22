@@ -166,14 +166,18 @@ test('voice focus paints cited nodes only, clears and respects read-only graphs'
  try{
   send({});
   const id=w.eval('nodes.find(n=>visible(n)&&!galaxyHidden(n)).id');
-  const paint=()=>w.eval('(()=>{let count=0;const arc=ctx.arc;ctx.arc=()=>count++;try{paintVoice(100);return count;}finally{ctx.arc=arc;}})()');
-  send({type:'cheesecool:voice-focus',ids:[id,'missing']});
-  assert.equal(paint(),1);
+  const rings=()=>JSON.parse(String(w.eval(`(()=>{const results=[],arc=ctx.arc;ctx.arc=(x,y,r)=>{if(r>=20)results.push([x,y,ctx.lineWidth]);};try{paintVoice(100);return JSON.stringify(results);}finally{ctx.arc=arc;}})()`)));
+  const before=w.eval('JSON.stringify([scale,ox,oy,selected])');
+  send({type:'cheesecool:voice-focus',ids:[id,'missing'],area:{right:640},preview:true});
+  assert.deepEqual(rings(),[[320,400,2]]);
+  send({type:'cheesecool:voice-focus',ids:[id,id,'missing'],area:{bottom:240}});
+  assert.deepEqual(rings(),[[640,120,3]]);
+  assert.equal(w.eval('JSON.stringify([scale,ox,oy,selected])'),before);
   send({type:'cheesecool:voice-focus',ids:[]});
-  assert.equal(paint(),0);
+  assert.deepEqual(rings(),[]);
   w.eval('payload.readOnly=true');
   send({type:'cheesecool:voice-focus',ids:[id]});
-  assert.equal(paint(),0);
+  assert.deepEqual(rings(),[]);
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });

@@ -33,6 +33,15 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
  const kinds={thought:t('想法','Idea','考え'),preference:t('偏好','Preference','好み'),decision:t('决定','Decision','決定')};
  const cancel=t('取消','Cancel','キャンセル'),manageLabel=t('个人记忆','Memories','個人の記憶');
  const heading=t('与星群对话','Talk to your library','ライブラリと話す');
+ useEffect(()=>{
+  if(mode!=='ask')return;
+  if(!draft.trim()||spokenIntent(draft).kind!=='ask'){
+   focusSources(last?citationIds(last.citations):[]);
+   return;
+  }
+  const timer=setTimeout(()=>window.dispatchEvent(new CustomEvent('cheesecool:question-preview',{detail:{question:draft}})),120);
+  return ()=>clearTimeout(timer);
+ },[draft,mode,last]);
  function stop(){session.cancel();setPhase('idle');}
  function reset(){setTurns([]);focusSources([]);}
  useEffect(()=>{
@@ -44,7 +53,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
  },[session]);
  function close(){if(!busy){stop();onClose(saved.current);}}
  function begin(next:'memory'|'note'|'ask',text:string,item?:Memory){
-  stop();setNotice('');setMode(next);setEdit(item);setKind(item?.kind||'thought');
+  stop();focusSources([]);setNotice('');setMode(next);setEdit(item);setKind(item?.kind||'thought');
   setDraft(text);setTitle(Array.from(text.split('\n')[0]).slice(0,36).join(''));draftId.current='';
  }
  function listen(history:VoiceTurn[]){
@@ -61,7 +70,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
  }
  async function ask(question:string,history:VoiceTurn[],spoken=false){
   const signal=session.request();
-  setDraft(question);setPhase('thinking');setNotice('');focusSources([]);
+  setDraft(question);setPhase('thinking');setNotice('');
   try{
    const {answer,citations}=await api('/api/voice',{question,history:history.map(({question,answer})=>({question,answer})),locale,useMemory},signal);
    if(signal.aborted)return;
@@ -74,7 +83,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
   }catch(e){if(!signal.aborted){setPhase('idle');setNotice(String((e as Error).message));}}
  }
  async function manage(){
-  stop();setMode('manage');setRemove('');setNotice('');setItems([]);
+  stop();focusSources([]);setMode('manage');setRemove('');setNotice('');setItems([]);
   const signal=session.request();
   try{const data=await api(memoryUrl,undefined,signal);if(!signal.aborted)setItems(data.items);}
   catch(e){if(!signal.aborted)setNotice((e as Error).message);}
@@ -105,7 +114,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
  }
  const status=phase==='listening'?t('正在听 · 停止','Listening · Stop','聞き取り中 · 停止'):phase==='thinking'?t('正在查找 · 取消','Searching · Cancel','検索中 · 中止'):phase==='speaking'?t('打断并说话','Interrupt','割り込む'):t('开始说话','Speak','話す');
  const limit=mode==='ask'?240:mode==='memory'?500:500000;
- return createPortal(<dialog className="voice-panel" aria-label={heading} ref={dialog} onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>e.stopPropagation()}>
+ return createPortal(<dialog className="voice-panel" data-live={mode==="ask"&&phase!=="idle"} aria-label={heading} ref={dialog} onCancel={e=>{e.preventDefault();close();}} onKeyDown={e=>e.stopPropagation()}>
   <header><strong>{mode==='manage'?manageLabel:heading}</strong>
    <button disabled={busy||!!edit||!!draft.trim()} onClick={()=>mode==='manage'?begin('ask',''):manage()}>{mode==='manage'?t('返回','Back','戻る'):manageLabel}</button>
    <button disabled={busy} aria-label={t('关闭','Close','閉じる')} onClick={close}>×</button>

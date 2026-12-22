@@ -16,6 +16,7 @@ import {loadReference} from '@/lib/copy-reference';
 import {type RenamedBookmark} from '../title-editor';
 import {SourceEditor,type SourceEditorItem} from '../source-editor';
 import {useRouter} from 'next/navigation';
+import {previewIds} from '@/lib/question-focus';
 import {WorkspaceQuestion,type QuestionScope} from '../workspace-question';
 import {useWorkspaceActivity} from '../workspace-activity';
 import {workspaceNavigationStorage,readWorkspaceNavigation,readOrbitNavigation,saveWorkspaceNavigation} from '@/lib/workspace-navigation';
@@ -216,10 +217,28 @@ export function OrbitCanvas(props: Props) {
     }
     window.addEventListener('message', receive);
     // Theme chrome changes immediately; do not wait for a React passive effect.
-    function voiceFocus(event:Event){
-      const ids=(event as CustomEvent<string[]>).detail;
-      frame.current?.contentWindow?.postMessage({type:'cheesecool:voice-focus',ids},'*');
+    let observer:ResizeObserver|undefined;
+    function highlight(ids:string[],preview:boolean){
+      observer?.disconnect();
+      const element=window.document.querySelector('.voice-panel[open],.workspace-question-overlay[data-graph-focus=true] .workspace-question');
+      const send=()=>{
+        const canvas=frame.current,box=canvas?.getBoundingClientRect(),panel=element?.getBoundingClientRect();
+        const area=panel&&box&&panel.width>0?(panel.left-box.left>200?{right:panel.left-box.left-12}:{bottom:panel.top-box.top-10}):undefined;
+        canvas?.contentWindow?.postMessage({type:'cheesecool:voice-focus',ids,preview,area},'*');
+      };
+      send();
+      if(element&&ids.length&&typeof ResizeObserver!=='undefined'){
+        observer=new ResizeObserver(send);observer.observe(element);
+        if(frame.current)observer.observe(frame.current);
+      }
     }
+    function voiceFocus(event:Event){highlight((event as CustomEvent<string[]>).detail,false);}
+    function preview(event:Event){
+      const {question,scope}=(event as CustomEvent<{question:string;scope?:string[]}>).detail;
+      const matches=previewIds(question,latest.current.graph.nodes,scope);
+      highlight(matches.length?matches:scope||[],true);
+    }
+    window.addEventListener('cheesecool:question-preview',preview);
     window.addEventListener('cheesecool:voice-focus',voiceFocus);
     window.addEventListener('cheesecool:language', synchronize);
     window.addEventListener('cheesecool:appearance', synchronize);
@@ -243,6 +262,8 @@ export function OrbitCanvas(props: Props) {
     window.document.addEventListener('visibilitychange',resume);
     return () => {
       window.removeEventListener('message', receive);
+      observer?.disconnect();
+      window.removeEventListener('cheesecool:question-preview',preview);
       window.removeEventListener('cheesecool:voice-focus',voiceFocus);
       window.removeEventListener('cheesecool:language', synchronize);
     window.removeEventListener('cheesecool:appearance', synchronize);
@@ -293,7 +314,7 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady,props.resultKind,props.resultTitle,props.resultTotal,props.libraryPaging]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
-  return <>{questionScope&&<WorkspaceQuestion key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{questionScope&&<WorkspaceQuestion graphFocus key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery==='idle'&&paintedDocument!==document&&<GraphLoading/>}

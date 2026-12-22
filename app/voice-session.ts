@@ -13,6 +13,7 @@ export class VoiceSession{
  private generation=0;
  private recognition?:Recognition;
  private controller?:AbortController;
+ private silence?:ReturnType<typeof setTimeout>;
  private playing=false;
  private monitor?:Recognition;
  private stopMonitor(){
@@ -46,6 +47,7 @@ export class VoiceSession{
  }
  cancel(){
   this.generation++;
+  clearTimeout(this.silence);
   this.stopMonitor();
   this.recognition?.abort();
   this.recognition=undefined;
@@ -59,25 +61,32 @@ export class VoiceSession{
   const Type=recognizer();
   if(!Type)return fail();
   const token=this.generation;
-  let final='';
-  const error=()=>{if(token===this.generation){this.cancel();fail();}};
+  let transcript='';
+  const finish=(text:string)=>{
+   if(token!==this.generation)return;
+   this.cancel();
+   if(text)done(text);else fail();
+  };
+  const error=()=>finish('');
   try{
    const mic=this.recognition=new Type();
    mic.lang=lang;
    mic.interimResults=true;
+   mic.continuous=false;
    mic.onresult=e=>{
     if(token!==this.generation)return;
     const parts=Array.from(e.results);
-    final=parts.filter(x=>x.isFinal).map(x=>x[0].transcript).join('').trim();
-    preview(parts.map(x=>x[0].transcript).join(''));
+    const text=parts.map(x=>x[0].transcript).join('').trim();
+    if(text&&parts.every(x=>x.isFinal)){finish(text);return;}
+    if(text===transcript)return;
+    transcript=text;
+    preview(text);
+    clearTimeout(this.silence);
+    // Some mobile engines deliver interim results but delay both final and end.
+    if(text)this.silence=setTimeout(()=>finish(text),1800);
    };
    mic.onerror=error;
-   mic.onend=()=>{
-    if(token!==this.generation)return;
-    this.recognition=undefined;
-    this.generation++;
-    if(final)done(final);else fail();
-   };
+   mic.onend=()=>finish(transcript);
    mic.start();
   }catch{error();}
  }

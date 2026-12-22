@@ -1,23 +1,78 @@
-// Paint a separate layer so listening never changes search, camera or sharing scope.
+// A temporary projection keeps the underlying graph, search, and camera intact.
 export const orbitVoice=String.raw`
-var voiceSources=[];
+var voiceSources=[],voicePreview=false,voiceArea;
 window.addEventListener('message',event=>{
  if(event.source!==parent||event.data?.type!=='cheesecool:voice-focus'||payload.readOnly)return;
- voiceSources=Array.isArray(event.data.ids)?event.data.ids.slice(0,18).filter(id=>typeof id==='string'):[];
+ const data=event.data;
+ voiceSources=Array.isArray(data.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'))].slice(0,18):[];
+ voicePreview=!!data.preview;
+ voiceArea=data.area;
+ safePaint(performance.now());
 });
 function paintVoice(now){
  if(!voiceSources?.length)return;
- ctx.save();
- const pulse=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:Math.sin(now/360);
+ const points=[];
  for(const id of voiceSources){
-  const node=byId.get(id);
-  if(!node||!visible(node)||galaxyHidden(node))continue;
-  const pos=screen(node);
-  ctx.strokeStyle=document.documentElement.dataset.theme==='dark'?'#ffda80':'#96630c';
-  ctx.lineWidth=2;
-  ctx.globalAlpha=.78+.18*pulse;
-  ctx.beginPath();ctx.arc(pos.x,pos.y,nodeRadius(node)+7+3*pulse,0,Math.PI*2);ctx.stroke();
+  const n=byId.get(id);
+  if(!n||!visible(n)||galaxyHidden(n))continue;
+  const p=screen(n);
+  points.push({n,x:p.x,y:p.y,r:Math.max(13,Math.min(29,nodeRadius(n)))});
  }
- ctx.restore();
+ if(!points.length)return;
+ const right=Math.min(w,voiceArea?.right??w),bottom=Math.min(h,voiceArea?.bottom??h);
+ if(right<110||bottom<90)return;
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+ const left=Math.min(...xs),top=Math.min(...ys),dx=Math.max(...xs)-left,dy=Math.max(...ys)-top;
+ const padX=Math.min(100,right*.22),padY=Math.min(84,bottom*.28);
+ const fit=Math.min(1.38,(right-2*padX)/(dx||1),(bottom-2*padY)/(dy||1));
+ const light=document.documentElement.dataset.theme==='light';
+ const pulse=motionReduced||paused?0:Math.sin(now/430);
+ const byNode=new Map();
+ for(const p of points){
+  p.x=right*.5+(p.x-left-dx/2)*fit;
+  p.y=bottom*.5+(p.y-top-dy/2)*fit;
+  byNode.set(p.n,p);
+ }
+ ctx.save();
+ try{
+  ctx.globalAlpha=1;
+  ctx.fillStyle=light?'rgba(250,250,250,.86)':'rgba(15,17,23,.84)';
+  ctx.fillRect(0,0,w,h);
+  ctx.lineWidth=2;
+  for(const p of points)for(const peer of neighbors(p.n)){
+   const q=byNode.get(peer);
+   if(!q||p.n.id>=peer.id)continue;
+   ctx.strokeStyle=groups[p.n.g].color+'bc';
+   ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+  }
+  for(const {n,x,y,r} of points){
+   const color=groups[n.g].color;
+   ctx.save();
+   ctx.translate(x,y);
+   const zoom=r/Math.max(.01,nodeRadius(n));
+   ctx.scale(zoom,zoom);
+   drawKnowledgeNode(n,0,0,0,n.r*scale,color,true,light);
+   ctx.restore();
+   ctx.strokeStyle=light?'#76500b':'#ffdc84';
+   ctx.lineWidth=voicePreview?2:3;
+   ctx.setLineDash(voicePreview?[5,4]:[]);
+   ctx.beginPath();ctx.arc(x,y,r+7+1.6*pulse,0,Math.PI*2);ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.font='600 14px system-ui,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  const occupied=points.map(p=>({x:p.x,y:p.y,w:p.r+7,h:p.r+7}));
+  for(const p of points){
+   const chars=Array.from(p.n.shortLabel||p.n.label||'');
+   let label=chars.slice(0,16).join('')+(chars.length>16?'…':'');
+   while(label.length>2&&ctx.measureText(label).width>Math.min(196,right-30))label=Array.from(label).slice(0,-2).join('')+'…';
+   const half=ctx.measureText(label).width/2+9,x=Math.max(half+3,Math.min(right-half-3,p.x));
+   const y=[p.y+p.r+26,p.y-p.r-26].find(y=>y>=14&&y<=bottom-14&&!occupied.some(b=>Math.abs(b.x-x)<half+b.w&&Math.abs(b.y-y)<14+b.h));
+   if(y===undefined)continue;
+   occupied.push({x,y,w:half,h:14});
+   ctx.fillStyle=light?'#fff':'#242832';
+   ctx.beginPath();ctx.roundRect(x-half,y-13,half*2,26,9);ctx.fill();
+   ctx.fillStyle=light?'#191919':'#fafafa';ctx.fillText(label,x,y);
+  }
+ }finally{ctx.restore();}
 }
 `;
