@@ -29,3 +29,4 @@ html[data-theme] .capture-page .unified-input .voice-entry~.add-button:disabled{
  .voice-panel button{min-height:44px;padding-inline:8px}
  .voice-panel section{max-height:26dvh}
 }
+.voice-panel .voice-options{display:flex;align-items:center;flex-wrap:wrap;gap:6px}

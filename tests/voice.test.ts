@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import {JSDOM} from 'jsdom';
-import {spokenIntent,memoryMatches,citationIds} from '../lib/voice-context';
+import {spokenIntent,memoryMatches,citationIds,conversationTopic} from '../lib/voice-context';
 
 test('spoken commands are anchored and multilingual',()=>{
  assert.deepEqual(spokenIntent('请帮我记住，偏爱浅色'),{kind:'memory',text:'偏爱浅色'});
- assert.equal(spokenIntent('你还记住了什么？').kind,'ask');
+ assert.equal(spokenIntent('记住了什么？').kind,'ask');
  assert.equal(spokenIntent('Take a note, draft').text,'draft');
  assert.equal(spokenIntent('メモして アイデア').kind,'note');
 });
@@ -60,5 +60,50 @@ test('playback resumes listening, interrupt and close suppress late callbacks',a
   w.audio.onend();await wait();await say('还有呢');assert.equal(calls[1][1].history.length,1);
   await click('打断并说话');assert.ok(w.cancelled);w.audio.onend();assert.equal(mics.length,3);
   await click('×');await say('旧回调');assert.equal(calls.length,2);assert.equal(focus.at(-1)?.length,0);
+ }finally{w.close();}
+});
+test('recall matches the requested topic, generic category or nothing',()=>{
+ const rows=[
+  {id:'a',kind:'preference' as const,content:'喜欢浅色界面',updated_at:'2026-12-01'},
+  {id:'b',kind:'decision' as const,content:'我的旅行计划',updated_at:'2026-12-02'},
+  {id:'c',kind:'thought' as const,content:'Building software',updated_at:'2026-12-03'}
+ ];
+ assert.deepEqual(memoryMatches('还记得我对界面的偏好吗？',rows),[rows[0]]);
+ assert.deepEqual(memoryMatches('还记得我对饮食的偏好吗？',rows),[]);
+ assert.deepEqual(memoryMatches('我的决定有哪些？',rows),[rows[1]]);
+ assert.deepEqual(memoryMatches('What are my preferences?',rows),[rows[0]]);
+ assert.deepEqual(memoryMatches('Do you remember my UI preferences?',rows),[]);
+ assert.deepEqual(memoryMatches('私の好み',rows),[rows[0]]);
+});
+test('short followups keep the topic until a new question takes over',()=>{
+ const turns=['旅行计划','为什么？','还有呢'].map(question=>({question}));
+ assert.equal(conversationTopic('继续',turns),'旅行计划');
+ assert.equal(conversationTopic('界面设计',turns),'界面设计');
+ assert.equal(conversationTopic('为什么',[]),'为什么');
+});
+test('opt-in interrupt consumes only the control phrase and resumes once',async()=>{
+ const {w,click,say,calls,mics}=await fixture();
+ try{
+  await click('语音打断');await click('开始说话');await say('关于旅行');
+  w.audio.onstart();assert.equal(mics.length,2);
+  const monitor=mics[1];
+  const hear=(transcript:string)=>monitor.onresult({results:[{0:{transcript},isFinal:false}]});
+  hear('记住，旅行');assert.equal(mics.length,2);
+  hear('等一下！');await wait();assert.ok(w.cancelled);assert.equal(mics.length,3);
+  hear('等一下');w.audio.onend();assert.equal(mics.length,3);assert.equal(calls.length,1);
+  await say('为什么');assert.equal(calls[1][1].history[0].question,'关于旅行');
+  await click('停止');await click('新对话');await click('开始说话');await say('新问题');
+  assert.equal(calls[2][1].history.length,0);
+ }finally{w.close();}
+});
+
+test('voice stop ends listening without sending a question or enabling the playback mic by default',async()=>{
+ const {w,click,say,calls,mics}=await fixture();
+ try{
+  await click('开始说话');await say('旅行计划');
+  w.audio.onstart();assert.equal(mics.length,1);
+  w.audio.onend();await wait();await say('结束对话。');
+  assert.equal(calls.length,1);assert.equal(mics.length,2);
+  await click('开始说话');assert.equal(mics.length,3);
  }finally{w.close();}
 });

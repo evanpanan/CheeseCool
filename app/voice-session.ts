@@ -1,5 +1,5 @@
 type Recognition={
- lang:string;interimResults:boolean;start():void;abort():void;
+ lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
  onend:()=>void;onerror:()=>void;
 };
@@ -14,8 +14,39 @@ export class VoiceSession{
  private recognition?:Recognition;
  private controller?:AbortController;
  private playing=false;
+ private monitor?:Recognition;
+ private stopMonitor(){
+  const mic=this.monitor;
+  this.monitor=undefined;
+  mic?.abort();
+ }
+ // Only an explicit, isolated command may interrupt playback. Never forward
+ // transcripts captured during playback as questions or write commands.
+ private monitorPlayback(lang:string,answer:string,interrupt:()=>void){
+  const Type=recognizer();
+  if(!Type)return;
+  try{
+   const mic=this.monitor=new Type();
+   mic.lang=lang;
+   mic.interimResults=true;
+   mic.continuous=true;
+   const command=lang.startsWith('zh')?'等一下':lang.startsWith('ja')?'ちょっと待って':'hold on';
+   const clean=(text:string)=>text.normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'');
+   if(clean(answer).includes(clean(command))){this.monitor=undefined;return;}
+   mic.onresult=e=>{
+    if(mic!==this.monitor||!this.playing)return;
+    const text=Array.from(e.results).at(-1)?.[0].transcript||'';
+    if(clean(text)!==clean(command))return;
+    this.cancel();
+    interrupt();
+   };
+   mic.onend=mic.onerror=()=>{if(this.monitor===mic)this.monitor=undefined;};
+   mic.start();
+  }catch{this.monitor=undefined;}
+ }
  cancel(){
   this.generation++;
+  this.stopMonitor();
   this.recognition?.abort();
   this.recognition=undefined;
   this.controller?.abort();
@@ -55,13 +86,17 @@ export class VoiceSession{
   this.controller=new AbortController();
   return this.controller.signal;
  }
- speak(text:string,lang:string,done:()=>void,fail:()=>void){
+ speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void){
   const token=this.generation;
   try{
    const audio=new SpeechSynthesisUtterance(text.replace(/〔\d+〕/g,''));
    audio.lang=lang;
+   audio.onstart=()=>{
+    if(interrupt&&token===this.generation&&this.playing)this.monitorPlayback(lang,text,interrupt);
+   };
    const finish=(next:()=>void)=>{
     if(token!==this.generation)return;
+    this.stopMonitor();
     this.playing=false;
     this.generation++;
     next();
@@ -70,6 +105,6 @@ export class VoiceSession{
    audio.onerror=()=>finish(fail);
    this.playing=true;
    window.speechSynthesis.speak(audio);
-  }catch{this.playing=false;fail();}
+  }catch{this.stopMonitor();this.playing=false;fail();}
  }
 }

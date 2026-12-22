@@ -23,6 +23,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
  const [phase,setPhase]=useState<'idle'|'listening'|'thinking'|'speaking'>('idle');
  const [mode,setMode]=useState<'ask'|'note'|'memory'|'manage'>('ask');
  const [draft,setDraft]=useState(''),[title,setTitle]=useState(''),[notice,setNotice]=useState('');
+ const [handsFree,setHandsFree]=useState(false);
  const [useMemory,setUseMemory]=useState(false);
  const [turns,setTurns]=useState<VoiceTurn[]>([]);
  const [items,setItems]=useState<Memory[]>([]),[edit,setEdit]=useState<Memory>(),[remove,setRemove]=useState('');
@@ -49,6 +50,9 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
  function listen(history:VoiceTurn[]){
   setPhase('listening');setNotice('');setDraft('');
   session.listen(lang,setDraft,text=>{
+   if(mode==='ask'&&/^(?:停止对话|结束对话|stop listening|会話を終了)[。.!！]?$/i.test(text)){
+    stop();setDraft('');return;
+   }
    const intent=mode==='ask'?spokenIntent(text):{kind:mode,text};
    if(intent.kind==='ask'&&intent.text.length<=240)void ask(intent.text,history,true);
    else if(mode==='ask'&&intent.kind!=='manage')begin(intent.kind,intent.text);
@@ -65,7 +69,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
    setTurns(next);setDraft('');focusSources(citationIds(citations));
    if(spoken&&window.speechSynthesis){
     setPhase('speaking');
-    session.speak(answer,lang,()=>listen(next),()=>setPhase('idle'));
+    session.speak(answer,lang,()=>listen(next),()=>setPhase('idle'),handsFree?()=>listen(next):undefined);
    }else setPhase('idle');
   }catch(e){if(!signal.aborted){setPhase('idle');setNotice(String((e as Error).message));}}
  }
@@ -117,12 +121,17 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
    <small>{last.question}</small><p>{last.answer}</p>
    {last.citations.map((source,i)=>{
     const personal=source.bookmark_id.startsWith('memory:');
-    return <details key={i}><summary>〔{i+1}〕 {personal?manageLabel:source.title}</summary><p>{source.quote}</p>
+    return <details key={i}><summary>〔{i+1}〕 {personal?[manageLabel,kinds[source.title.split(' · ')[0] as MemoryKind],source.title.split(' · ')[1]].filter(Boolean).join(' · '):source.title}</summary><p>{source.quote}</p>
      {!personal&&<button onClick={()=>{close();onLocate(source.bookmark_id);}}>{t('定位芝士','Locate source','出典を表示')}</button>}
     </details>;
    })}
   </section>}
-  {mode==='ask'&&<button className="voice-option" disabled={phase!=='idle'} aria-pressed={useMemory} onClick={()=>{reset();setUseMemory(!useMemory);}}>{useMemory?'✓ ':''}{t('使用个人记忆','Use personal memories','個人の記憶を使用')}</button>}
+  {mode==='ask'&&<div className="voice-options">
+  <button className="voice-option" disabled={phase!=='idle'} aria-pressed={useMemory} onClick={()=>{reset();setUseMemory(!useMemory);}}>{useMemory?'✓ ':''}{t('使用个人记忆','Use personal memories','個人の記憶を使用')}</button>
+  {canListen&&!!window.speechSynthesis&&<button className="voice-option" disabled={phase!=='idle'} aria-pressed={handsFree} onClick={()=>setHandsFree(!handsFree)}>{handsFree?'✓ ':''}{t('语音打断','Voice interrupt','音声で中断')}</button>}
+  {last&&<button disabled={phase!=='idle'} onClick={()=>{reset();setNotice('');}}>{t('新对话','New chat','新しい会話')}</button>}
+  </div>}
+  {mode==='ask'&&handsFree&&<small>{t('朗读时麦克风也会开启。说“等一下”，等显示“正在听”再提问。建议戴耳机。','Mic stays on during playback. Say “hold on”, then wait for Listening. Headphones recommended.','再生中もマイクがオンになります。「ちょっと待って」と言い、聞き取り中になったら質問してください。')}</small>}
   {mode==='ask'&&useMemory&&<small>{t('相关记忆将随问题发送给问答模型。','Relevant memories are sent to the model with your question.','関連する記憶は質問と一緒にモデルに送られます。')}</small>}
   {mode==='memory'&&<div>{(Object.keys(kinds) as MemoryKind[]).map(k=><button key={k} disabled={busy} aria-pressed={kind===k} onClick={()=>setKind(k)}>{kinds[k]}</button>)}</div>}
   {mode==='note'&&<input disabled={busy} aria-label={t('标题','Title','タイトル')} placeholder={t('标题','Title','タイトル')} value={title} onChange={e=>setTitle(e.target.value)}/>}
@@ -132,7 +141,7 @@ export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onL
    {mode!=='ask'&&<button disabled={busy} onClick={()=>{begin('ask','');if(edit)void manage();}}>{cancel}</button>}
    {phase==='speaking'?<button onClick={stop}>{t('停止','Stop','停止')}</button>:<button className="voice-primary" disabled={busy||phase!=='idle'||!draft.trim()||draft.length>limit||(mode==='note'&&(!title.trim()||Array.from(title.trim()).length>240))} onClick={submit}>{mode==='ask'?labels.ask:t('确认保存','Save','保存')}</button>}
   </footer>
-  <small>{draft.length>limit?draft.length+' / '+limit:canListen?t('语音回答后会继续听，可随时停止。浏览器可能联网识别。本站不保存录音或本次对话。','Listening resumes after playback. Your browser may use online recognition. We do not save audio or chats.','読み上げ後に聞き取りを再開します。ブラウザはオンライン認識を使う場合があります。録音や会話は保存しません。'):t('当前浏览器不支持语音识别，可输入文字。','Voice unavailable. Type to continue.','音声認識非対応です。文字で入力できます。')}</small>
+  <small>{draft.length>limit?draft.length+' / '+limit:canListen?t('回答后会继续听。可说“结束对话”停止。浏览器可能联网识别。本站不保存录音或本次对话。','Say “stop listening” after playback. Your browser may use online recognition. We do not save audio or chats.','読み上げ後は「会話を終了」で停止します。ブラウザはオンライン認識を使う場合があります。録音や会話は保存しません。'):t('当前浏览器不支持语音识别，可输入文字。','Voice unavailable. Type to continue.','音声認識非対応です。文字で入力できます。')}</small>
   </>}
   {notice&&<p role="status">{notice}</p>}
  </dialog>,document.body);

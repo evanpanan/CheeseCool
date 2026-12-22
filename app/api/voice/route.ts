@@ -3,7 +3,7 @@ import {siteAiConfig} from '@/lib/site-ai';
 import {advancedRetrieve} from '@/lib/advanced-retrieval';
 import {answerFromEvidence} from '@/lib/ai';
 import {language} from '@/lib/language';
-import {memoryMatches} from '@/lib/voice-context';
+import {conversationTopic,memoryMatches} from '@/lib/voice-context';
 
 export const maxDuration=120;
 // Ephemeral personal session. No conversation append, snapshot export or MCP access.
@@ -22,12 +22,14 @@ export async function POST(request:Request){
   if(!quota.data)throw new ApiError(429,'问答次数已达上限');
   const config=await siteAiConfig();
   if(!config.chat)throw new ApiError(503,'请先配置模型服务');
+  const topic=conversationTopic(question,history);
+  const contextual=topic===question?question:Array.from(topic).slice(0,100).join('')+' · '+question.trim();
   const [result,memories]=await Promise.all([
-   advancedRetrieve(db,question,history,config,!history.length),
+   advancedRetrieve(db,contextual,history,config,!history.length),
    body.useMemory===true?db.from('personal_memories').select('id,kind,content,updated_at').eq('user_id',user.id).order('updated_at',{ascending:false}):{data:[],error:null}
   ]);
   if(memories.error)throw memories.error;
-  const selected=memoryMatches(question+' '+result.standalone,memories.data||[]);
+  const selected=memoryMatches(topic,memories.data||[]);
   const context=selected.map(m=>({
    bookmark_id:'memory:'+m.id,chunk_id:'memory:'+m.id,url:'',score:1,
    title:m.kind+' · '+m.updated_at.slice(0,10),content:m.content
