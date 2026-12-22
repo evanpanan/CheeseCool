@@ -149,6 +149,7 @@ export const messages:Record<string,readonly [string,string]>={
  "最多保留 200 条，请缩小范围":["Select up to 200 items", "200 件以内で選択してください"],
  "保存中…":["Saving…", "保存中…"],
  "保存后可继续研究":["Save to continue", "保存して続ける"],
+ "有新匹配":["New matches","新着あり"],
  "可能相关的新收藏 ·":["Suggested items ·", "関連する新着資料 ·"],
  "＋ 加入":["＋ Add", "＋ 追加"],
  "加入后请保存专题。最多引用 200 条。":["Save after adding. Up to 200 items.", "追加後に保存してください。最大 200 件。"],

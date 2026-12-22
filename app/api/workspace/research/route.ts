@@ -17,7 +17,7 @@ export async function GET(request:Request){
    ids.length?db.from('bookmarks').select('id,title,tags').eq('user_id',user.id)
     .in('id',ids).is('deleted_at',null):{data:[],error:null},
    db.from('bookmarks').select('id,title,tags').eq('user_id',user.id).is('deleted_at',null)
-    .gt('created_at',topic.created_at).neq('record_type','note').order('created_at',{ascending:false}).limit(100)
+    .gt('created_at',topic.created_at).neq('record_type','note').neq('record_type','knowledge_note').order('created_at',{ascending:false}).order('id').limit(100)
   ]);
   if(history.error||members.error||recent.error)throw history.error||members.error||recent.error;
   const suggestions=topicSuggestions(attrs.workspace_query||topic.title,members.data||[],recent.data||[]);

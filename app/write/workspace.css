@@ -181,3 +181,6 @@ html[data-theme] .write-reference-search input:focus-visible{outline:none}
 .topic-thread{width:100%;padding:8px;text-align:left;border:0;background:none;color:inherit;cursor:pointer;border-radius:10px}
 .topic-thread:hover{background:var(--ui-surface)}
 @media(max-width:550px){.topic-research>div span{order:3;flex-basis:100%}}
+.write-library-item .topic-update-mark{margin-inline-start:8px;color:var(--ui-accent-text);font-weight:550}
+.topic-research details a{display:inline-block;padding-block:8px 4px;color:var(--ui-text);text-decoration:none}
+.topic-research details a:is(:hover,:focus-visible){text-decoration:underline;text-underline-offset:3px}

@@ -1,13 +1,19 @@
-import {useText} from '@/app/language';
+import {useText,useLanguage} from '@/app/language';
 import {useEffect,useState,type ComponentProps} from 'react';
 import {WorkspaceQuestion} from '../workspace-question';
 import type {Material} from '@/lib/topic-research';
 
 type Conversation=NonNullable<ComponentProps<typeof WorkspaceQuestion>['initial']>;
-type Research={history:(Material&{updated_at:string})[];suggestions:(Material&{reason:string})[]};
+type Research={history:(Material&{updated_at:string})[];suggestions:(Material&{reason:string;term?:string;shared?:string})[]};
 
 export function TopicResearch({ids,title,ready,disabled,add}:{ids:string[];title:string;ready:boolean;disabled:boolean;add:(item:Material)=>void}){
-  const tr=useText();
+  const tr=useText(),locale=useLanguage();
+ function reason(item:Research['suggestions'][number]){
+  if(locale==='zh-CN')return item.reason;
+  if(item.term)return locale==='en'?'Matches “'+item.term+'”':'一致「'+item.term+'」';
+  if(item.shared)return (locale==='en'?'Shared tag · ':'共通タグ · ')+item.shared;
+  return item.reason;
+ }
 
  const id=ids[0];
  const [refresh,setRefresh]=useState(0),[data,setData]=useState<Research>(),[error,setError]=useState('');
@@ -50,7 +56,7 @@ export function TopicResearch({ids,title,ready,disabled,add}:{ids:string[];title
    <button className="app-action" aria-label="刷新专题记录" onClick={()=>setRefresh(n=>n+1)}>{tr("刷新")}</button></div>
   {error&&<p role="alert">{error}</p>}
   {!!suggestions.length&&<details><summary>{tr("可能相关的新收藏 ·")} {suggestions.length}</summary>
-   {suggestions.map(item=><div key={item.id}><span>{item.title}<small>{item.reason}</small></span>
+   {suggestions.map(item=><div key={item.id}><span><a href={'/document/'+encodeURIComponent(item.id)} target="_blank" rel="noopener noreferrer">{item.title} ↗</a><small>{reason(item)}</small></span>
     <button className="app-action" disabled={disabled||ids.length>=201} onClick={()=>add(item)}>{tr("＋ 加入")}</button></div>)}
    <small>{tr("加入后请保存专题。最多引用 200 条。")}</small></details>}
   {!!data?.history.length&&<details><summary>{tr("最近的研究对话 ·")} {data.history.length}</summary>
