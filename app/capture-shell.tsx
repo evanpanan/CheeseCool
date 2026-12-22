@@ -9,6 +9,7 @@ import { WorkspaceHeader } from './workspace-header';
 import { WorkspaceActivity, type WorkspaceSearch,type WorkspaceCatalog,type WorkspaceFocus } from './workspace-activity';
 import {requestLibraryItem} from '@/lib/library-client';
 import {CaptureNotifications} from './capture-notifications';
+import {ConnectionDiscoveries} from './connection-discoveries';
 import {submitWorkspace,type WorkspaceResult} from './actions';
 import {workspaceNavigationStorage,readWorkspaceNavigation,saveWorkspaceNavigation} from '@/lib/workspace-navigation';
 import {importLocation,type ImportLocation} from '@/lib/import-navigation';
@@ -90,6 +91,7 @@ export function CaptureShell({ userId, account, children,initialImport }: { init
       </div>
       <div className="workspace-content">{children}</div>
     </main>
+    {navigationReady&&<ConnectionDiscoveries key={userId} owner={userId} recent={savedBookmark?.id} hidden={!!(search||composing||detailOpen||importTarget.current)} locate={locateBookmark}/>}
     {locateError&&<button className="reference-copy-feedback" onClick={()=>setLocateError("")}>{locateError} ×</button>}<CaptureNotifications/>
   </WorkspaceActivity>;
 }

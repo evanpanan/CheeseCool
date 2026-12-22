@@ -14,6 +14,7 @@ import './product-system.css';
 import './workspace-interactions.css';
 import './mobile-app.css';
 import './voice-panel.css';
+import './connection-discoveries.css';
 import {productDesignCss} from '@/lib/design-system';
 import {ProductValidation} from './product-validation';
 import { SessionMotion } from './session-motion';

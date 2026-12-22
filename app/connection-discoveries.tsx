@@ -1,0 +1,97 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {useLanguage} from './language';
+import {WorkspaceQuestion} from './workspace-question';
+import type {Finding} from '@/lib/connection-discoveries';
+
+type Props={owner:string;recent?:string;hidden:boolean;locate:(id:string)=>void};
+export function ConnectionDiscoveries({owner,recent,hidden,locate}:Props){
+ const locale=useLanguage();
+ const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
+ const key='cheesecool:seen-connections:'+owner;
+ const [seen,setSeen]=useState<string[]>(()=>{
+  try{const ids=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(ids)?ids.filter(x=>typeof x==='string').slice(-100):[];}catch{return [];}
+ });
+ const [rows,setRows]=useState<Finding[]>([]);
+ const [current,setCurrent]=useState<Finding>();
+ const [research,setResearch]=useState(false);
+ const dialog=useRef<HTMLDialogElement>(null);
+ const visible=rows.filter(row=>!seen.includes(row.id));
+ const active=!!current;
+ const pollUntil=useRef(0);
+ useEffect(()=>{pollUntil.current=recent?Date.now()+15*60000:0;},[recent]);
+ useEffect(()=>{
+  if(active)return;
+  let controller:AbortController|undefined,timer:number,last=0;
+  async function refresh(){
+   if(document.hidden||Date.now()-last<60000)return;
+   last=Date.now();
+   controller?.abort();
+   const request=controller=new AbortController();
+   try{
+    const res=await fetch('/api/discoveries/connections'+(recent?'?recent='+encodeURIComponent(recent):''),{cache:'no-store',signal:request.signal});
+    if(!res.ok){if(res.status===401&&!request.signal.aborted)setRows([]);return;}
+    const data=await res.json();
+    if(!request.signal.aborted&&Array.isArray(data.findings))setRows(data.findings);
+   }catch{/* Optional suggestions never block the workspace. */}
+   finally{
+    if(!request.signal.aborted&&Date.now()<pollUntil.current){
+     window.clearTimeout(timer);
+     timer=window.setTimeout(refresh,90000);
+    }
+   }
+  }
+  timer=window.setTimeout(refresh,3000);
+  document.addEventListener('visibilitychange',refresh);
+  return ()=>{window.clearTimeout(timer);controller?.abort();document.removeEventListener('visibilitychange',refresh);};
+ },[owner,recent,active]);
+ useEffect(()=>{
+  const el=dialog.current;
+  if(!el||research)return;
+  el.showModal();
+  return ()=>el.close();
+ },[active,research]);
+ if(!current&&(hidden||!visible.length))return null;
+ const name=t('新发现','Discoveries','新しい発見');
+ const labels={
+  related:t('发现联系','Connection','関連する内容'),
+  contradict:t('可能有分歧','Possible disagreement','見解の違い'),
+  complement:t('可以结合使用','Complementary ideas','補い合う情報')
+ };
+ const prompts={
+  related:t('这两份资料具体有哪些联系？请分别引用原文，说明共同点和适用范围。','How do these sources connect? Cite both and explain their scope.','両方の原文を引用し、共通点と適用範囲を説明してください。'),
+  contradict:t('两份资料真的互相矛盾吗？对照原文，检查时间、前提和适用范围，并列出还需核实的地方。','Do these sources disagree? Cite both and check dates, assumptions, scope and unknowns.','両方を引用し、時期や前提、適用範囲を比べ、本当に矛盾するか検証してください。'),
+  complement:t('把两份资料结合起来，可以尝试什么新做法？请引用各自的依据，区分事实和推断，并给出一个可验证的小实验。','What could we try by combining these sources? Cite each, separate facts from inference and propose one small experiment.','両方の根拠を引用し、事実と推論を区別して、組み合わせて試せる小さな実験を提案してください。')
+ };
+ if(!current)return <button className="finding-entry" aria-haspopup="dialog" onClick={()=>setCurrent(visible[0])}>
+  <span aria-hidden="true">✧</span>{name}<b>{visible.length}</b>
+ </button>;
+ if(research)return <WorkspaceQuestion open scope={{ids:current.items.map(i=>i.id),items:current.items.map(({id,title})=>({id,title})),title:current.items.map(i=>i.title).join(' × ')}}
+  draft={prompts[current.kind]} onClose={()=>setResearch(false)}/>;
+ function dismiss(id:string){
+  const next=[...seen,id].slice(-100);
+  try{localStorage.setItem(key,JSON.stringify(next));}catch{}
+  setSeen(next);setCurrent(visible.find(x=>x.id!==id));
+ }
+ const index=visible.findIndex(x=>x.id===current.id);
+ return <dialog ref={dialog} className="finding-dialog" aria-label={name} onCancel={()=>setCurrent(undefined)} onKeyDown={e=>e.stopPropagation()}>
+  <header><strong>{labels[current.kind]}</strong><small>{index+1} / {visible.length}</small>
+   <button aria-label={t('关闭','Close','閉じる')} onClick={()=>setCurrent(undefined)}>×</button>
+  </header>
+  <section key={current.id}>
+   <small>{t('AI 对照了两份资料，建议核对原文','AI comparison · Check both sources','AIによる比較 · 原文をご確認ください')}</small>
+   <p>{current.reason}</p>
+   {current.kind==='complement'&&<p className="finding-idea">{t('值得一试 · 把第一份资料的方法用于第二份资料的场景，需要验证哪些前提？','What would you need to verify before applying one source’s approach to the other’s context?','一方の方法をもう一方の状況で試すには、何を検証すべきでしょうか。')}</p>}
+   {current.items.map(i=><article key={i.id}>
+    <button onClick={()=>{setCurrent(undefined);locate(i.id);}}>{i.title} →</button>
+    <blockquote>{i.quote}</blockquote>
+    <a href={'/document/'+encodeURIComponent(i.id)+'?version='+encodeURIComponent(i.hash)} target="_blank" rel="noopener noreferrer">{t('核对原文','Check source','原文を確認')} ↗</a>
+   </article>)}
+  </section>
+  <footer>
+   <button onClick={()=>dismiss(current.id)}>{t('不再提示','Dismiss','非表示')}</button>
+   {visible.length>1&&<button onClick={()=>setCurrent(visible[(index+1)%visible.length])}>{t('下一条','Next','次へ')}</button>}
+   <button className="finding-action" onClick={()=>setResearch(true)}>{current.kind==='complement'?t('探索新想法','Explore ideas','発想を広げる'):t('对比研究','Compare','比較する')}</button>
+  </footer>
+ </dialog>;
+}
