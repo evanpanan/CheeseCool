@@ -216,6 +216,11 @@ export function OrbitCanvas(props: Props) {
     }
     window.addEventListener('message', receive);
     // Theme chrome changes immediately; do not wait for a React passive effect.
+    function voiceFocus(event:Event){
+      const ids=(event as CustomEvent<string[]>).detail;
+      frame.current?.contentWindow?.postMessage({type:'cheesecool:voice-focus',ids},'*');
+    }
+    window.addEventListener('cheesecool:voice-focus',voiceFocus);
     window.addEventListener('cheesecool:language', synchronize);
     window.addEventListener('cheesecool:appearance', synchronize);
     window.addEventListener('storage', synchronize);
@@ -238,6 +243,7 @@ export function OrbitCanvas(props: Props) {
     window.document.addEventListener('visibilitychange',resume);
     return () => {
       window.removeEventListener('message', receive);
+      window.removeEventListener('cheesecool:voice-focus',voiceFocus);
       window.removeEventListener('cheesecool:language', synchronize);
     window.removeEventListener('cheesecool:appearance', synchronize);
       window.removeEventListener('storage', synchronize);

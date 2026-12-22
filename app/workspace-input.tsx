@@ -1,6 +1,7 @@
 'use client';
 
-import {useText} from '@/app/language';
+import {VoicePanel} from './voice-panel';
+import {useLanguage,useText} from '@/app/language';
 import { startTransition, useActionState, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {useRouter} from 'next/navigation';
 import {workspaceCommands,type WorkspaceCommand} from '@/lib/workspace-commands';
@@ -26,6 +27,8 @@ async function submitWithFeedback(state: WorkspaceResult, form: FormData): Promi
 
 export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: WorkspaceResult) => void;restoredQuery?:string }) {
   const tr=useText();
+  const [voice,setVoice]=useState(false);
+  const voiceLabel={'zh-CN':'与星群对话',en:'Talk to your library',ja:'ライブラリと話す'}[useLanguage()];
 
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -151,7 +154,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const previousResults = search?.kind === 'import' ? search.title : search?.query;
   const feedbackState = pending ? 'pending' : error ? 'error' : saved ? 'saved' : found ? 'matched' : 'idle';
 
-  return <form ref={form} className="capture-form unified-input" data-state={feedbackState}
+  return <><form ref={form} className="capture-form unified-input" data-state={feedbackState}
     onKeyDownCapture={event=>{
       if(event.target!==input.current||!commandsOpen||event.nativeEvent.isComposing||event.nativeEvent.keyCode===229)return;
       const key=event.key;
@@ -201,6 +204,9 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
             else { input.current?.blur(); setExpanded(false); }
           }
         }}/>
+      {!value&&!pending&&!saved&&<button className="voice-entry" type="button" aria-label={voiceLabel} title={voiceLabel} aria-haspopup="dialog" onClick={()=>{input.current?.blur();setFocused(false);setVoice(true);}}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
+      </button>}
       {(value || search) && <button type="button" className="composer-clear icon-button" aria-label={tr("清空输入与搜索")} onClick={clear}><Icon name="close" size={17}/></button>}
       <button className="primary add-button" type="button" onClick={submit}
         aria-label={intent === 'save' ? tr("收藏链接") : tr("搜索芝士库")}
@@ -228,5 +234,5 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         {pending && <span className="capture-elapsed" aria-hidden="true">{elapsed.toFixed(1)}s</span>}
       </span>
     </div>
-  </form>;
+  </form>{voice&&<VoicePanel onClose={saved=>{setVoice(false);if(saved)router.refresh();}} onLocate={locateBookmark}/>}</>;
 }
