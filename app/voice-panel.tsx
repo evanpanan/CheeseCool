@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {VoiceCall} from './voice-call';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {VoiceSession,recognizer} from './voice-session';
@@ -15,14 +16,21 @@ async function api(url:string,body?:unknown,signal?:AbortSignal){
  return data;
 }
 const memoryUrl='/api/voice/memories';
-export function VoicePanel({onClose,onLocate}:{onClose:(saved:boolean)=>void;onLocate:(id:string)=>void}){
+type VoiceProps={owner?:string;onClose:(saved:boolean)=>void;onLocate:(id:string)=>void};
+export function VoicePanel(props:VoiceProps){
+ const [text,setText]=useState<string|null>(null);
+ if(props.owner&&text===null&&recognizer())return <VoiceCall owner={props.owner} onClose={()=>props.onClose(false)} onLocate={props.onLocate} onText={setText}/>;
+ return <VoiceEditor {...props} initial={text||''}/>;
+}
+function VoiceEditor({onClose,onLocate,initial}:VoiceProps&{initial:string}){
+ const intent=spokenIntent(initial);
  const locale=useLanguage(),lang=locale==='en'?'en-US':locale==='ja'?'ja-JP':locale;
  const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
  const [session]=useState(()=>new VoiceSession());
  const dialog=useRef<HTMLDialogElement>(null),saved=useRef(false),draftId=useRef('');
  const [phase,setPhase]=useState<'idle'|'listening'|'thinking'|'speaking'>('idle');
- const [mode,setMode]=useState<'ask'|'note'|'memory'|'manage'>('ask');
- const [draft,setDraft]=useState(''),[title,setTitle]=useState(''),[notice,setNotice]=useState('');
+ const [mode,setMode]=useState<'ask'|'note'|'memory'|'manage'>(intent.kind);
+ const [draft,setDraft]=useState(intent.text),[title,setTitle]=useState(Array.from(intent.text).slice(0,36).join('')),[notice,setNotice]=useState('');
  const [handsFree,setHandsFree]=useState(false);
  const [useMemory,setUseMemory]=useState(false);
  const [turns,setTurns]=useState<VoiceTurn[]>([]);

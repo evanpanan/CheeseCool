@@ -1,7 +1,7 @@
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
- onend:()=>void;onerror:()=>void;
+ onend:()=>void;onerror:(event?:{error?:string})=>void;
 };
 export function recognizer(){
  const browser=window as Window & {SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};
@@ -56,18 +56,18 @@ export class VoiceSession{
   if(this.playing)window.speechSynthesis.cancel();
   this.playing=false;
  }
- listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:()=>void){
+ listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void){
   this.cancel();
   const Type=recognizer();
   if(!Type)return fail();
   const token=this.generation;
   let transcript='';
-  const finish=(text:string)=>{
+  const finish=(text:string,reason='no-speech')=>{
    if(token!==this.generation)return;
    this.cancel();
-   if(text)done(text);else fail();
+   if(text)done(text);else fail(reason);
   };
-  const error=()=>finish('');
+  const error=(event?:{error?:string})=>finish('',event?.error||'unavailable');
   try{
    const mic=this.recognition=new Type();
    mic.lang=lang;
@@ -95,11 +95,21 @@ export class VoiceSession{
   this.controller=new AbortController();
   return this.controller.signal;
  }
- speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void){
+ speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void,caption?:(line:string)=>void){
   const token=this.generation;
   try{
    const audio=new SpeechSynthesisUtterance(text.replace(/〔\d+〕/g,''));
    audio.lang=lang;
+   // Boundary events are optional. Without them the full answer stays visible.
+   if(caption){
+    const lines=audio.text?.match(/[^。！？.!?，,、；;\n]+[。！？.!?，,、；;\n]*|[。！？.!?，,、；;\n]+/gu)||[];
+    let index=0,start=0;
+    audio.onboundary=event=>{
+     if(token!==this.generation||!this.playing)return;
+     while(index<lines.length-1&&event.charIndex>=start+lines[index].length)start+=lines[index++].length;
+     if(lines[index]?.trim())caption(lines[index].trim());
+    };
+   }
    audio.onstart=()=>{
     if(interrupt&&token===this.generation&&this.playing)this.monitorPlayback(lang,text,interrupt);
    };

@@ -38,14 +38,25 @@ function paintVoice(now){
   ctx.globalAlpha=1;
   ctx.fillStyle=light?'rgba(250,250,250,.86)':'rgba(15,17,23,.84)';
   ctx.fillRect(0,0,w,h);
+  const animated=voiceArea?.call&&!motionReduced&&!paused;
   ctx.lineWidth=2;
   for(const p of points)for(const peer of neighbors(p.n)){
    const q=byNode.get(peer);
    if(!q||p.n.id>=peer.id)continue;
    ctx.strokeStyle=groups[p.n.g].color+'bc';
    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
+   if(animated){
+    const f=(now/1900+Math.abs(p.x+q.y)/500)%1;
+    ctx.fillStyle=light?'#067b94':'#92efff';
+    ctx.beginPath();ctx.arc(p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f,2.6,0,Math.PI*2);ctx.fill();
+   }
   }
   for(const {n,x,y,r} of points){
+   if(animated){
+    const angle=now/740+x;
+    ctx.save();ctx.setLineDash([]);ctx.lineWidth=1.6;ctx.strokeStyle=groups[n.g].color;
+    ctx.beginPath();ctx.arc(x,y,r+13,angle,angle+1.8);ctx.stroke();ctx.restore();
+   }
    const color=groups[n.g].color;
    ctx.save();
    ctx.translate(x,y);

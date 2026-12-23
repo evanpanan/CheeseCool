@@ -35,7 +35,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const inFlight = useRef(false);
   const submitted = useRef('');
   const discardSearch = useRef(false);
-  const { search, clearSearch,catalog,locateBookmark } = useWorkspaceActivity();
+  const { search, clearSearch,catalog,locateBookmark,navigationUserId } = useWorkspaceActivity();
   const router=useRouter(),captureToken=useRef('');
   // Plain Enter always searches. Only explicit keyboard navigation picks an option.
   const [activeCommand,setActiveCommand]=useState(-1);
@@ -234,5 +234,5 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         {pending && <span className="capture-elapsed" aria-hidden="true">{elapsed.toFixed(1)}s</span>}
       </span>
     </div>
-  </form>{voice&&<VoicePanel onClose={saved=>{setVoice(false);if(saved)router.refresh();}} onLocate={locateBookmark}/>}</>;
+  </form>{voice&&<VoicePanel key={navigationUserId} owner={navigationUserId} onClose={saved=>{setVoice(false);if(saved)router.refresh();}} onLocate={locateBookmark}/>}</>;
 }

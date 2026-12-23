@@ -17,21 +17,23 @@ test('bounded recall and no personal identifiers in graph',()=>{
  assert.deepEqual(citationIds(['memory:secret','book','book'].map(bookmark_id=>({bookmark_id,title:'',quote:'',chunk_id:''}))),['book']);
 });
 const bundle=build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{VoicePanel}from'./app/voice-panel';
-const root=createRoot(document.getElementById('root'));root.render(<VoicePanel onLocate={()=>{}} onClose={()=>root.unmount()}/>);`,resolveDir:process.cwd(),loader:'tsx'},platform:'browser',jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'}});
+const root=createRoot(document.getElementById('root'));root.render(<VoicePanel owner={window.__owner} onLocate={()=>{}} onClose={()=>root.unmount()}/>);`,resolveDir:process.cwd(),loader:'tsx'},platform:'browser',jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'}});
 const wait=()=>new Promise(resolve=>setTimeout(resolve,35));
-async function fixture(){
- const dom=new JSDOM('<div id="root"></div>',{url:'https://example.org',runScripts:'outside-only'});
+async function fixture(owner?:string){
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://example.org',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window as any;
+ w.__owner=owner;w.HTMLCanvasElement.prototype.getContext=()=>null;
  const calls:any[]=[],mics:any[]=[],focus:string[][]=[];
  w.addEventListener('cheesecool:voice-focus',(e:any)=>focus.push(e.detail));
  w.SpeechRecognition=class{start(){mics.push(this);}abort(){}};
- w.SpeechSynthesisUtterance=class{};
+ w.SpeechSynthesisUtterance=class{constructor(public text:string){}};
  w.speechSynthesis={speak:(a:any)=>w.audio=a,cancel:()=>w.cancelled=true};
  w.fetch=async(url:string,opts:any)=>{
   calls.push([url,JSON.parse(opts.body||'{}')]);
   return {ok:true,json:async()=>({answer:'参考〔1〕',citations:[{bookmark_id:'b',title:'文章',quote:'引用'}],items:[]})};
  };
- w.eval((await bundle).outputFiles[0].text);await wait();
+ w.eval((await bundle).outputFiles[0].text);
+ for(let i=0;i<30&&(!w.document.querySelector("dialog")||(owner&&!mics.length));i++)await wait();
  const click=async(text:string)=>{
   const b=Array.from(w.document.querySelectorAll('button')).find((x:any)=>x.textContent===text) as HTMLButtonElement;
   assert.ok(b,text+' '+w.document.body.textContent);b.click();await wait();
@@ -147,4 +149,74 @@ test('unchanged interim speech settles once and manual stop cancels pending auto
   await new Promise(resolve=>setTimeout(resolve,230));
   other.mics[0].onend();assert.equal(other.calls.length,1);
  }finally{other.w.close();}
+});
+
+test('call previews speech before submit, loops hands free and archives completed turns on hangup',async()=>{
+ const {w,mics,calls,click,say,focus}=await fixture('alice');
+ try{
+  await wait();
+  assert.equal(mics.length,1);
+  assert.equal(w.document.querySelector('textarea'),null);
+  let preview='';
+  w.addEventListener('cheesecool:question-preview',(e:any)=>preview=e.detail.question);
+  mics[0].onresult({results:[{0:{transcript:'知识星群'},isFinal:false}]});
+  await new Promise(resolve=>setTimeout(resolve,180));
+  assert.equal(preview,'知识星群');assert.equal(calls.length,0);
+  await click('静音');mics[0].onend();assert.equal(calls.length,0);
+  await click('继续说');
+  for(let i=0;i<5;i++){
+   await say('问题'+i);
+   assert.deepEqual([...focus.at(-1)!],['b']);
+   assert.equal(calls[i][1].history.length,Math.min(i,3));
+   if(i<4)w.audio.onend();
+  }
+  await click('挂断');
+  const count=mics.length;w.audio.onend();assert.equal(mics.length,count);
+  assert.deepEqual([...focus.at(-1)!],[]);
+  assert.equal(w.document.querySelectorAll('.call-transcript article').length,5);
+  assert.equal(JSON.parse(w.localStorage.getItem('cheesecool:calls:alice'))[0].turns.length,5);
+  await click('‹ 通话记录');
+  w.document.querySelector('.call-transcript button').click();await wait();
+  await click('删除记录');assert.equal(w.localStorage.length,0);
+ }finally{w.close();}
+});
+
+test('call permission failure does not loop, spoken notes require confirmation',async()=>{
+ const {w,mics,calls,click,say}=await fixture('bob');
+ try{
+  await wait();mics[0].onerror({error:'not-allowed'});await wait();
+  assert.match(w.document.body.textContent,/麦克风权限/);
+  assert.equal(mics.length,1);
+  await click('继续说');await say('记一下，今天的想法');
+  assert.equal(w.document.querySelector('textarea').value,'今天的想法');
+  assert.equal(calls.length,0);assert.equal(w.localStorage.length,0);
+ }finally{w.close();}
+});
+
+test('call interruption cancels stale playback and a spoken hangup never submits a new question',async()=>{
+ const {w,mics,calls,click,say}=await fixture('private');
+ try{
+  await say('研究进度');const audio=w.audio;
+  await click('打断');audio.onend();
+  assert.equal(mics.length,2);
+  await say('挂断');
+  assert.equal(calls.length,1);
+  assert.equal(w.document.querySelectorAll('.call-transcript article').length,1);
+  await click('再次通话');
+  assert.equal(mics.length,3);
+  await say('下一次');
+  assert.equal(calls[1][1].history.length,0);
+ }finally{w.close();}
+});
+
+test('playback follows phrase boundaries while the record retains citations',async()=>{
+ const {w,say,click}=await fixture('speaker');
+ try{
+  w.fetch=async()=>({ok:true,json:async()=>({answer:'前半句，后半句。〔1〕',citations:[]})});
+  await say('介绍星群');
+  w.audio.onboundary({charIndex:4});await wait();
+  assert.equal(w.document.querySelector('.call-caption').textContent,'后半句。');
+  await click('挂断');
+  assert.equal(w.document.querySelector('.call-transcript p').textContent,'前半句，后半句。〔1〕');
+ }finally{w.close();}
 });

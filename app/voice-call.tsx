@@ -1,0 +1,162 @@
+'use client';
+import {useEffect,useRef,useState} from 'react';
+import {createPortal} from 'react-dom';
+import {useLanguage} from './language';
+import {VoiceSession,recognizer} from './voice-session';
+import {CallOrb,type CallPhase} from './call-orb';
+import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
+import {readCalls,storeCalls} from '@/lib/call-records';
+
+type Props={owner:string;onClose:()=>void;onLocate:(id:string)=>void;onText:(text:string)=>void};
+const paths={
+ mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',
+ muted:'M3 3l18 18M9 9v3a3 3 0 0 0 4.5 2.6M9.6 3.2A3 3 0 0 1 15 5v5M5 10v2a7 7 0 0 0 11.9 5M19 10v2l-.2 1.5M12 19v3',
+ end:'M2 14c0-7 20-7 20 0v2q0 1-1 1l-4-1q-1 0-1-1v-2q-4-1.5-8 0v2q0 1-1 1l-4 1q-1 0-1-1Z',
+ keys:'M3 5h18q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V6q0-1 1-1ZM6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15h8',
+ history:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2',
+};
+function Glyph({name}:{name:keyof typeof paths}){
+ return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg>;
+}
+function focus(ids:string[]){window.dispatchEvent(new CustomEvent('cheesecool:voice-focus',{detail:ids}));}
+
+export function VoiceCall({owner,onClose,onLocate,onText}:Props){
+ const locale=useLanguage(),lang=locale==='en'?'en-US':locale==='ja'?'ja-JP':locale;
+ const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
+ const [session]=useState(()=>new VoiceSession());
+ const [phase,setPhase]=useState<CallPhase>('listening');
+ const [heard,setHeard]=useState(''),[reply,setReply]=useState(''),[notice,setNotice]=useState('');
+ const [records,setRecords]=useState(()=>readCalls(owner));
+ const [review,setReview]=useState(false),[selected,setSelected]=useState('');
+ const [seconds,setSeconds]=useState(0);
+ const [line,setLine]=useState('');
+ const dialog=useRef<HTMLDialogElement>(null),caption=useRef<HTMLDivElement>(null);
+ const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const idleCount=useRef(0);
+ const active=records.find(x=>x.id===selected);
+ const historyLabel=t('通话记录','Call history','通話履歴');
+ const keyboard=t('转文字','Text','文字入力');
+ const paused=phase==='paused',interrupt=phase==='speaking'||phase==='thinking';
+ const control=paused?t('继续说','Resume','再開'):interrupt?t('打断','Interrupt','割り込む'):t('静音','Mute','ミュート');
+ const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
+ function cancel(){
+  session.cancel();clearTimeout(timer.current);
+ }
+ function pause(){
+  cancel();setLine('');setPhase('paused');
+ }
+ function archive(){
+  cancel();
+  const list=turns.current;
+  if(!list.length)return;
+  const entry={id:crypto.randomUUID(),time:started.current,turns:list};
+  const next=[entry,...readCalls(owner)].slice(0,10);
+  turns.current=[];
+  setRecords(next);setSelected(entry.id);
+  if(!storeCalls(owner,next))setNotice(t('记录仅在本次窗口中可见','History available only in this window','履歴はこの画面でのみ表示されます'));
+ }
+ function end(showList=false){
+  setNotice('');focus([]);archive();
+  if(showList)setSelected('');
+  setReview(true);
+ }
+ function type(text=''){focus([]);archive();onText(text);}
+ function listen(){
+  cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
+  session.listen(lang,text=>{setHeard(text);},text=>{
+   idleCount.current=0;
+   if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
+   if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
+   void ask(text);
+  },reason=>{
+   if(reason==='no-speech'&&++idleCount.current<4){
+    timer.current=setTimeout(listen,400);return;
+   }
+   pause();
+   setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ'):t('请检查麦克风权限，或转为文字','Check microphone access or switch to text','マイクを確認するか、文字入力に切り替えてください'));
+  });
+ }
+ async function ask(question:string){
+  const signal=session.request();
+  setHeard(question);setReply('');setPhase('thinking');
+  try{
+   const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
+    body:JSON.stringify({question,locale,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
+   const data=await res.json();
+   if(signal.aborted)return;
+   if(!res.ok)throw Error(data.error||t('连接暂时中断','Connection interrupted','接続できません'));
+   const turn:VoiceTurn={question,answer:data.answer,citations:data.citations};
+   turns.current.push(turn);
+   setReply(turn.answer);setHeard('');setPhase('speaking');
+   focus(citationIds(turn.citations));
+   session.speak(turn.answer,lang,listen,()=>{
+    pause();setNotice(t('朗读不可用，可查看字幕','Playback unavailable. Captions are visible.','音声を再生できません。字幕をご覧ください。'));
+   },undefined,setLine);
+  }catch(e){
+   if(signal.aborted)return;
+   pause();setNotice((e as Error).message);
+  }
+ }
+ function start(){
+  started.current=Date.now();setSeconds(0);setReply('');setReview(false);setSelected('');
+  idleCount.current=0;listen();
+ }
+ useEffect(()=>{
+  const el=dialog.current!;el.showModal?.();
+  const hide=()=>{if(document.hidden)pause();};
+  document.addEventListener('visibilitychange',hide);
+  timer.current=setTimeout(()=>{if(!document.hidden)listen();else pause();},0);
+  return ()=>{cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
+ },[]);
+ useEffect(()=>{
+  if(review)return;
+  const tick=setInterval(()=>setSeconds(Math.floor((Date.now()-started.current)/1000)),1000);
+  return ()=>clearInterval(tick);
+ },[review]);
+ useEffect(()=>{
+  if(review)return;
+  if(caption.current)caption.current.scrollTop=heard?caption.current.scrollHeight:0;
+  if(!heard||spokenIntent(heard).kind!=='ask')return;
+  const delay=setTimeout(()=>window.dispatchEvent(new CustomEvent('cheesecool:question-preview',{detail:{question:heard}})),110);
+  return ()=>clearTimeout(delay);
+ },[heard,review]);
+ function remove(){
+  const next=readCalls(owner).filter(r=>r.id!==selected);
+  if(!storeCalls(owner,next)){setNotice(t('删除失败，请重试','Could not delete','削除できません'));return;}
+  setRecords(next);setSelected('');setNotice('');
+ }
+ const clock=[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
+ return createPortal(<dialog ref={dialog} className="voice-panel voice-call" data-review={review} data-phase={phase}
+  aria-label={review?historyLabel:t('与星群对话','Voice call','音声通話')} onKeyDown={e=>e.stopPropagation()}
+  onCancel={e=>{e.preventDefault();if(review)onClose();else end();}}>
+  {review?<><header>
+   {active&&<button onClick={()=>setSelected('')}>‹ {historyLabel}</button>}
+   <strong>{active?new Date(active.time).toLocaleString(locale):historyLabel}</strong>
+   <button aria-label={t('关闭','Close','閉じる')} onClick={onClose}>×</button>
+  </header>
+  <section className="call-transcript" key={selected}>
+   {active?active.turns.map((turn,i)=><article key={i}>
+    <strong>{turn.question}</strong><p>{turn.answer}</p>
+    {turn.citations.map((c,j)=><details key={j}><summary>〔{j+1}〕 {c.title}</summary><p>{c.quote}</p>
+     <button onClick={()=>{onClose();onLocate(c.bookmark_id);}}>{t('定位芝士','Show source','出典を表示')}</button></details>)}
+   </article>):records.length?records.map(record=><button key={record.id} onClick={()=>setSelected(record.id)}><b>{record.turns[0]?.question}</b><small>{new Date(record.time).toLocaleString(locale)}</small></button>):<p>{t('还没有已完成的问答','No completed turns yet','完了した会話はありません')}</p>}
+  </section>
+  <small>{notice||t('本浏览器保留最近 10 次文字记录，不保存录音。','Last 10 transcripts in this browser. No recordings.','このブラウザに直近10件のテキストを保存。録音は保存しません。')}</small>
+  <footer>{active&&<button onClick={remove}>{t('删除记录','Delete','削除')}</button>}
+   {recognizer()&&<button className="voice-primary" onClick={start}>{t('再次通话','Call again','もう一度話す')}</button>}</footer>
+  </>:<>
+   <CallOrb phase={phase} signal={heard||line||reply}/>
+   <div className="call-dock">
+    <div className="call-status"><span aria-hidden="true"/><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
+    <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('想聊点什么？','What’s on your mind?','何について話しますか？')}</div>
+    <div className="call-controls">
+     <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
+     <button onClick={()=>{if(paused||interrupt){idleCount.current=0;listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
+     <button className="call-end" onClick={()=>end()}><Glyph name="end"/>{t('挂断','End','終了')}</button>
+     <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
+    </div>
+    <small>{notice&&(heard||reply)?notice:t('浏览器可能联网识别 · 文字记录仅保存在本机','Recognition may use the network · Transcripts on this device','オンライン音声認識 · 履歴は端末内のみ')}</small>
+   </div>
+  </>}
+ </dialog>,document.body);
+}

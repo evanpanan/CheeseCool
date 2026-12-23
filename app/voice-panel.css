@@ -35,3 +35,70 @@ html[data-theme] .capture-page .unified-input .voice-entry~.add-button:disabled{
  .voice-panel[data-live=true]>:is(nav,.voice-options,small){display:none}
  .voice-panel[data-live=true] section{max-height:28dvh}
 }
+
+/* Live call. The graph below the dialog keeps its own camera and renders
+   matching sources in the space above the controls. */
+.voice-panel.voice-call[data-review=false]{
+ inset:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;
+ padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
+ --signal:#10afbc;--edge:max(20px,env(safe-area-inset-bottom));
+}
+.voice-call[data-review=false]::backdrop{background:transparent}
+.voice-call[data-phase=thinking]{--signal:#9873fc!important}
+.voice-call[data-phase=speaking]{--signal:#368dff!important}
+.voice-call[data-phase=paused]{--signal:var(--ui-muted)!important}
+.voice-call[data-review=false]::before{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--signal) 7%,var(--ui-bg)),color-mix(in srgb,var(--ui-bg) 86%,transparent) 70%);
+ transition:opacity .5s;
+}
+.voice-call .call-orb{
+ position:absolute;top:calc(50% - 92px);left:50%;width:min(88vw,56dvh,490px);
+ aspect-ratio:1;transform:translate(-50%,-50%);transition:opacity .4s,transform .65s cubic-bezier(.2,.75,.1,1);
+}
+.voice-call[data-focused=true]::before{opacity:0}
+.voice-call[data-focused=true] .call-orb{opacity:0;transform:translate(-50%,-50%) scale(1.6)}
+.call-dock{
+ position:absolute;bottom:var(--edge);left:50%;transform:translateX(-50%);box-sizing:border-box;
+ width:min(540px,calc(100% - 24px));max-height:calc(100dvh - var(--edge) - 12px);overflow:auto;
+ display:grid;gap:14px;padding:18px 18px 14px;text-align:center;border-radius:30px;
+ background:color-mix(in srgb,var(--ui-elevated) 90%,transparent);backdrop-filter:blur(24px);
+ border:1px solid color-mix(in srgb,var(--signal) 25%,var(--ui-line));
+ box-shadow:0 14px 52px #09193218,0 0 40px color-mix(in srgb,var(--signal) 9%,transparent);
+}
+.call-status{display:flex;justify-content:center;align-items:center;gap:9px;font-size:13px}
+.call-status time{font-variant-numeric:tabular-nums;color:var(--ui-muted)}
+.call-status span{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 10px var(--signal)}
+@media(prefers-reduced-motion:no-preference){
+ .voice-call:not([data-phase=paused]) .call-status span{animation:signal-wave 1.6s ease-out infinite}
+ @keyframes signal-wave{from{box-shadow:0 0 0 0 var(--signal)}to{box-shadow:0 0 0 9px transparent}}
+}
+@media(prefers-reduced-motion:reduce){.voice-call .call-orb,.voice-call[data-review=false]::before{transition:none}}
+.call-caption{font-size:clamp(16px,2vw,19px);line-height:1.55;max-height:min(4.65em,19dvh);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;text-wrap:pretty}
+.call-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,380px);margin:auto}
+.voice-call .call-controls button{display:flex;align-items:center;flex-direction:column;gap:6px;padding:2px;font-size:12px}
+.voice-call .call-controls button:enabled:hover{background:transparent}
+.call-controls svg{box-sizing:content-box;padding:13px;border-radius:50%;background:var(--ui-soft);transition:transform .18s}
+.call-controls .call-end svg{background:#df3449;color:white}
+.call-controls button:nth-child(2) svg{background:var(--ui-text);color:var(--ui-bg)}
+.call-controls button:hover svg{transform:scale(1.06)}
+.call-controls button:active svg{transform:scale(.94)}
+.call-dock small{font-size:12px}
+.voice-panel.voice-call[data-review=true]{width:min(100%,500px);max-width:calc(100vw - 48px)}
+.voice-call .call-transcript{max-height:55dvh}
+.voice-call .call-transcript>button{display:grid;gap:4px;width:100%;text-align:start;padding:12px;border-bottom:1px solid var(--ui-line)}
+.call-transcript b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.call-transcript article strong{font-size:16px}
+.call-transcript details{padding-inline:12px;border-radius:10px;background:var(--ui-soft);margin:6px 0}
+.voice-call header strong{font-size:14px}
+@media(max-width:650px){
+ .voice-panel.voice-call[data-review=true]{width:100%;max-width:none}
+ .call-dock{padding:15px 10px 12px;gap:12px}
+ .call-dock small{font-size:11px}
+}
+@media(max-height:520px){
+ .call-dock{gap:6px;padding:8px;bottom:max(6px,env(safe-area-inset-bottom))}
+ .call-controls svg{padding:8px}
+ .voice-call .call-orb{top:27%;width:46dvh}
+ .call-caption{max-height:3.1em;font-size:16px}
+}
