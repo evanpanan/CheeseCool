@@ -42,6 +42,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   const previousSearch = useRef(search);
   const [value, setValue] = useState('');
   useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
+  const voiceEntry=useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [focused, setFocused] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -65,7 +66,8 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
       setExpanded(false);
     };
     const outside=(event:PointerEvent)=>{
-      if(event.target instanceof Node && !form.current?.contains(event.target))dismissCommands();
+      // Keep the keyboard stable through pointer-up so a tap cannot miss the call button.
+      if(event.target instanceof Node && !voiceEntry.current?.contains(event.target) && !form.current?.contains(event.target))dismissCommands();
     };
     document.addEventListener('pointerdown',outside,true);
     window.addEventListener('cheesecool:workspace-outside',dismissCommands);
@@ -204,9 +206,6 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
             else { input.current?.blur(); setExpanded(false); }
           }
         }}/>
-      {!value&&!pending&&!saved&&<button className="voice-entry" type="button" aria-label={voiceLabel} title={voiceLabel} aria-haspopup="dialog" onClick={()=>{input.current?.blur();setFocused(false);setVoice(true);}}>
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>
-      </button>}
       {(value || search) && <button type="button" className="composer-clear icon-button" aria-label={tr("清空输入与搜索")} onClick={clear}><Icon name="close" size={17}/></button>}
       <button className="primary add-button" type="button" onClick={submit}
         aria-label={intent === 'save' ? tr("收藏链接") : tr("搜索芝士库")}
@@ -234,5 +233,14 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         {pending && <span className="capture-elapsed" aria-hidden="true">{elapsed.toFixed(1)}s</span>}
       </span>
     </div>
-  </form>{voice&&<VoicePanel key={navigationUserId} owner={navigationUserId} onClose={saved=>{setVoice(false);if(saved)router.refresh();}} onLocate={locateBookmark}/>}</>;
+  </form>
+  <button ref={voiceEntry} className="voice-entry" type="button" aria-label={voiceLabel} title={voiceLabel}
+    aria-haspopup="dialog" aria-expanded={voice}
+    onPointerDown={event=>{if(document.activeElement===input.current)event.preventDefault();}}
+    onClick={()=>{input.current?.blur();setFocused(false);setExpanded(false);setVoice(true);}}>
+    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+      <path d="M3 10v4"/><path d="M7.5 6v12"/><path d="M12 3v18"/><path d="M16.5 7v10"/><path d="M21 10v4"/>
+    </svg>
+  </button>
+  {voice&&<VoicePanel key={navigationUserId} owner={navigationUserId} onClose={saved=>{setVoice(false);if(saved)router.refresh();}} onLocate={locateBookmark}/>}</>;
 }

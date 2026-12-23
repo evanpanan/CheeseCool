@@ -43,3 +43,29 @@ test('plain Enter submits a search, explicit arrow selection opens one bookmark,
   assert.deepEqual(errors,[]);
  }finally{w.__unmount?.();w.close();}
 });
+
+test('voice is a standalone target and opening it preserves the current search draft',async()=>{
+ const {window:w}=new JSDOM('<div id="root"></div>',{url:'https://cheese.test',runScripts:'outside-only'}) as any;
+ w.matchMedia=()=>({matches:true});
+ const wait=async(condition:()=>boolean)=>{
+  for(let i=0;i<120;i++){if(condition())return;await new Promise(r=>setTimeout(r,10));}
+  assert.fail('timed out waiting for workspace');
+ };
+ try{
+  w.eval((await code).outputFiles[0].text);
+  await wait(()=>w.document.querySelector('.voice-entry'));
+  const button=w.document.querySelector('.voice-entry'),input=w.document.querySelector('input');
+  assert.equal(button.closest('form'),null);
+  input.focus();
+  Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value')!.set!.call(input,'星群');
+  input.dispatchEvent(new w.Event('input',{bubbles:true}));
+  await wait(()=>w.document.querySelector('[role=listbox]'));
+  assert.equal(w.document.querySelector('.voice-entry'),button);
+  button.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true,cancelable:true}));
+  assert.equal(w.document.activeElement,input);
+  button.click();
+  await wait(()=>w.document.querySelector('dialog'));
+  assert.equal(input.value,'星群');
+  assert.equal(w.document.querySelector('[role=listbox]'),null);
+ }finally{w.__unmount?.();w.close();}
+});

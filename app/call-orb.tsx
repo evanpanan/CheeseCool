@@ -11,6 +11,14 @@ export function CallOrb({phase,signal}:{phase:CallPhase;signal:string}){
   const ctx=el.getContext('2d');
   if(!ctx)return;
   const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const origin=document.querySelector('.voice-entry')?.getBoundingClientRect();
+  if(origin&&!reduce?.matches){
+   const box=el.getBoundingClientRect();
+   const x=origin.left+origin.width/2-box.left-box.width/2;
+   const y=origin.top+origin.height/2-box.top-box.height/2;
+   el.animate?.([{transform:'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale(.12)',opacity:.3},
+    {transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:520,easing:'cubic-bezier(.2,.75,.18,1)'});
+  }
   const ratio=Math.min(devicePixelRatio||1,2);
   el.width=el.height=440*ratio;
   ctx.setTransform(ratio,0,0,ratio,220*ratio,220*ratio);

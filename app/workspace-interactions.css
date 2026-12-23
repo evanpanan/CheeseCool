@@ -30,21 +30,23 @@ html[data-theme] .capture-page .workspace-composer .capture-field:focus-within{
 @media(max-width:650px){html[data-theme] .capture-page .unified-input .add-button{width:72px;min-width:72px;height:var(--ui-action-height);border-radius:var(--ui-action-radius)}.capture-page .composer-action-label{font-size:14px}}
 @media(max-width:360px){html[data-theme] .capture-page .unified-input .add-button{width:58px;min-width:58px}.capture-page .add-button .action-glyph{display:none}.capture-page .add-button:disabled .action-glyph:has(.capture-progress){display:flex}.capture-page .add-button:has(.capture-progress) .composer-action-label{display:none}}
 
-/* Keep the field centered as it expands. Touch layouts keep the full composer. */
+/* Anchor the call button at the right edge of the centered, compact pair. */
 @media(min-width:651px){
  .workspace-composer .unified-input{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:60px}
- .workspace-composer:has(.unified-input[data-expanded=false]){width:min(260px,calc(100% - 32px))}
+ .capture-page .workspace-composer{width:min(440px,calc(100% - 32px));transform:translateX(calc(158px - 100%))}
+ .workspace-composer .unified-input{justify-self:end;transition:width .24s cubic-bezier(.22,1,.36,1)}
+ .workspace-composer .unified-input[data-expanded=false]{width:min(260px,100%)}
  .unified-input[data-expanded=false] .capture-field{min-height:44px;padding:5px 14px}
  .unified-input[data-expanded=false] .capture-field input{font-size:14px;padding-block:3px}
  html[data-theme] .unified-input[data-expanded=false] :is(.composer-clear,.composer-fold,.add-button){display:none}
 }
-@media(prefers-reduced-motion:reduce){.workspace-composer{transition:none}}
+@media(prefers-reduced-motion:reduce){.workspace-composer,.workspace-composer .unified-input{transition:none}}
 
 /* The centered composer shares the 1100px header with four tools.
    Reserve 270px per side inside the frame (including the 28px outer inset on smaller desktops). */
 @media(min-width:1001px){
  .capture-page .workspace-composer{
-  max-width:min(560px,calc(100% - 596px));
+  max-width:calc(50% - 140px);
   top:calc((0px - var(--topbar-height) - 60px) / 2)
  }
 }
