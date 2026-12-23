@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {VoiceCall} from './voice-call';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
-import {deviceVoiceSession,recognizer,speechIssue} from './voice-session';
+import {VoiceSession,recognizer} from './voice-session';
 import {citationIds,spokenIntent,type Memory,type MemoryKind,type VoiceTurn} from '@/lib/voice-context';
 
 function focusSources(detail:string[]){
@@ -22,11 +22,11 @@ export function VoicePanel(props:VoiceProps){
  if(props.owner&&text===null&&recognizer())return <VoiceCall origin={props.origin} owner={props.owner} onClose={()=>props.onClose(false)} onLocate={props.onLocate} onText={setText}/>;
  return <VoiceEditor {...props} initial={text||''}/>;
 }
-function VoiceEditor({owner,onClose,onLocate,initial}:VoiceProps&{initial:string}){
+function VoiceEditor({onClose,onLocate,initial}:VoiceProps&{initial:string}){
  const intent=spokenIntent(initial);
  const locale=useLanguage(),lang=locale==='en'?'en-US':locale==='ja'?'ja-JP':locale;
  const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
- const [session]=useState(()=>deviceVoiceSession(owner,lang));
+ const [session]=useState(()=>new VoiceSession());
  const dialog=useRef<HTMLDialogElement>(null),saved=useRef(false),draftId=useRef('');
  const [phase,setPhase]=useState<'idle'|'listening'|'thinking'|'speaking'>('idle');
  const [mode,setMode]=useState<'ask'|'note'|'memory'|'manage'>(intent.kind);
@@ -74,13 +74,13 @@ function VoiceEditor({owner,onClose,onLocate,initial}:VoiceProps&{initial:string
    if(intent.kind==='ask'&&intent.text.length<=240)void ask(intent.text,history,true);
    else if(mode==='ask'&&intent.kind!=='manage')begin(intent.kind,intent.text);
    else {setDraft(text);setPhase('idle');if(mode==='note'&&!title)setTitle(Array.from(text).slice(0,36).join(''));}
-  },reason=>{setPhase('idle');setNotice(speechIssue(reason,t));});
+  },()=>{setPhase('idle');setNotice(t('未识别到语音，请检查麦克风权限或输入文字。','Check microphone access or type instead.','マイクの許可を確認するか、入力してください。'));});
  }
  async function ask(question:string,history:VoiceTurn[],spoken=false){
   const signal=session.request();
   setDraft(question);setPhase('thinking');setNotice('');
   try{
-   const {answer,citations,audio}=await api('/api/voice',{question,speak:spoken&&!handsFree&&!session.voiceId,history:history.map(({question,answer})=>({question,answer})),locale,useMemory},signal);
+   const {answer,citations,audio}=await api('/api/voice',{question,speak:spoken&&!handsFree,history:history.map(({question,answer})=>({question,answer})),locale,useMemory},signal);
    if(signal.aborted)return;
    const next=[...history,{question,answer,citations}].slice(-3);
    setTurns(next);setDraft('');focusSources(citationIds(citations));

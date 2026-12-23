@@ -18,20 +18,3 @@ export async function synthesizeReply(answer:string,locale:string,config:{provid
   if(bytes.byteLength&&bytes.byteLength<=1024*1024)return Buffer.from(bytes).toString('base64');
  }catch{/* The client can always try system speech. */}
 }
-
-// Send evidence before rendering speech. Older clients continue to receive ordinary JSON.
-export function streamVoiceReply(answer:object,speech:Promise<string|undefined>){
- const encoder=new TextEncoder();
- let cancelled=false;
- const body=new ReadableStream<Uint8Array>({
-  async start(controller){
-   controller.enqueue(encoder.encode(JSON.stringify(answer)+'\n'));
-   const audio=await speech.catch(()=>undefined);
-   if(cancelled)return;
-   controller.enqueue(encoder.encode(JSON.stringify({audio})+'\n'));
-   controller.close();
-  },
-  cancel(){cancelled=true;}
- });
- return new Response(body,{headers:{'Content-Type':'application/x-ndjson','Cache-Control':'private, no-store, no-transform'}});
-}

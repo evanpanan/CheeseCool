@@ -167,22 +167,3 @@ test('call button floats outside the two view controls and preserves the list wh
  try{assert.equal(shared.w.document.querySelector('.voice-entry'),null);}
  finally{shared.dom.window.close();}
 });
-
-test('direct voice entry uses the frame only for positioning and hides during detail reading',async()=>{
- const f=fixture();
- try{
-  const call=f.w.document.querySelector<HTMLButtonElement>('main > .voice-entry')!;
-  call.getBoundingClientRect=()=>({width:52,right:f.w.innerWidth-16,bottom:f.w.innerHeight-76} as DOMRect);
-  f.send({type:'cheesecool:state',mode:'light',query:'',focus:'',paused:true,directVoice:true});
-  assert.equal(call.disabled,true);
-  call.click();
-  assert.equal(f.messages.some(m=>m.type==='cheesecool:voice-call'),false);
-  const anchor=()=>f.messages.filter(m=>m.type==='cheesecool:voice-anchor').at(-1);
-  assert.equal(anchor().visible,true);
-  assert.equal(anchor().bottom,76);
-  call.style.visibility='hidden';
-  f.w.document.querySelector('.panel')!.classList.add('show');
-  await Promise.resolve();
-  assert.equal(anchor().visible,false);
- }finally{f.dom.window.close();}
-});

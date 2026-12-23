@@ -67,26 +67,3 @@ test('speech is opt-in, OpenAI only, drops citations and degrades to device play
  request.mock.mockImplementation(async()=>{throw new Error('offline');});
  assert.equal(await speak(),undefined);
 });
-
-import {streamVoiceReply} from '../lib/voice-audio';
-import {readVoiceResponse} from '../app/voice-response';
-test('voice stream sends citations before synthesis and tolerates split Unicode and missing audio',async()=>{
- const reply={answer:'星群🌠',citations:[]};
- let complete!:(audio:string)=>void;
- const response=streamVoiceReply(reply,new Promise(resolve=>{complete=resolve;}));
- const audio=await readVoiceResponse(response,data=>{
-  assert.deepEqual(data,reply);
-  complete('YWJj');
- });
- assert.equal(audio,'YWJj');
- const bytes=new TextEncoder().encode(JSON.stringify(reply)+'\n');
- const split=new Response(new ReadableStream({
-  start(controller){
-   for(const byte of bytes)controller.enqueue(Uint8Array.of(byte));
-   controller.close();
-  }
- }),{headers:response.headers});
- let seen=false;
- assert.equal(await readVoiceResponse(split,data=>{seen=true;assert.deepEqual(data,reply);}),undefined);
- assert.ok(seen);
-});
