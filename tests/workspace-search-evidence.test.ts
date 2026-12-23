@@ -25,3 +25,34 @@ test('duplicate capture offers recovery for a deleted record without changing it
  assert.equal(result.trashed,true);assert.equal(result.id,'trash');assert(!result.ok);
  assert.equal(row.deleted_at,'2026-12-10');
 });
+
+test('batch saves validate each URL, preserve conflicts and isolate write failures',async()=>{
+ let quota=0;
+ const bridge={db:{
+  auth:{getUser:async()=>({data:{user:{id:'owner'}}})},
+  rpc:async()=>{quota++;return {data:true};},
+  from(){
+   let key='',insert=false;
+   return {
+    upsert(row:{canonical_url:string},options:{ignoreDuplicates:boolean}){
+     assert.ok(options.ignoreDuplicates);key=row.canonical_url;insert=true;return this;
+    },
+    eq(_:string,value:string){key=value;return this;},select(){return this;},
+    async maybeSingle(){
+     if(key.includes('fail'))throw Error('lost connection');
+     if(insert)return {data:key.includes('new')?{id:'new'}:null};
+     return {data:{id:'old',deleted_at:key.includes('trash')?'2026-12-10':null}};
+    }
+   };
+  }
+ }};
+ const c:any={module:{exports:{}},require,bridge,console,Buffer,URL,Request,Response,FormData,process};
+ c.exports=c.module.exports;vm.runInNewContext((await code).outputFiles[0].text,c);
+ const form=new FormData();
+ for(const url of ['https://old.example','https://trash.example','https://fail.example','file:///invalid','https://new.example'])form.append('links',url);
+ const {results}=await c.module.exports.submitWorkspace({},form);
+ assert.equal(quota,4);assert.equal(results[0].duplicate,true);assert.equal(results[1].trashed,true);
+ assert.ok(results[2].error);assert.ok(results[3].error);assert.equal(results[4].id,'new');
+ form.append('links','https://six.example');
+ assert.ok((await c.module.exports.submitWorkspace({},form)).error);assert.equal(quota,4);
+});

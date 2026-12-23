@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {build}from'esbuild';import {JSDOM,VirtualConsole}from'jsdom';
-const code=build({stdin:{contents:`import React from'react';import{createRoot}from'react-dom/client';import{WorkspaceInput}from'./app/workspace-input';import{WorkspaceActivity}from'./app/workspace-activity';const catalog={bookmarks:[{id:'one',title:'马斯克',tags:[]}],topics:[]};function Harness(){const[search,setSearch]=React.useState(null);window.__exitSearch=()=>setSearch(null);const result=React.useCallback(r=>{window.__results.push(r);setSearch(r)},[]);return <WorkspaceActivity value={{search,clearSearch:()=>setSearch(null),catalog,locateBookmark:id=>window.__located.push(id)}}><WorkspaceInput onResult={result}/></WorkspaceActivity>}const root=createRoot(document.getElementById('root'));window.__unmount=()=>root.unmount();root.render(<Harness/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'iife',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'mock-search',setup(b){b.onResolve({filter:/^next\/navigation$/},()=>({path:'router',namespace:'stub'}));b.onResolve({filter:/^\.\/actions$/},a=>a.importer.endsWith('workspace-input.tsx')?{path:'actions',namespace:'stub'}:undefined);b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:a.path==='router'?'export const useRouter=()=>({push(){}})':'export async function submitWorkspace(_,form){const query=String(form.get("url"));window.__submitted.push(query);if(window.__failSearch)return{kind:"search",error:"搜索暂时失败"};return{kind:"search",ok:true,query,bookmarks:[],edges:[]}}'}));}}]});
+const code=build({stdin:{contents:`import React from'react';import{createRoot}from'react-dom/client';import{WorkspaceInput}from'./app/workspace-input';import{WorkspaceActivity}from'./app/workspace-activity';const catalog={bookmarks:[{id:'one',title:'马斯克',tags:[]}],topics:[]};function Harness(){const[search,setSearch]=React.useState(null);window.__exitSearch=()=>setSearch(null);const result=React.useCallback(r=>{window.__results.push(r);setSearch(r)},[]);return <WorkspaceActivity value={{search,clearSearch:()=>setSearch(null),catalog,locateBookmark:id=>window.__located.push(id)}}><WorkspaceInput onResult={result}/></WorkspaceActivity>}const root=createRoot(document.getElementById('root'));window.__unmount=()=>root.unmount();root.render(<Harness/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',format:'iife',loader:{'.css':'empty'},define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'mock-search',setup(b){b.onResolve({filter:/^next\/navigation$/},()=>({path:'router',namespace:'stub'}));b.onResolve({filter:/^\.\/actions$/},a=>a.importer.endsWith('workspace-input.tsx')?{path:'actions',namespace:'stub'}:undefined);b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:a.path==='router'?'export const useRouter=()=>({push(){}})':'export async function submitWorkspace(_,form){const links=form.getAll("links");if(links.length){window.__submitted.push(links);return {kind:"save",results:links.map(url=>window.__fail===url?{error:"failed"}:{ok:true,id:url})}}const query=String(form.get("url"));window.__submitted.push(query);if(window.__failSearch)return{kind:"search",error:"搜索暂时失败"};return{kind:"search",ok:true,query,bookmarks:[],edges:[]}}'}));}}]});
 test('plain Enter submits a search, explicit arrow selection opens one bookmark, and IME Enter does not submit',async()=>{
  const errors:string[]=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));const dom=new JSDOM('<div id="root"></div>',{url:'https://cheese.test',runScripts:'dangerously',virtualConsole:vc,beforeParse(w){Object.assign(w,{__submitted:[],__located:[],__results:[]});w.matchMedia=()=>({matches:true})as any;}});
  const w=dom.window as any;async function wait(check:()=>boolean){for(let i=0;i<120;i++){if(check())return;await new Promise(r=>setTimeout(r,10));}throw Error(errors.join()+' '+w.document.body.textContent);}
@@ -65,4 +65,35 @@ test('moving focus from search to the graph preserves the current search draft',
   assert.equal(input.value,'星群');
   assert.equal(w.document.querySelector('[role=listbox]'),null);
  }finally{w.__unmount?.();w.close();}
+});
+
+test('pasting multiple links opens a review before saving, removes one and retries only failures',async()=>{
+ const dom=new JSDOM('<div id="root"></div>',{url:'https://cheese.test',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window as any;
+ const wait=async(check:()=>boolean)=>{for(let i=0;i<120;i++){if(check())return;await new Promise(r=>setTimeout(r,10));}throw Error(w.document.body.textContent);};
+ try{
+  Object.assign(w,{__submitted:[],__located:[],__results:[],__fail:'https://b.example/'});
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false;};
+  w.eval((await code).outputFiles[0].text);
+  const get=(selector:string)=>w.document.querySelector(selector);
+  await wait(()=>get('input'));get('input').focus();
+  const event=new w.Event('paste',{bubbles:true,cancelable:true});
+  Object.defineProperty(event,'clipboardData',{value:{getData:()=>Array.from('abcdefg',letter=>'专栏 https://'+letter+'.example/').join('\n')}});
+  assert.equal(get('input').dispatchEvent(event),false);
+  await wait(()=>get('dialog[open]'));
+  assert.equal(w.__submitted.length,0);
+  get('.batch-item:last-child button').click();
+  await wait(()=>w.document.querySelectorAll('.batch-item').length===6);
+  get('.batch-submit').click();
+  await wait(()=>get('[data-error=true]')&&!get('.batch-submit').disabled);
+  assert.deepEqual(w.__submitted.map((items:string[])=>items.length),[5,1]);
+  w.__fail=null;get('.batch-submit').click();
+  await wait(()=>!get('[data-error=true]'));
+  assert.deepEqual([...w.__submitted[2]],['https://b.example/']);
+  get('.batch-submit').click();
+  await wait(()=>!get('dialog'));
+  assert.equal(get('input').value,'');
+  assert.equal(w.__results.length,1);
+ }finally{w.close();}
 });

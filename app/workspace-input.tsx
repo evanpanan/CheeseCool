@@ -5,6 +5,8 @@ import { startTransition, useActionState, useEffect, useLayoutEffect, useMemo, u
 import {useRouter} from 'next/navigation';
 import {workspaceCommands,type WorkspaceCommand} from '@/lib/workspace-commands';
 import {toggleAppearance} from './theme-switch';
+import {pastedLinks} from '@/lib/urls';
+import {LinkBatch} from './link-batch';
 import { workspaceIntent } from '@/lib/workspace-input';
 import { submitWorkspace, type WorkspaceResult } from './actions';
 import { useWorkspaceActivity } from './workspace-activity';
@@ -37,6 +39,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
   // Plain Enter always searches. Only explicit keyboard navigation picks an option.
   const [activeCommand,setActiveCommand]=useState(-1);
   const previousSearch = useRef(search);
+  const [batch,setBatch]=useState<ReturnType<typeof pastedLinks>>();
   const [value, setValue] = useState('');
   useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
   const [expanded, setExpanded] = useState(false);
@@ -109,10 +112,19 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
     previousSearch.current = search;
   }, [search, state.kind]);
 
+  function reviewLinks(text:string){
+    const parsed=pastedLinks(text);
+    if(!parsed.urls.length||parsed.urls.length+parsed.duplicates+parsed.invalid<2)return false;
+    setValue(text.replace(/[\r\n]+/g,' '));
+    setShowResult(false);setFocused(false);setExpanded(false);
+    input.current?.blur();setBatch(parsed);
+    return true;
+  }
+
   function submit() {
     const composer = form.current;
     if (!composer || !value.trim() || pending || inFlight.current) return;
-    if (!composer.reportValidity()) return;
+    if (batch||reviewLinks(value)||!composer.reportValidity()) return;
     if(intent==='search'){setFocused(false);setExpanded(false);input.current?.blur();}
     submitted.current = value;
     discardSearch.current = false;
@@ -190,6 +202,20 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
         autoCapitalize="off" autoComplete="off" autoCorrect="off" spellCheck={false}
         enterKeyHint={intent === 'save' ? 'done' : 'search'} placeholder={expanded ? tr("粘贴链接或搜索芝士") : tr("收藏或搜索芝士…")}
         required maxLength={8000} value={value}
+        onPaste={event=>{
+          if(pending||inFlight.current)return;
+          const text=event.clipboardData.getData('text/plain');
+          if(!text)return;
+          const field=event.currentTarget;
+          const combined=value.slice(0,field.selectionStart??0)+text+value.slice(field.selectionEnd??value.length);
+          if(reviewLinks(combined)){event.preventDefault();return;}
+          if(/[\r\n]|https?\\:/i.test(text)){
+            const parsed=pastedLinks(combined);
+            if(parsed.urls.length===1){
+              event.preventDefault();setValue(parsed.urls[0]);setShowResult(false);setActiveCommand(-1);
+            }
+          }
+        }}
         onChange={event => { setValue(event.target.value);setFocused(true);setActiveCommand(-1); setShowResult(false); }}
         onKeyDown={event => {
           if (event.key === 'Enter' && !event.nativeEvent.isComposing&&event.nativeEvent.keyCode!==229) {
@@ -229,5 +255,10 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
       </span>
     </div>
   </form>
+  {batch&&<LinkBatch batch={batch} save={data=>submitWithFeedback({},data)} close={(result,remaining)=>{
+    setBatch(undefined);
+    if(result){setValue(remaining?.join(' ')??'');onResult({...result,kind:'save'});}
+    else input.current?.focus();
+  }}/>}
   </>;
 }

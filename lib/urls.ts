@@ -41,3 +41,29 @@ export function canonical(url: URL): string {
   if (identify(key) === 'x' && post) return 'https://x.com/i/status/' + post[1];
   return key.href;
 }
+
+// Parse before the single-line composer drops clipboard line breaks. Keep meaningful
+// query values, fragments and balanced parentheses in paths (e.g. Wikipedia).
+export function pastedLinks(text:string){
+  const links=new Map<string,string>();
+  let invalid=0,duplicates=0;
+  const cleaned=text.replace(/\\([:._/?&=#-])/g,'$1').replace(/\\(?=\s|$)/g,' ')
+    .replace(/[,;](?=https?:\/\/)/gi,' ');
+  for(const [raw] of cleaned.matchAll(/https?:\/\/[^\s<>"，。！？、；【】（）「」“”‘’｜]*/gi)){
+    let value=raw.replace(/[,;.!?]+$/,'');
+    for(const [open,close] of [['(',')'],['[',']']]){
+      let extra=value.split(close).length-value.split(open).length;
+      while(extra-->0&&value.endsWith(close))value=value.slice(0,-1);
+    }
+    try{
+      const url=webUrl(value);
+      // Filter the raw query without re-encoding signed or percent-escaped values.
+      const query=url.search.slice(1).split('&').filter(part=>!/^(?:utm_[^=]*|__cf_chl_[^=]*|fbclid|gclid|igshid)(?:=|$)/i.test(part));
+      url.search=query.join('&');
+      const key=canonical(url);
+      if(links.has(key))duplicates++;
+      else links.set(key,url.href);
+    }catch{invalid++;}
+  }
+  return {urls:[...links.values()],duplicates,invalid};
+}

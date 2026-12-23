@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { database } from '@/lib/supabase';
-import { canonical, identify, pastedUrl } from '@/lib/urls';
+import { canonical, identify, pastedUrl, webUrl } from '@/lib/urls';
 import {bookmarkDisplayTitle} from '@/lib/display-title';
 import {explainSearchMatch,type SearchMatch} from '@/lib/search-match';
 import {bookmarkSearchQuery} from '@/lib/bookmark-search';
@@ -12,7 +12,7 @@ import { embed } from '@/lib/ai';
 import { siteAiConfig } from '@/lib/site-ai';
 
 type State = { error?: string; ok?: boolean };
-type CaptureState = State & { trashed?:boolean; duplicate?: boolean; id?: string };
+type CaptureState = State & { quotaReached?:boolean; trashed?:boolean; duplicate?: boolean; id?: string };
 import { runKnowledgeJobs } from '@/lib/knowledge-jobs';
 
 async function authenticated() {
@@ -28,9 +28,15 @@ export async function saveBookmark(_state: CaptureState, form: FormData): Promis
   let url: URL;
   try { url = pastedUrl(String(form.get('url') ?? '').slice(0, 8000)); }
   catch { return { error: '这段文字里还没找到链接，请检查后再试。' }; }
+  const result=await insertBookmark(db,url);
+  if(result.ok)await refreshBookmarks(db);
+  return result;
+}
+
+async function insertBookmark(db:Awaited<ReturnType<typeof authenticated>>,url:URL):Promise<CaptureState>{
   const {data:allowed,error:quotaError}=await db.rpc('consume_knowledge_quota',{action_key:'capture'});
   if(quotaError)return {error:'收藏服务暂不可用，请稍后重试。'};
-  if(!allowed)return {error:'今日收藏次数已达 200 次，请明天再试。'};
+  if(!allowed)return {quotaReached:true,error:'今日收藏次数已达 200 次，请明天再试。'};
   const key = canonical(url);
   const { data: inserted, error } = await db.from('bookmarks').upsert({
     original_url: url.href, canonical_url: key, platform: identify(url), title: url.hostname,
@@ -45,11 +51,14 @@ export async function saveBookmark(_state: CaptureState, form: FormData): Promis
     id = existing.id;
   }
   const bookmarkId = id;
+  return { ok: true, duplicate: !inserted, id: bookmarkId };
+}
+
+async function refreshBookmarks(db:Awaited<ReturnType<typeof authenticated>>){
   const {data:{user}}=await db.auth.getUser();
   if(user)after(async()=>{try{await runKnowledgeJobs(user.id);}catch{console.error('Saved link is queued; immediate worker unavailable');}});
   revalidatePath('/');
   revalidatePath('/network');
-  return { ok: true, duplicate: !inserted, id: bookmarkId };
 }
 
 export async function retryBookmark(_state: State, form: FormData): Promise<State> {
@@ -68,6 +77,7 @@ export async function retryBookmark(_state: State, form: FormData): Promise<Stat
 }
 
 export type WorkspaceResult = {
+  results?:CaptureState[];
   trashed?:boolean;
   kind?: 'save' | 'search';
   ok?: boolean;
@@ -82,6 +92,18 @@ export type WorkspaceResult = {
 };
 
 export async function submitWorkspace(_state: WorkspaceResult, form: FormData): Promise<WorkspaceResult> {
+  const links=form.getAll('links');
+  if(links.length){
+    if(links.length>5)return {kind:'save',error:'单次请求最多 5 条链接'};
+    const db=await authenticated();
+    const results=await Promise.all(links.map(async (value):Promise<CaptureState>=>{
+      let url:URL;
+      try{url=webUrl(String(value));}catch{return {error:'链接无效'};}
+      try{return await insertBookmark(db,url);}catch{return {error:'暂时无法保存，请重试。'};}
+    }));
+    if(results.some(item=>item.ok))await refreshBookmarks(db);
+    return {kind:'save',results};
+  }
   const { workspaceIntent } = await import('@/lib/workspace-input');
   const intent = workspaceIntent(String(form.get('url') ?? '').slice(0, 8000));
   if (intent.kind === 'save') {
