@@ -1,5 +1,6 @@
+import {orbitArrangement} from './orbit-arrangement';
 // A temporary projection keeps the underlying graph, search, and camera intact.
-export const orbitVoice=String.raw`
+export const orbitVoice=orbitArrangement+String.raw`
 var voiceSources=[],voicePreview=false,voiceArea,voiceReveal=0;
 window.addEventListener('message',event=>{
  if(event.source!==parent||event.data?.type!=='cheesecool:voice-focus'||payload.readOnly)return;
@@ -8,11 +9,17 @@ window.addEventListener('message',event=>{
  voiceSources=Array.isArray(data.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'))].slice(0,18):[];
  voicePreview=!!data.preview;
  voiceArea=data.area;
+ arrangeVoice(voiceArea?.call?data.layout:null);
+ if(arrangement&&!arrangement.items.length){
+  arrangement=null;
+  parent.postMessage({type:'cheesecool:layout-empty'},'*');
+ }
  // Keep list pagination and scroll position intact while showing cited nodes.
- document.documentElement.toggleAttribute('data-voice-focus',Boolean(voiceArea?.call&&voiceSources.length));
+ document.documentElement.toggleAttribute('data-voice-focus',Boolean(voiceArea?.call&&(voiceSources.length||arrangement)));
  safePaint(performance.now());
 });
 function paintVoice(now){
+ if(arrangement){paintArrangement(now);return;}
  if(!voiceSources?.length)return;
  const points=[];
  for(const id of voiceSources){

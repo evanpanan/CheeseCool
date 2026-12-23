@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
+import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
 import {VoiceSession,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
@@ -61,11 +62,29 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   setReview(true);
  }
  function type(text=''){focus([]);archive();onText(text);}
+ function emptyLayout(){
+  focus([]);
+  setReply(t('当前没有可排列的芝士','No nodes in this view','表示できるノードがありません'));
+ }
  function listen(){
   cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
   session.listen(lang,text=>{setHeard(text);},text=>{
    idleCount.current=0;
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
+   const layouts=voiceLayouts(text);
+   if(layouts.length){
+    setHeard('');
+    const show=(i:number)=>{
+     const layout=layouts[i],detail={layout,accepted:false};
+     window.dispatchEvent(new CustomEvent('cheesecool:voice-layout',{detail}));
+     if(!detail.accepted){emptyLayout();listen();return;}
+     const [zh,en,ja]=layoutLabels[layout];
+     setReply(t('已切换为'+zh,en,ja+'に切り替えました'));
+     if(i+1<layouts.length)timer.current=setTimeout(()=>show(i+1),1300);
+     else listen();
+    };
+    show(0);return;
+   }
    if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
    void ask(text);
   },reason=>{
@@ -81,7 +100,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   setHeard(question);setReply('');setPhase('thinking');
   try{
    const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
-    body:JSON.stringify({question,locale,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
+    body:JSON.stringify({question,locale,speak:true,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
    const data=await res.json();
    if(signal.aborted)return;
    if(!res.ok)throw Error(data.error||t('连接暂时中断','Connection interrupted','接続できません'));
@@ -91,7 +110,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    focus(citationIds(turn.citations));
    session.speak(turn.answer,lang,listen,()=>{
     pause();setNotice(t('朗读不可用，可查看字幕','Playback unavailable. Captions are visible.','音声を再生できません。字幕をご覧ください。'));
-   },undefined,setLine);
+   },undefined,setLine,data.audio);
   }catch(e){
    if(signal.aborted)return;
    pause();setNotice((e as Error).message);
@@ -102,11 +121,12 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   idleCount.current=0;listen();
  }
  useEffect(()=>{
+  window.addEventListener('cheesecool:layout-empty',emptyLayout);
   const el=dialog.current!;el.showModal?.();el.focus({preventScroll:true});
   const hide=()=>{if(document.hidden)pause();};
   document.addEventListener('visibilitychange',hide);
   timer.current=setTimeout(()=>{if(!document.hidden)listen();else pause();},0);
-  return ()=>{cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
+  return ()=>{window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
  },[]);
  useEffect(()=>{
   if(review)return;
@@ -116,7 +136,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  useEffect(()=>{
   if(review)return;
   if(caption.current)caption.current.scrollTop=heard?caption.current.scrollHeight:0;
-  if(!heard||spokenIntent(heard).kind!=='ask')return;
+  if(!heard||voiceLayouts(heard).length||spokenIntent(heard).kind!=='ask')return;
   const delay=setTimeout(()=>window.dispatchEvent(new CustomEvent('cheesecool:question-preview',{detail:{question:heard}})),110);
   return ()=>clearTimeout(delay);
  },[heard,review]);

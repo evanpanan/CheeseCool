@@ -1,3 +1,4 @@
+import {preferredVoice,spokenText} from '@/lib/voice-speech';
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
@@ -15,6 +16,7 @@ export class VoiceSession{
  private controller?:AbortController;
  private silence?:ReturnType<typeof setTimeout>;
  private playing=false;
+ private playback?:HTMLAudioElement;
  private monitor?:Recognition;
  private stopMonitor(){
   const mic=this.monitor;
@@ -53,11 +55,15 @@ export class VoiceSession{
   this.recognition=undefined;
   this.controller?.abort();
   this.controller=undefined;
-  if(this.playing)window.speechSynthesis.cancel();
+  if(this.playback){
+   this.playback.pause();
+   this.playback=undefined;
+  }else if(this.playing)window.speechSynthesis?.cancel();
   this.playing=false;
  }
  listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void){
   this.cancel();
+  window.speechSynthesis?.getVoices?.();
   const Type=recognizer();
   if(!Type)return fail();
   const token=this.generation;
@@ -95,11 +101,30 @@ export class VoiceSession{
   this.controller=new AbortController();
   return this.controller.signal;
  }
- speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void,caption?:(line:string)=>void){
+ speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void,caption?:(line:string)=>void,mp3?:string){
   const token=this.generation;
   try{
-   const audio=new SpeechSynthesisUtterance(text.replace(/〔\d+〕/g,''));
+   if(mp3&&typeof Audio!=='undefined'&&!interrupt){
+    try{
+     const player=this.playback=new Audio('data:audio/mpeg;base64,'+mp3);
+     this.playing=true;
+     const finish=(success:boolean)=>{
+      if(this.playback!==player||token!==this.generation)return;
+      this.playback=undefined;this.playing=false;
+      if(success){this.generation++;done();}
+      else this.speak(text,lang,done,fail,interrupt,caption);
+     };
+     player.onended=()=>finish(true);
+     player.onerror=()=>finish(false);
+     void player.play().catch(()=>finish(false));
+     return;
+    }catch{this.playback=undefined;this.playing=false;}
+   }
+   const audio=new SpeechSynthesisUtterance(spokenText(text));
    audio.lang=lang;
+   const preferred=preferredVoice(window.speechSynthesis.getVoices?.()||[],lang);
+   if(preferred)audio.voice=preferred;
+   audio.rate=lang.startsWith('zh')?.98:1;
    // Boundary events are optional. Without them the full answer stays visible.
    if(caption){
     const lines=audio.text?.match(/[^。！？.!?，,、；;\n]+[。！？.!?，,、；;\n]*|[。！？.!?，,、；;\n]+/gu)||[];

@@ -50,7 +50,7 @@
 }
 .voice-call .call-stage{position:relative;container-type:size;flex:1;min-height:0;width:100%;pointer-events:none}
 .voice-call .call-orb{
- position:absolute;top:50%;left:50%;width:min(96vw,56dvh,500px);width:min(96cqw,100cqh,520px);
+ position:absolute;top:50%;left:50%;width:min(96vw,56dvh,500px);width:min(99cqw,100cqh,600px);
  aspect-ratio:1;transform:translate(-50%,-50%);transition:opacity .4s,transform .65s cubic-bezier(.2,.75,.1,1);
 }
 .voice-call[data-focused=true]::before{opacity:0}
@@ -107,4 +107,11 @@
  .call-controls svg{padding:8px}
 
  .call-caption{max-height:3.1em;font-size:16px}
+}
+html[data-theme=dark] .voice-call[data-review=false]::before{
+ background:radial-gradient(ellipse at 50% 38%,#252038 0%,#10101e 48%,#090b14 100%);
+}
+html[data-theme=dark] .voice-call[data-review=false] .call-dock{
+ background:linear-gradient(155deg,#242435ed,#151622f5);
+ border-color:#ffffff24;box-shadow:0 10px 50px #02020a38,inset 0 1px #ffffff0d;
 }

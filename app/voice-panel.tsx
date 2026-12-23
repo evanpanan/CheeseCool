@@ -80,13 +80,13 @@ function VoiceEditor({onClose,onLocate,initial}:VoiceProps&{initial:string}){
   const signal=session.request();
   setDraft(question);setPhase('thinking');setNotice('');
   try{
-   const {answer,citations}=await api('/api/voice',{question,history:history.map(({question,answer})=>({question,answer})),locale,useMemory},signal);
+   const {answer,citations,audio}=await api('/api/voice',{question,speak:spoken&&!handsFree,history:history.map(({question,answer})=>({question,answer})),locale,useMemory},signal);
    if(signal.aborted)return;
    const next=[...history,{question,answer,citations}].slice(-3);
    setTurns(next);setDraft('');focusSources(citationIds(citations));
-   if(spoken&&window.speechSynthesis){
+   if(spoken&&(audio||window.speechSynthesis)){
     setPhase('speaking');
-    session.speak(answer,lang,()=>listen(next),()=>setPhase('idle'),handsFree?()=>listen(next):undefined);
+    session.speak(answer,lang,()=>listen(next),()=>setPhase('idle'),handsFree?()=>listen(next):undefined,undefined,audio);
    }else setPhase('idle');
   }catch(e){if(!signal.aborted){setPhase('idle');setNotice(String((e as Error).message));}}
  }

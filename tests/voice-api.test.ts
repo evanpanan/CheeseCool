@@ -49,3 +49,21 @@ test('stale memory deletes fail closed and check both owner and version',async()
  assert.equal((await post({action:'delete',id,updated_at})).status,409);
  assert.deepEqual(calls,[['personal_memories'],['user_id','owner'],['id',id],['updated_at',updated_at]]);
 });
+
+import {synthesizeReply} from '../lib/voice-audio';
+test('speech is opt-in, OpenAI only, drops citations and degrades to device playback',async t=>{
+ const previous=process.env.VOICE_TTS_ENABLED;
+ t.after(()=>{if(previous===undefined)delete process.env.VOICE_TTS_ENABLED;else process.env.VOICE_TTS_ENABLED=previous;});
+ const signal=new AbortController().signal;
+ const speak=(provider='openai')=>synthesizeReply('回答〔1〕','zh-CN',{key:'fake',provider},signal);
+ const request=t.mock.method(globalThis,'fetch',async()=>new Response('mp3',{headers:{'content-type':'audio/mpeg'}}));
+ process.env.VOICE_TTS_ENABLED='false';
+ assert.equal(await speak(),undefined);
+ process.env.VOICE_TTS_ENABLED='true';
+ assert.equal(await speak('other'),undefined);
+ assert.equal(request.mock.callCount(),0);
+ assert.equal(await speak(),'bXAz');
+ assert.equal(JSON.parse(String(request.mock.calls[0].arguments[1]?.body)).input,'回答');
+ request.mock.mockImplementation(async()=>{throw new Error('offline');});
+ assert.equal(await speak(),undefined);
+});

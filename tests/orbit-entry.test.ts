@@ -181,3 +181,24 @@ test('voice focus paints cited nodes only, clears and respects read-only graphs'
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
+
+test('voice layouts project visible nodes and leave the graph and camera unchanged',()=>{
+ const {dom,w,send,errors}=fixture(true,390);
+ try{
+  send({});
+  const snapshot='JSON.stringify([scale,ox,oy,nodes.map(n=>[n.x,n.y,n.tx,n.ty])])';
+  const before=w.eval(snapshot);
+  for(const layout of ['line','circle','grid','galaxy']){
+   send({type:'cheesecool:voice-focus',area:{call:true,bottom:420},layout,ids:[]});
+   w.eval('paintVoice(performance.now()+1200)');
+   const coords=JSON.parse(String(w.eval('JSON.stringify([...arrangement.positions.values()])')));
+   assert.equal(coords.length,12);
+   assert.ok(coords.every(({x,y}:{x:number;y:number})=>x>=0&&x<=390&&y>=0&&y<=420));
+   if(layout==='line')assert.equal(new Set(coords.map((p:{y:number})=>p.y)).size,1);
+  }
+  send({type:'cheesecool:voice-focus',ids:[]});
+  assert.equal(w.eval('arrangement'),null);
+  assert.equal(w.eval(snapshot),before);
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});

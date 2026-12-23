@@ -1,3 +1,4 @@
+import {synthesizeReply} from '@/lib/voice-audio';
 import {apiUser,privateApiFailure,ApiError,jsonBody} from '@/lib/knowledge-api';
 import {siteAiConfig} from '@/lib/site-ai';
 import {advancedRetrieve} from '@/lib/advanced-retrieval';
@@ -37,6 +38,8 @@ export async function POST(request:Request){
   const sources=[...context,...result.sources];
   const answer=sources.length?await answerFromEvidence(result.standalone,sources,config.chat,true,locale):{answer:'',citations:[]};
   if(!answer.citations.length)answer.answer=locale==='en'?'I could not find enough evidence in your library.':locale==='ja'?'十分な根拠が見つかりませんでした。':'暂时没有找到足够的依据，试试补充关键词。';
-  return Response.json(answer,{headers:{'Cache-Control':'private, no-store'}});
+  const audio=body.speak===true&&body.useMemory===false&&answer.citations.length
+   ?await synthesizeReply(answer.answer,locale,config.chat,request.signal):undefined;
+  return Response.json({...answer,audio},{headers:{'Cache-Control':'private, no-store'}});
  }catch(e){return privateApiFailure(e);}
 }

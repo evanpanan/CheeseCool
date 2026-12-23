@@ -220,3 +220,42 @@ test('playback follows phrase boundaries while the record retains citations',asy
   assert.equal(w.document.querySelector('.call-transcript p').textContent,'前半句，后半句。〔1〕');
  }finally{w.close();}
 });
+
+import {voiceLayouts} from '../lib/voice-layout';
+import {preferredVoice,spokenText} from '../lib/voice-speech';
+test('voice arrangements preserve questions and notes',()=>{
+ assert.deepEqual(voiceLayouts('排成一条直线，然后变成银河系。'),['line','galaxy']);
+ assert.deepEqual(voiceLayouts('请把星群排成一个圆'),['circle']);
+ assert.deepEqual(voiceLayouts('换成网格'),['grid']);
+ assert.deepEqual(voiceLayouts('恢复原样'),['reset']);
+ assert.deepEqual(voiceLayouts('记一下，排成一条直线'),[]);
+ assert.deepEqual(voiceLayouts('银河系是什么'),[]);
+});
+test('call handles layout locally then resumes normal Q&A',async()=>{
+ const {w,say,calls}=await fixture('owner');
+ try{
+  const shapes:string[]=[];
+  w.addEventListener('cheesecool:voice-layout',(e:any)=>{shapes.push(e.detail.layout);e.detail.accepted=true;});
+  await say('排成一条直线');await say('再变成银河系');await say('恢复原样');
+  assert.deepEqual(shapes,['line','galaxy','reset']);
+  assert.equal(calls.length,0);
+  await say('银河系是什么');assert.equal(calls.length,1);
+ }finally{w.close();}
+});
+test('spoken answer removes markup and prefers enhanced local Mandarin',()=>{
+ assert.equal(spokenText('**你好**〔1〕，[资料](https://example.org)。'),'你好，资料。');
+ const voices=['普通','增强','Natural','Premium'].map((name,i)=>({name,lang:i===2?'zh-HK':'zh_CN',localService:i!==3})) as SpeechSynthesisVoice[];
+ assert.equal(preferredVoice(voices,'zh-CN'),voices[1]);
+});
+test('cloud playback rejection falls back once and stale playback cannot restart the call',async()=>{
+ const {w,say,click,mics}=await fixture('sound');
+ try{
+  const players:any[]=[];
+  w.Audio=class{constructor(){players.push(this);}play(){return Promise.resolve();}pause(){}};
+  w.fetch=async()=>({ok:true,json:async()=>({answer:'你好〔1〕',citations:[],audio:'YWJj'})});
+  await say('你好');players[0].onerror();assert.equal(w.audio.text,'你好');
+  w.audio.onend();await wait();await say('继续');
+  await click('打断');const count=mics.length;
+  players[1].onended();players[1].onerror();assert.equal(mics.length,count);
+ }finally{w.close();}
+});

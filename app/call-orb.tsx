@@ -30,6 +30,21 @@ export function CallOrb({phase,signal,origin}:{origin?:{x:number;y:number};phase
    ctx.globalAlpha=alpha;ctx.fillStyle=color;
    ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill();
   };
+  // Soft light is baked once per hue rather than blurring every particle.
+  const lights=new Map<string,HTMLCanvasElement>();
+  function light(x:number,y:number,r:number,color:string,alpha:number){
+   let sprite=lights.get(color);
+   if(!sprite){
+    sprite=document.createElement('canvas');
+    sprite.width=sprite.height=96;
+    const g=sprite.getContext('2d')!;
+    const fill=g.createRadialGradient(48,48,0,48,48,48);
+    fill.addColorStop(0,color);fill.addColorStop(.2,color+'99');
+    fill.addColorStop(.55,color+'30');fill.addColorStop(1,color+'00');
+    g.fillStyle=fill;g.fillRect(0,0,96,96);lights.set(color,sprite);
+   }
+   ctx!.globalAlpha=alpha;ctx!.drawImage(sprite,x-r,y-r,2*r,2*r);
+  }
   let frame=0,previous=0,t=0,drift=0,energy=0,inward=0,outward=0;
   let stillFrame='';
   const draw=(now:number)=>{
@@ -51,58 +66,104 @@ export function CallOrb({phase,signal,origin}:{origin?:{x:number;y:number};phase
    const pulse=Math.sin(t*2.1);
    ctx.clearRect(-220,-220,440,440);
    ctx.globalAlpha=1;
-   const aura=ctx.createRadialGradient(0,0,12,0,0,207);
-   aura.addColorStop(0,dark?'#ffbf382b':'#ffcb4936');
-   aura.addColorStop(.48,dark?'#ffca5810':'#ffc8350d');
-   aura.addColorStop(.76,dark?'#9983fa0b':'#7164dd08');
-   aura.addColorStop(1,'#9183ff00');
-   ctx.fillStyle=aura;ctx.fillRect(-220,-220,440,440);
-
-   // A tilted star field. During retrieval the dust spirals inward;
-   // on playback it travels in the opposite direction.
-   for(let i=0;i<370;i++){
+   const core=78+pulse*2+energy*6-inward*6;
+   const tilt=-.34+.09*Math.sin(t*.41)+outward*.24;
+   const pitch=.44+Math.sin(t*.6)*.06+inward*.48+outward*.2;
+   const cp=Math.cos(pitch),sp=Math.sin(pitch);
+   const focus=dark?'#84e4ff':'#188db9';
+   light(-34,-6,185,'#9870ff',dark?.32:.13);
+   light(28,0,174,'#ffac34',dark?.36:.18);
+   // Dust falls towards the core, then rides the outgoing wavefront.
+   for(let i=0;i<460;i++){
     const u=(i*.61803399+drift)%1;
-    const a=(i%4)*tau/4+i*.017+t*.12+u*2.6+Math.sin(i*17)*.24;
-    const r=66+u*146;
-    const x=r*Math.cos(a),y=r*Math.sin(a)*.86;
-    const light=(.5+.48*Math.cos(i*31+t*1.8))*Math.sin(Math.PI*u);
-    disc(x,y,i%13===0?1.45:.74,i%3?gold:colors[i%5],light*.7);
+    const a=i*2.13+t*.08+u*1.8;
+    const r=70+u*146;
+    const z=Math.cos(i*96.7+t*.25);
+    const x=r*Math.cos(a),y=r*Math.sin(a)*(.83+.15*z);
+    const intensity=(.54+.44*Math.cos(i*31+t*1.8))*Math.sin(Math.PI*u);
+    const color=i%3?gold:colors[i%5];
+    if(i%23===0)light(x,y,7,color,intensity*.5);
+    disc(x,y,.68+.31*z+(i%23===0?.6:0),color,intensity*.92);
    }
 
-   // Offset each ribbon slightly so the wave travels across the halo.
-   const radius=118+4*pulse+energy*13-inward*19;
-   const amplitude=5+energy*15+outward*9;
-   ctx.save();ctx.rotate(-.24);
-   for(let band=0;band<14;band++){
-    const shift=band/13;
-    ctx.beginPath();
-    for(let j=0;j<=160;j++){
-     const a=tau*j/160;
-     const wave=Math.sin(a*3+t*1.5+shift*2)*amplitude
-        +Math.sin(a*5-t*2+shift*4)*(4+4*outward);
-     const r=radius+(shift-.5)*32+wave;
-     const x=r*Math.cos(a),y=r*Math.sin(a)*(.77+.08*shift);
-     if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   // Project both halves of a warped disk separately, with the glass
+   // sphere occluding the far side. Positive depth is closer to the eye.
+   const disk=(front:boolean)=>{
+    ctx.save();ctx.rotate(tilt);
+    ctx.globalCompositeOperation=dark?'lighter':'source-over';
+    const offset=front?0:Math.PI;
+    const spectrum=ctx.createLinearGradient(-165,0,165,0);
+    spectrum.addColorStop(0,focus);
+    spectrum.addColorStop(.33,dark?'#bd90ff':'#7651ee');
+    spectrum.addColorStop(.58,dark?'#ff9473':'#e44981');
+    spectrum.addColorStop(1,gold);
+    ctx.strokeStyle=spectrum;
+    for(let band=0;band<23;band++){
+     const q=band/22;
+     const base=102+q*72-13*inward+energy*6;
+     ctx.beginPath();
+     for(let j=0;j<=112;j++){
+      const a=offset+Math.PI*j/112;
+      const wave=Math.sin(3*a-t*1.35+q*4)*(6+energy*9+outward*8)
+        +Math.cos(5*a+t*1.8-q*3)*(3+outward*3);
+      const r=base+wave*.63;
+      const lift=wave+Math.sin(q*tau)*7;
+      const v=r*Math.sin(a),z=v*cp+lift*sp;
+      const k=820/(820-z);
+      const x=r*Math.cos(a)*k,y=(v*sp-lift*cp)*k;
+      if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+     }
+     ctx.lineWidth=band%7===0?1.2:.57;
+     ctx.globalAlpha=(front?.42:.28)*(.38+.62*Math.sin(q*Math.PI));
+     ctx.stroke();
     }
-    ctx.closePath();ctx.globalAlpha=.18+.13*Math.abs(shift-.5);
-    ctx.strokeStyle=band<8?gold:band<11?(dark?'#ff9672':'#ed8851'):colors[1];
-    ctx.lineWidth=.85;ctx.stroke();
-   }
-   // Small satellites use the same color families as the graph categories.
-   for(let i=0;i<6;i++){
-    const a=i*tau/6+t*.16;
-    const radius=170+Math.sin(t+i*8)*8-20*inward;
-    const color=colors[i];
-    const x=radius*Math.cos(a),y=radius*Math.sin(a)*.83;
-    const size=4.3+Math.sin(a)*1.6;
-    ctx.strokeStyle=color;ctx.lineWidth=1;ctx.globalAlpha=.58;
-    ctx.beginPath();ctx.ellipse(0,0,radius,radius*.83,0,a-.48,a);ctx.stroke();
-    disc(x,y,size*2.4,color,.12);disc(x,y,size*1.55,color,.24);disc(x,y,size,color,1);
-    disc(x-size*.25,y-size*.3,size*.26,'#ffffff',.82);
-   }
-   ctx.restore();
+    for(let i=0;i<6;i++){
+     const a=(i*tau/6+.3+t*(.24+.035*(i%3)))%tau;
+     if((a<Math.PI)!==front)continue;
+     const color=colors[i];
+     const r=163+Math.sin(i*13)*20-inward*18;
+     const lift=20*Math.sin(i*2+t*.6);
+     const k=820/(820-r*Math.sin(a)*cp-lift*sp);
+     const x=r*Math.cos(a)*k,y=(r*Math.sin(a)*sp-lift*cp)*k;
+     for(let j=24;j>0;j--){
+      const b=a-j*.019,depth=820/(820-r*Math.sin(b)*cp-lift*sp);
+      disc(r*Math.cos(b)*depth,(r*Math.sin(b)*sp-lift*cp)*depth,
+       (1.65-.05*j)*depth,color,(1-j/25)*.78);
+     }
+     light(x,y,k*21,color,.84);
+     disc(x,y,k*4.3,color,1);disc(x-k,y-k,k*1.85,'#ffffff',.96);
+    }
+    ctx.restore();
+   };
+   disk(false);
 
-   const scale=1.22+energy*.12+.025*pulse-inward*.13;
+   const shell=ctx.createRadialGradient(-12,-17,0,0,0,core);
+   shell.addColorStop(0,dark?'#422b32':'#fff8ce');
+   shell.addColorStop(.64,dark?'#19142d':'#fffcf4');
+   shell.addColorStop(.92,dark?'#282146':'#ece6fa');
+   shell.addColorStop(1,dark?'#6a4672':'#efd6df');
+   ctx.globalAlpha=1;ctx.fillStyle=shell;
+   ctx.beginPath();ctx.arc(0,0,core,0,tau);ctx.fill();
+   light(0,0,core,'#ffab27',dark?.25:.18);
+   // A narrow caustic sweeps around the edge of the core.
+   const rim=ctx.createLinearGradient(-core,-core,core,core);
+   rim.addColorStop(0,focus);rim.addColorStop(.32,'#b78afa');rim.addColorStop(.62,'#ffa778');rim.addColorStop(1,gold);
+   ctx.strokeStyle=rim;ctx.lineWidth=1.4;ctx.stroke();
+   for(let i=0;i<2;i++){
+    const a=t*.55+Math.PI*i;
+    const x=core*Math.cos(a),y=core*Math.sin(a);
+    light(x,y,18,i?focus:gold,.78);disc(x,y,1.7,'#ffffff',1);
+   }
+   if(outward>.01){
+    for(let i=0;i<2;i++){
+     const u=(t*.52+i*.5)%1;
+     ctx.strokeStyle=focus;ctx.lineWidth=1.1;
+     ctx.globalAlpha=outward*(1-u)*.64;
+     ctx.beginPath();ctx.arc(0,0,core+u*116,0,tau);ctx.stroke();
+    }
+   }
+
+   const scale=core/69;
    const sheen=Math.sin(t*1.2)*58;
    for(let i=0;i<seeds.length;i++){
     const seed=seeds[i];
@@ -112,6 +173,7 @@ export function CallOrb({phase,signal,origin}:{origin?:{x:number;y:number};phase
     disc(p.x*scale,p.y*scale,1.48+p.z*.5+glow*.32,color,.82+.18*glow);
    }
    ctx.globalAlpha=1;
+   disk(true);
   };
   frame=requestAnimationFrame(draw);
   return ()=>cancelAnimationFrame(frame);

@@ -148,6 +148,7 @@ export function OrbitCanvas(props: Props) {
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
+      if(event.data?.type==='cheesecool:layout-empty'){window.dispatchEvent(new Event('cheesecool:layout-empty'));return;}
       if(event.data?.type==='cheesecool:voice-call'){
         const box=frame.current?.getBoundingClientRect();
         const {x,y}=event.data;
@@ -230,21 +231,27 @@ export function OrbitCanvas(props: Props) {
     window.addEventListener('message', receive);
     // Theme chrome changes immediately; do not wait for a React passive effect.
     let observer:ResizeObserver|undefined;
-    function highlight(ids:string[],preview:boolean){
+    function highlight(ids:string[],preview:boolean,layout?:string){
       observer?.disconnect();
       const call=window.document.querySelector<HTMLElement>('.voice-call[open][data-review=false]');
-      if(call)call.dataset.focused=String(ids.length>0&&latest.current.graph.nodes.some(node=>ids.includes(node.id)));
+      if(call)call.dataset.focused=String(!!layout||ids.length>0&&latest.current.graph.nodes.some(node=>ids.includes(node.id)));
       const element=call?.querySelector('.call-dock')??window.document.querySelector('.voice-panel[open],.workspace-question-overlay[data-graph-focus=true] .workspace-question');
       const send=()=>{
         const canvas=frame.current,box=canvas?.getBoundingClientRect(),panel=element?.getBoundingClientRect();
         const area=panel&&box&&panel.width>0?(!call&&panel.left-box.left>200?{right:panel.left-box.left-12}:{bottom:panel.top-box.top-10,call:!!call}):undefined;
-        canvas?.contentWindow?.postMessage({type:'cheesecool:voice-focus',ids,preview,area},'*');
+        canvas?.contentWindow?.postMessage({type:'cheesecool:voice-focus',ids,preview,area,layout},'*');
       };
       send();
-      if(element&&ids.length&&typeof ResizeObserver!=='undefined'){
+      if(element&&(ids.length||layout)&&typeof ResizeObserver!=='undefined'){
         observer=new ResizeObserver(send);observer.observe(element);
         if(frame.current)observer.observe(frame.current);
       }
+    }
+    function layoutVoice(event:Event){
+      const {detail}=event as CustomEvent<{layout:string;accepted:boolean}>;
+      if(!frameReady.current||!latest.current.graph.nodes.length)return;
+      detail.accepted=true;
+      highlight([],false,detail.layout==='reset'?undefined:detail.layout);
     }
     function voiceFocus(event:Event){highlight((event as CustomEvent<string[]>).detail,false);}
     function preview(event:Event){
@@ -254,6 +261,7 @@ export function OrbitCanvas(props: Props) {
     }
     window.addEventListener('cheesecool:question-preview',preview);
     window.addEventListener('cheesecool:voice-focus',voiceFocus);
+    window.addEventListener('cheesecool:voice-layout',layoutVoice);
     window.addEventListener('cheesecool:language', synchronize);
     window.addEventListener('cheesecool:appearance', synchronize);
     window.addEventListener('storage', synchronize);
@@ -279,6 +287,7 @@ export function OrbitCanvas(props: Props) {
       observer?.disconnect();
       window.removeEventListener('cheesecool:question-preview',preview);
       window.removeEventListener('cheesecool:voice-focus',voiceFocus);
+      window.removeEventListener('cheesecool:voice-layout',layoutVoice);
       window.removeEventListener('cheesecool:language', synchronize);
     window.removeEventListener('cheesecool:appearance', synchronize);
       window.removeEventListener('storage', synchronize);
