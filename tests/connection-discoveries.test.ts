@@ -33,7 +33,7 @@ test('new save ranks first, then contradictions and complements, preserving edit
 
 test('private tray shows evidence, limits research to two sources, dismisses per owner and locates originals',async()=>{
  const bundle=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {ConnectionDiscoveries} from './app/connection-discoveries';
- createRoot(document.querySelector('#app')).render(<ConnectionDiscoveries owner="owner" hidden={false} locate={id=>window.located=id}/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'scope',setup(b){
+ createRoot(document.querySelector('#app')).render(<ConnectionDiscoveries owner="owner" clues={window.clues} hidden={false} locate={id=>window.located=id}/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,platform:'browser',jsx:'automatic',define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'scope',setup(b){
   b.onResolve({filter:/^\.\/workspace-question$/},()=>({path:'question',namespace:'fixture'}));
   b.onLoad({filter:/.*/,namespace:'fixture'},()=>({contents:'export function WorkspaceQuestion(props){window.research=props;return null}'}));
  }}]});
@@ -51,8 +51,10 @@ test('private tray shows evidence, limits research to two sources, dismisses per
   assert.ok(btn,text);btn.click();await wait();
  };
  try{
+  w.clues=[{id:'trail',kind:'related',signal:{type:'trail',term:'XMAX'},reason:'',
+   items:['Crosscheck Research','Short TOP Financial','XMAX'].map(title=>({id:title,title,quote:title,hash:''}))}];
   w.eval(bundle.outputFiles[0].text);
-  for(let i=0;i<20&&!w.document.querySelector('.finding-entry');i++)await wait();
+  for(let i=0;i<30&&w.document.querySelector('.finding-entry b')?.textContent!=='3';i++)await wait();
   await click('新发现');
   assert.equal(w.document.querySelectorAll('blockquote').length,2);
   assert.equal(w.document.querySelector('article a').pathname,'/document/b');
@@ -63,5 +65,12 @@ test('private tray shows evidence, limits research to two sources, dismisses per
   await click('不再提示');
   assert.equal(w.localStorage.getItem('cheesecool:seen-connections:owner'),'["ab"]');
   await click('手动标题c');assert.equal(w.located,'c');
+  await click('新发现');
+  await click('下一条');
+  assert.match(w.document.querySelector('dialog p').textContent,/Crosscheck Research.*Short TOP Financial.*提到了 XMAX/);
+  assert.equal(w.document.querySelectorAll('article a').length,0);
+  assert.equal(w.document.querySelectorAll('blockquote').length,3);
+  await click('查看关联');
+  assert.equal(w.located,'Short TOP Financial');
  }finally{w.close();}
 });

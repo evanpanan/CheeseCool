@@ -21,7 +21,7 @@ export type NetworkBookmark = {
   attributes?: Record<string, unknown>;
 };
 
-export type NetworkEdge = { source_id: string; target_id: string; score: number; mention?:string; kind?: 'tag'|'semantic'|'manual' };
+export type NetworkEdge = { source_id: string; target_id: string; score: number; mention?:string; mentionFrom?:string; clue?:import('./source-clues').Clue; kind?: 'tag'|'semantic'|'manual' };
 
 const palette = ['#7761d8', '#168f97', '#3682ce', '#cf8b35', '#b362a7', '#cc6c85', '#6f9c42'];
 const ungrouped = 'untagged';
@@ -35,7 +35,7 @@ export function buildNetwork(bookmarks: NetworkBookmark[], edges: NetworkEdge[],
     if(inferLinks&&edge.kind==='tag'&&![...usableTags.get(edge.source_id)!].some(t=>usableTags.get(edge.target_id)!.has(t)))continue;
     const key=[edge.source_id,edge.target_id].sort().join(':');
     const existing=byPair.get(key);
-    if(!existing||edge.kind==='manual'||(edge.mention&&existing.kind!=='manual'))byPair.set(key,edge);
+    if(!existing||(edge.clue&&existing.kind!=='manual'&&!existing.mention)||edge.kind==='manual'||(edge.mention&&existing.kind!=='manual'))byPair.set(key,edge);
   }
   const links=[...byPair.values()];
   const manual=new Map<string,NetworkEdge>();for(const item of bookmarks)for(const ref of (Array.isArray(item.attributes?.workspace_refs)?item.attributes.workspace_refs:[]) as {target_id:string}[]){if(!ref||typeof ref.target_id!=='string'||ref.target_id===item.id||!ids.has(ref.target_id))continue;const pair=[item.id,ref.target_id].sort();manual.set(pair.join(':'),{source_id:pair[0],target_id:pair[1],score:1,kind:'manual'});}

@@ -1,3 +1,4 @@
+import {sourceEdges} from '@/lib/source-clues';
 import {symbolIndex,mentionEdges} from '@/lib/graph-evidence';
 import {Suspense} from 'react';
 import {after} from 'next/server';
@@ -37,7 +38,7 @@ export async function GraphView({ db, userId }: {
       if (!data || data.length < edgePageSize) return { edges, error: null };
     }
   }))]);
-  const edges = [...results.flatMap(result => result.edges),...mentionEdges(symbols,mentions.data??[])];
+  const edges = [...results.flatMap(result => result.edges),...sourceEdges(bookmarks),...mentionEdges(symbols,mentions.data??[])];
   const finished=performance.now();if(finished-started>750)console.info('workspace-graph-slow',{metadataMs:Math.round(metadataAt-started),edgesMs:Math.round(finished-metadataAt),nodes:bookmarks.length,edges:edges.length});
   const refreshUntil = Math.max(0, ...bookmarks.filter(item => item.status === 'saved' || item.status === 'extracted')
     .map(item => Math.max(Date.parse(item.created_at), item.processing_attempted_at ? Date.parse(item.processing_attempted_at) : 0) + 65_000));

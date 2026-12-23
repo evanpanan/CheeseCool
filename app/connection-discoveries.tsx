@@ -4,8 +4,8 @@ import {useLanguage} from './language';
 import {WorkspaceQuestion} from './workspace-question';
 import type {Finding} from '@/lib/connection-discoveries';
 
-type Props={owner:string;recent?:string;hidden:boolean;locate:(id:string)=>void};
-export function ConnectionDiscoveries({owner,recent,hidden,locate}:Props){
+type Props={clues?:Finding[];owner:string;recent?:string;hidden:boolean;locate:(id:string)=>void};
+export function ConnectionDiscoveries({owner,recent,hidden,locate,clues=[]}:Props){
  const locale=useLanguage();
  const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
  const key='cheesecool:seen-connections:'+owner;
@@ -16,7 +16,7 @@ export function ConnectionDiscoveries({owner,recent,hidden,locate}:Props){
  const [current,setCurrent]=useState<Finding>();
  const [research,setResearch]=useState(false);
  const dialog=useRef<HTMLDialogElement>(null);
- const visible=rows.filter(row=>!seen.includes(row.id));
+ const visible=[...rows,...clues].filter(row=>!seen.includes(row.id));
  const active=!!current;
  const pollUntil=useRef(0);
  useEffect(()=>{pollUntil.current=recent?Date.now()+15*60000:0;},[recent]);
@@ -73,25 +73,36 @@ export function ConnectionDiscoveries({owner,recent,hidden,locate}:Props){
   try{localStorage.setItem(key,JSON.stringify(next));}catch{}
   setSeen(next);setCurrent(visible.find(x=>x.id!==id));
  }
+ const signal=current.signal;
+ const term=signal?.term;
+ const reason=!signal?current.reason:signal.type==='trail'
+  ?t('「'+current.items[0].title+'」发布的《'+current.items[1].title+'》提到了 '+term+'。可以从这里追查，提及本身不能证明它是文章的研究对象。',
+    current.items[0].title+' published “'+current.items[1].title+'”, which mentions '+term+'. A mention alone does not establish the main subject.',
+    current.items[0].title+' の「'+current.items[1].title+'」に '+term+' が登場します。主題とは限りません。')
+  :signal.type==='mention'
+  ?t('一份资料的正文里出现了「'+term+'」。打开关联依据可以核对原文。','A saved text mentions '+term+'. Check the passage in the graph.','保存した本文に「'+term+'」が登場します。')
+  :signal.type==='channel'?t('这篇文章发布在你收藏的「'+term+'」频道。','This article belongs to the saved channel '+term+'.','保存した「'+term+'」の配信記事です。')
+  :signal.type==='handle'?t('两个平台的账号名都是「'+term+'」。可能属于同一人，尚需核对作者介绍。','Both profiles use '+term+'. Check the bios before assuming a shared owner.','両方のアカウント名は「'+term+'」です。同一人物かは未確認です。')
+  :t('专栏和 X 账号的名称都包含「'+term+'」。可以核对双方简介是否互相引用，暂不能确认作者相同。','The newsletter and X handle share “'+term+'”. Check for cross-links before attributing them to one author.','ニュースレターと X に「'+term+'」が共通します。著者は未確認です。');
  const index=visible.findIndex(x=>x.id===current.id);
  return <dialog ref={dialog} className="finding-dialog" aria-label={name} onCancel={()=>setCurrent(undefined)} onKeyDown={e=>e.stopPropagation()}>
   <header><strong>{labels[current.kind]}</strong><small>{index+1} / {visible.length}</small>
    <button aria-label={t('关闭','Close','閉じる')} onClick={()=>setCurrent(undefined)}>×</button>
   </header>
   <section key={current.id}>
-   <small>{t('AI 对照了两份资料，建议核对原文','AI comparison · Check both sources','AIによる比較 · 原文をご確認ください')}</small>
-   <p>{current.reason}</p>
+   <small>{signal?t('星群线索 · 可核对','Graph clue · Verify sources','星群の手がかり'):t('AI 对照了两份资料，建议核对原文','AI comparison · Check both sources','AIによる比較 · 原文をご確認ください')}</small>
+   <p>{reason}</p>
    {current.kind==='complement'&&<p className="finding-idea">{t('值得一试 · 把第一份资料的方法用于第二份资料的场景，需要验证哪些前提？','What would you need to verify before applying one source’s approach to the other’s context?','一方の方法をもう一方の状況で試すには、何を検証すべきでしょうか。')}</p>}
    {current.items.map(i=><article key={i.id}>
     <button onClick={()=>{setCurrent(undefined);locate(i.id);}}>{i.title} →</button>
     <blockquote>{i.quote}</blockquote>
-    <a href={'/document/'+encodeURIComponent(i.id)+'?version='+encodeURIComponent(i.hash)} target="_blank" rel="noopener noreferrer">{t('核对原文','Check source','原文を確認')} ↗</a>
+    {i.hash&&<a href={'/document/'+encodeURIComponent(i.id)+'?version='+encodeURIComponent(i.hash)} target="_blank" rel="noopener noreferrer">{t('核对原文','Check source','原文を確認')} ↗</a>}
    </article>)}
   </section>
   <footer>
    <button onClick={()=>dismiss(current.id)}>{t('不再提示','Dismiss','非表示')}</button>
    {visible.length>1&&<button onClick={()=>setCurrent(visible[(index+1)%visible.length])}>{t('下一条','Next','次へ')}</button>}
-   <button className="finding-action" onClick={()=>setResearch(true)}>{current.kind==='complement'?t('探索新想法','Explore ideas','発想を広げる'):t('对比研究','Compare','比較する')}</button>
+   {signal&&(signal.type==='trail'||current.items.some(i=>!i.hash))?<button className="finding-action" onClick={()=>{setCurrent(undefined);locate(current.items[signal.type==='trail'?1:0].id);}}>{t('查看关联','Show connection','関連を見る')}</button>:<button className="finding-action" onClick={()=>setResearch(true)}>{current.kind==='complement'?t('探索新想法','Explore ideas','発想を広げる'):t('对比研究','Compare','比較する')}</button>}
   </footer>
  </dialog>;
 }

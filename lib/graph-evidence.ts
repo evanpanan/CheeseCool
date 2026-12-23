@@ -1,3 +1,4 @@
+import {sourceAddress} from './source-clues';
 import type {NetworkEdge} from './knowledge-network';
 
 // Categories remain available for browsing, but cannot by themselves establish a link.
@@ -12,10 +13,15 @@ export function titleSymbol(title:string){
  return candidate&&!/^(HOME|NEWS|ABOUT|LOGIN|HELP|OPEN|FREE|SITE|BLOG|HTML|HTTP|HTTPS|JSON|README|INDEX|APP|TOOLS|MORE|INFO)$/.test(candidate)?candidate:undefined;
 }
 
-export function symbolIndex(items:{id:string;title:string}[]){
+export function sourceSymbol(item:{title:string;original_url?:string}){
+ const profile=item.original_url&&sourceAddress(item.original_url);
+ if(profile&&!profile.article&&/^[a-z][a-z0-9]{6,15}$/.test(profile.handle))return profile.handle.toUpperCase();
+ return titleSymbol(item.title||'');
+}
+export function symbolIndex(items:{id:string;title:string;original_url?:string}[]){
  const index=new Map<string,string|null>();
  for(const item of items){
-  const name=titleSymbol(item.title||'');
+  const name=sourceSymbol(item);
   if(name)index.set(name,index.has(name)?null:item.id);
  }
  return new Map([...index].filter((pair):pair is [string,string]=>!!pair[1]));
@@ -26,7 +32,7 @@ export function mentionEdges(index:Map<string,string>,hits:{id:string;symbol:str
   const target=index.get(symbol);
   if(!target||target===id)continue;
   const [source_id,target_id]=[id,target].sort();
-  links.set(source_id+':'+target_id,{source_id,target_id,score:.98,mention:symbol});
+  links.set(source_id+':'+target_id,{source_id,target_id,score:.98,mention:symbol,mentionFrom:id});
  }
  return [...links.values()];
 }

@@ -91,7 +91,7 @@ export function CaptureShell({ userId, account, children,initialImport }: { init
       </div>
       <div className="workspace-content">{children}</div>
     </main>
-    {navigationReady&&<ConnectionDiscoveries key={userId} owner={userId} recent={savedBookmark?.id} hidden={!!(search||composing||detailOpen||importTarget.current)} locate={locateBookmark}/>}
+    {navigationReady&&<ConnectionDiscoveries clues={catalog.findings} key={userId} owner={userId} recent={savedBookmark?.id} hidden={!!(search||composing||detailOpen||importTarget.current)} locate={locateBookmark}/>}
     {locateError&&<button className="reference-copy-feedback" onClick={()=>setLocateError("")}>{locateError} ×</button>}<CaptureNotifications/>
   </WorkspaceActivity>;
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {graphFindings} from '@/lib/source-clues';
 import { buildNetwork, type NetworkBookmark, type NetworkEdge } from '@/lib/knowledge-network';
 import { GraphLoading } from './graph-loading';
 import { particleStory } from '@/lib/cheese-particles';
@@ -55,7 +56,7 @@ export function NetworkExplorer({ bookmarks, edges, fullLibrary=false }: {
   }, [savedBookmark, graph]);
 
   useEffect(() => setSelected(search?'':focusTarget?.id||''), [search,focusTarget]);
-  useEffect(()=>{if(graph)publishCatalog({bookmarks:graph.nodes,topics:graph.groups.map(({key,label,size})=>({key,label,size}))});},[graph,publishCatalog]);
+  useEffect(()=>{if(graph)publishCatalog({findings:graphFindings(graph.nodes,graph.links,savedBookmark?.id),bookmarks:graph.nodes,topics:graph.groups.map(({key,label,size})=>({key,label,size}))});},[graph,publishCatalog,savedBookmark?.id]);
 
   const canvas=graph?<OrbitCanvas libraryPaging={fullLibrary} onLibraryOpen={(item,select=true)=>{setLibraryExtra(item);if(select)setSelected(item.id);}} resultKind={search?.kind} resultTitle={search?.title} resultTotal={search?.total} graph={graph} night={night} query={search?.query ?? ''} searchIds={search?.bookmarks.map(n=>n.id)??null} onClearSearch={clearSearch} searchReasons={search?.searchReasons}
     selected={selected} saved={savedBookmark} onRename={item=>setRenamed(current=>({...current,[item.id]:{title:item.title,title_edited_at:item.title_edited_at}}))} onSelect={id => { if (!id || graph.nodes.some(node => node.id === id)) setSelected(id); }}/>:null;

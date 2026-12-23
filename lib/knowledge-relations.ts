@@ -1,4 +1,4 @@
-import {titleSymbol} from './graph-evidence';
+import {sourceSymbol} from './graph-evidence';
 import {chunkContent,normalizeTags,retrievalQuery} from './knowledge-content';
 export type RelationSource={id:string;title:string;content:string;source_hash:string;tags:string[]};
 export type RelationEvidence={source_id:string;source_hash:string;quote:string};
@@ -8,7 +8,7 @@ export function sharedTopics(a:RelationSource,b:RelationSource){
  return normalizeTags(a.tags).filter(t=>other.has(t.toLowerCase()));
 }
 export function bodyMention(source:RelationSource,other:RelationSource){
- const symbol=titleSymbol(other.title);
+ const symbol=sourceSymbol(other);
  if(!symbol)return;
  const match=new RegExp('(?:^|[^a-z0-9])('+symbol+')(?=$|[^a-z0-9])','i').exec(source.content);
  if(!match)return;

@@ -1,7 +1,7 @@
 import {bookmarkDisplayTitle} from './display-title';
 
 export type FindingKind='related'|'complement'|'contradict';
-export type Finding={id:string;kind:FindingKind;reason:string;items:{id:string;title:string;quote:string;hash:string}[]};
+export type Finding={signal?:{type:'channel'|'handle'|'stem'|'mention'|'trail';term:string};id:string;kind:FindingKind;reason:string;items:{id:string;title:string;quote:string;hash:string}[]};
 type Analysis={
  id:string;kind:string;reason:string;source_id:string;target_id:string;
  source_hash:string;target_hash:string;evidence:unknown;
