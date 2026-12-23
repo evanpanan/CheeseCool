@@ -222,7 +222,7 @@ test('playback follows phrase boundaries while the record retains citations',asy
 });
 
 import {voiceLayouts} from '../lib/voice-layout';
-import {preferredVoice,spokenText} from '../lib/voice-speech';
+import {preferredVoice,spokenText,deviceSpeech} from '../lib/voice-speech';
 test('voice arrangements preserve questions and notes',()=>{
  assert.deepEqual(voiceLayouts('排成一条直线，然后变成银河系。'),['line','galaxy']);
  assert.deepEqual(voiceLayouts('请把星群排成一个圆'),['circle']);
@@ -257,5 +257,54 @@ test('cloud playback rejection falls back once and stale playback cannot restart
   w.audio.onend();await wait();await say('继续');
   await click('打断');const count=mics.length;
   players[1].onended();players[1].onerror();assert.equal(mics.length,count);
+ }finally{w.close();}
+});
+
+test('spoken shape sequences tolerate pauses without intercepting notes or questions',()=>{
+ assert.deepEqual(voiceLayouts('帮我把所有的星星先排成一条直线，再围成一圈，然后变成银河系。'),['line','circle','galaxy']);
+ assert.deepEqual(voiceLayouts('排成一条直线变成银河系'),['line','galaxy']);
+ assert.deepEqual(voiceLayouts('先排成一列再变成波浪线再变成一颗爱心'),['vertical','wave','heart']);
+ assert.deepEqual(voiceLayouts('make a heart and then switch to a wave'),['heart','wave']);
+ assert.deepEqual(voiceLayouts('星群を縦一列に並べて'),['vertical']);
+ for(const text of ['记一下，变成波浪','排成一列，然后告诉我银河系有多大','银河系为什么是螺旋形','不要变成爱心'])assert.deepEqual(voiceLayouts(text),[]);
+});
+
+test('a new command overrides queued shapes while the microphone stays available',async()=>{
+ const {w,mics,say,calls}=await fixture('sequence');
+ try{
+  const shapes:string[]=[];
+  w.addEventListener('cheesecool:voice-layout',(e:any)=>{shapes.push(e.detail.layout);e.detail.accepted=true;});
+  await say('先围成一圈再变成银河系');
+  assert.equal(mics.length,2);
+  await say('变成爱心');
+  await new Promise(resolve=>setTimeout(resolve,1360));
+  assert.deepEqual(shapes,['circle','heart']);
+  assert.equal(calls.length,0);
+ }finally{w.close();}
+});
+
+test('Mandarin speech favors high-quality installed voices and keeps markup out of playback',()=>{
+ const voices=[
+  {lang:'zh-CN',name:'Compact',localService:true,default:true},
+  {lang:'zh_CN',name:'增强',localService:true},
+  {lang:'cmn-Hans-CN',name:'Premium',localService:true},
+  {lang:'zh-CN',name:'Natural',localService:false,default:true},
+ ] as SpeechSynthesisVoice[];
+ assert.equal(preferredVoice(voices,'zh-CN'),voices[2]);
+ assert.equal(preferredVoice(voices.slice(3),'zh-CN'),undefined);
+ assert.equal(deviceSpeech('**CheeseCool**：用 AI 梳理资料〔1、2〕\n- 提升 12.5%。','zh-CN'),'芝士酷，用 A I 梳理资料。提升 百分之12.5。');
+ assert.equal(deviceSpeech('CheeseCool: 50%','en-US'),'CheeseCool: 50%');
+});
+
+test('synthesis is queried only on reply and a missing voice list still allows playback',async()=>{
+ const {w,say,mics}=await fixture('voices');
+ try{
+  let queried=0;
+  w.speechSynthesis.getVoices=()=>{queried++;throw Error('Unavailable');};
+  await say('换成网格');
+  assert.equal(queried,0);
+  await say('资料有哪些');
+  assert.equal(queried,1);assert.equal(w.audio.text,'参考');
+  w.audio.onend();await wait();assert.equal(mics.length,3);
  }finally{w.close();}
 });

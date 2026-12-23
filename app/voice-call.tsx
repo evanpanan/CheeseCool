@@ -33,6 +33,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const [line,setLine]=useState('');
  const dialog=useRef<HTMLDialogElement>(null),caption=useRef<HTMLDivElement>(null);
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const idleCount=useRef(0);
  const active=records.find(x=>x.id===selected);
  const historyLabel=t('通话记录','Call history','通話履歴');
@@ -41,7 +42,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const control=paused?t('继续说','Resume','再開'):interrupt?t('打断','Interrupt','割り込む'):t('静音','Mute','ミュート');
  const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
  function cancel(){
-  session.cancel();clearTimeout(timer.current);
+  session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
  }
  function pause(){
   cancel();setLine('');setPhase('paused');
@@ -63,25 +64,27 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function type(text=''){focus([]);archive();onText(text);}
  function emptyLayout(){
+  clearTimeout(sequence.current);
   focus([]);
   setReply(t('当前没有可排列的芝士','No nodes in this view','表示できるノードがありません'));
  }
  function listen(){
   cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
-  session.listen(lang,text=>{setHeard(text);},text=>{
+  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
+   clearTimeout(sequence.current);
    idleCount.current=0;
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
    const layouts=voiceLayouts(text);
    if(layouts.length){
-    setHeard('');
+    // Keep listening through the entire animation. New speech supersedes queued shapes.
+    listen();
     const show=(i:number)=>{
      const layout=layouts[i],detail={layout,accepted:false};
      window.dispatchEvent(new CustomEvent('cheesecool:voice-layout',{detail}));
-     if(!detail.accepted){emptyLayout();listen();return;}
+     if(!detail.accepted){emptyLayout();return;}
      const [zh,en,ja]=layoutLabels[layout];
      setReply(t('已切换为'+zh,en,ja+'に切り替えました'));
-     if(i+1<layouts.length)timer.current=setTimeout(()=>show(i+1),1300);
-     else listen();
+     if(i+1<layouts.length)sequence.current=setTimeout(()=>show(i+1),1300);
     };
     show(0);return;
    }

@@ -2,7 +2,7 @@
 export const orbitArrangement=String.raw`
 var arrangement=null;
 function arrangeVoice(shape){
- if(!['line','galaxy','circle','grid'].includes(shape)){arrangement=null;return;}
+ if(!['vertical','wave','heart','line','galaxy','circle','grid'].includes(shape)){arrangement=null;return;}
  if(arrangement?.shape===shape)return;
  const previous=arrangement?.positions;
  const items=nodes.filter(n=>visible(n)&&!galaxyHidden(n)&&inTopic(n)&&(searchIds===null||searchIds.has(n.id)));
@@ -19,7 +19,7 @@ function paintArrangement(now){
  const u=still?1:Math.min(1,age/880),blend=u*u*(3-2*u);
  const cols=Math.min(count,Math.ceil(Math.sqrt(count*width/height))),rows=Math.ceil(count/cols);
  const radius=Math.min(width,height)/2;
- const spacing=shape==='line'?width/Math.max(1,count-1):shape==='circle'?6*radius/count:Math.min(width/cols,height/rows);
+ const spacing=shape==='vertical'?height/Math.max(1,count-1):shape==='heart'?4*radius/count:shape==='line'||shape==='wave'?width/Math.max(1,count-1):shape==='circle'?6*radius/count:Math.min(width/cols,height/rows);
  const size=Math.min(20,Math.max(1.3,spacing*.37));
  const light=document.documentElement.dataset.theme==='light';
  ctx.save();
@@ -42,6 +42,15 @@ function paintArrangement(now){
    const n=items[i],v=count===1?.5:i/(count-1);
    let x=0,y=0;
    if(count>1&&shape==='line')x=(v-.5)*width;
+   if(count>1&&shape==='vertical')y=(v-.5)*height;
+   if(count>1&&shape==='wave'){
+    x=(v-.5)*width;y=-.36*height*Math.sin(v*2*Math.PI+age*.001);
+   }
+   if(count>1&&shape==='heart'){
+    const a=i*2*Math.PI/count;
+    x=radius*Math.sin(a)**3;
+    y=radius*(-2-13*Math.cos(a)+5*Math.cos(2*a)+2*Math.cos(3*a)+Math.cos(4*a))/16;
+   }
    if(count>1&&shape==='grid'){
     const length=Math.min(cols,count-Math.floor(i/cols)*cols);
     x=(i%cols-(length-1)/2)*width/cols;

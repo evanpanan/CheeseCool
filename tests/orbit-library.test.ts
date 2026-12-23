@@ -167,3 +167,21 @@ test('call button floats outside the two view controls and preserves the list wh
  try{assert.equal(shared.w.document.querySelector('.voice-entry'),null);}
  finally{shared.dom.window.close();}
 });
+
+test('voice shapes project visible nodes above the dock and restore the graph unchanged',()=>{
+ const f=fixture();
+ try{
+  const snapshot=()=>f.w.eval('JSON.stringify([scale,ox,oy,nodes.map(n=>[n.id,n.x,n.y])])');
+  const original=snapshot();
+  for(const layout of ['line','vertical','heart','wave','circle','grid','galaxy']){
+   f.send({type:'cheesecool:voice-focus',ids:[],layout,area:{call:true,bottom:400}});
+   assert.equal(f.w.eval('arrangement?.shape'),layout);
+   assert.equal(f.w.eval('arrangement.positions.size'),70);
+   assert.ok(f.w.eval('[...arrangement.positions.values()].every(p=>p.x>=0&&p.x<=1280&&p.y>=0&&p.y<400)'),layout);
+  }
+  f.send({type:'cheesecool:voice-focus',ids:[]});
+  assert.equal(f.w.eval('arrangement'),null);
+  assert.equal(snapshot(),original);
+  assert.deepEqual(f.errors,[]);
+ }finally{f.dom.window.close();}
+});

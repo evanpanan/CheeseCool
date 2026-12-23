@@ -1,4 +1,4 @@
-import {preferredVoice,spokenText} from '@/lib/voice-speech';
+import {preferredVoice,deviceSpeech} from '@/lib/voice-speech';
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
@@ -63,7 +63,6 @@ export class VoiceSession{
  }
  listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void){
   this.cancel();
-  window.speechSynthesis?.getVoices?.();
   const Type=recognizer();
   if(!Type)return fail();
   const token=this.generation;
@@ -120,10 +119,13 @@ export class VoiceSession{
      return;
     }catch{this.playback=undefined;this.playing=false;}
    }
-   const audio=new SpeechSynthesisUtterance(spokenText(text));
+   const audio=new SpeechSynthesisUtterance(deviceSpeech(text,lang));
    audio.lang=lang;
-   const preferred=preferredVoice(window.speechSynthesis.getVoices?.()||[],lang);
-   if(preferred)audio.voice=preferred;
+   // Query only at playback. A device returning no voices can still speak.
+   try{
+    const preferred=preferredVoice(window.speechSynthesis.getVoices?.()||[],lang);
+    if(preferred)audio.voice=preferred;
+   }catch{/* Use the system default. */}
    audio.rate=lang.startsWith('zh')?.98:1;
    // Boundary events are optional. Without them the full answer stays visible.
    if(caption){
