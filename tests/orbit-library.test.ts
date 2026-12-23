@@ -138,3 +138,32 @@ test('cluster research is limited to the selected record and direct neighbors, w
   }finally{f.dom.window.close();}
  }
 });
+
+test('call button sits between views and preserves the list while showing citations',()=>{
+ const f=fixture();
+ try{
+  const nav=f.w.document.querySelector('.workspace-modes')!;
+  const call=nav.querySelector<HTMLButtonElement>('.voice-entry')!;
+  assert.equal(call.previousElementSibling?.getAttribute('data-presentation'),'graph');
+  assert.equal(call.nextElementSibling?.getAttribute('data-presentation'),'list');
+  for(const mode of ['graph','list']){
+   f.w.eval('setLibraryMode("'+mode+'")');
+   assert.equal(call.hasAttribute('aria-pressed'),false);
+   call.click();
+   assert.equal(f.w.eval('libraryMode'),mode);
+   assert.equal(nav.querySelector('[aria-pressed=true]')?.getAttribute('data-presentation'),mode);
+  }
+  assert.equal(f.messages.filter(m=>m.type==='cheesecool:voice-call').length,2);
+  f.send({type:'cheesecool:voice-focus',ids:['1'],area:{call:true,bottom:400}});
+  assert.ok(f.w.document.documentElement.hasAttribute('data-voice-focus'));
+  f.send({type:'cheesecool:voice-focus',ids:[]});
+  assert.equal(f.w.document.documentElement.hasAttribute('data-voice-focus'),false);
+  assert.equal(f.w.eval('libraryMode'),'list');
+  f.send({type:'cheesecool:language',locale:'en'});
+  assert.equal(call.getAttribute('aria-label'),'Voice call');
+  assert.deepEqual(f.errors,[]);
+ }finally{f.dom.window.close();}
+ const shared=fixture(true);
+ try{assert.equal(shared.w.document.querySelector('.voice-entry'),null);}
+ finally{shared.dom.window.close();}
+});

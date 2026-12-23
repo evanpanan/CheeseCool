@@ -1,31 +1,3 @@
-/* The call target stays outside the animated search form. */
-.capture-page .workspace-composer{display:grid;grid-template-rows:60px;grid-template-columns:46px minmax(0,1fr) 46px;column-gap:10px;align-items:center}
-.workspace-composer .workspace-restore-status{grid-column:1/-1}
-.workspace-composer .voice-entry{
- display:grid;place-items:center;width:46px;height:46px;border-radius:50%;padding:0;
- border:0;background:var(--ui-text);color:var(--ui-bg);box-shadow:var(--ui-chrome-shadow);cursor:pointer;
-}
-.voice-entry svg{pointer-events:none}
-.voice-entry:active svg{transform:scale(.9)}
-@media(hover:hover) and (prefers-reduced-motion:no-preference){
- .voice-entry:hover path{transform-origin:center;animation:voice-wave .66s ease-in-out infinite alternate}
- .voice-entry:hover path:nth-child(even){animation-delay:-.46s}
- .voice-entry:hover path:nth-child(3){animation-delay:-.22s}
- @keyframes voice-wave{from{transform:scaleY(.45)}to{transform:scaleY(1.05)}}
-}
-@media(max-width:650px){
- .capture-page .workspace-composer{grid-template-columns:minmax(0,1fr) 54px;column-gap:8px}
- .workspace-composer .voice-entry{width:54px;height:54px}
-}
-@media(max-width:650px),(min-width:1001px) and (max-width:1160px){
- html[data-theme] .capture-page .unified-input .add-button{width:44px;min-width:44px;border-radius:50%}
- .capture-page .unified-input .composer-action-label{display:none}
- .capture-page .unified-input .add-button .action-glyph{display:flex}
- html[data-theme] .capture-page .unified-input[data-state=idle] .add-button:disabled{display:none}
-}
-@media(max-width:380px){
- html[data-theme] .capture-page .unified-input .capture-field{gap:4px}
-}
 .voice-panel{position:fixed;inset:auto 24px 24px auto;margin:0;box-sizing:border-box;width:min(408px,96vw);max-height:calc(100dvh - 48px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--ui-line);border-radius:24px;padding:18px;background:var(--ui-elevated);color:var(--ui-text);box-shadow:var(--ui-shadow);font:inherit;font-size:14px;overflow-wrap:anywhere}
 .voice-panel::backdrop{background:rgb(0 0 0 / .06)}
 .voice-panel[open]{display:flex;flex-direction:column;gap:12px}

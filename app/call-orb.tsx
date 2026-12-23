@@ -3,7 +3,7 @@ import {useEffect,useRef} from 'react';
 export type CallPhase='listening'|'thinking'|'speaking'|'paused';
 // Tilted, precessing particle bands. The moving crest follows recognition
 // and synthesis events; no second microphone or audio recorder is needed.
-export function CallOrb({phase,signal}:{phase:CallPhase;signal:string}){
+export function CallOrb({phase,signal,origin}:{origin?:{x:number;y:number};phase:CallPhase;signal:string}){
  const canvas=useRef<HTMLCanvasElement>(null),state=useRef({phase,beat:0});
  useEffect(()=>{state.current={phase,beat:performance.now()};},[phase,signal]);
  useEffect(()=>{
@@ -11,11 +11,10 @@ export function CallOrb({phase,signal}:{phase:CallPhase;signal:string}){
   const ctx=el.getContext('2d');
   if(!ctx)return;
   const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const origin=document.querySelector('.voice-entry')?.getBoundingClientRect();
   if(origin&&!reduce?.matches){
    const box=el.getBoundingClientRect();
-   const x=origin.left+origin.width/2-box.left-box.width/2;
-   const y=origin.top+origin.height/2-box.top-box.height/2;
+   const x=origin.x-box.left-box.width/2;
+   const y=origin.y-box.top-box.height/2;
    el.animate?.([{transform:'translate(-50%,-50%) translate('+x+'px,'+y+'px) scale(.12)',opacity:.3},
     {transform:'translate(-50%,-50%) scale(1)',opacity:1}],{duration:520,easing:'cubic-bezier(.2,.75,.18,1)'});
   }

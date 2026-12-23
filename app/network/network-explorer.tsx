@@ -7,9 +7,26 @@ import { particleStory } from '@/lib/cheese-particles';
 import { useWorkspaceActivity } from '../workspace-activity';
 import { useAppearance } from '../theme-switch';
 import { CheeseSculpture } from '../auth/cheese-sculpture';
+import { useRouter } from 'next/navigation';
+import { useText } from '../language';
+import { VoicePanel } from '../voice-panel';
 import { OrbitCanvas } from './orbit-canvas';
 import { GenerativeText } from '../generative-text';
 
+
+// An empty library has no graph toolbar yet. Keep voice notes and history accessible.
+function EmptyLibraryVoice(){
+  const {navigationUserId,locateBookmark}=useWorkspaceActivity();
+  const router=useRouter(),tr=useText();
+  const [open,setOpen]=useState(false);
+  if(!navigationUserId)return null;
+  return <>
+    <button type="button" className="app-action" data-emphasis="quiet" aria-haspopup="dialog"
+      onClick={()=>setOpen(true)}>{tr('语音通话')}</button>
+    {open&&<VoicePanel key={navigationUserId} owner={navigationUserId} onLocate={locateBookmark}
+      onClose={saved=>{setOpen(false);if(saved)router.refresh();}}/>}
+  </>;
+}
 
 export function NetworkExplorer({ bookmarks, edges, fullLibrary=false }: {
   bookmarks: NetworkBookmark[]; edges: NetworkEdge[]; relationMessage?: string;fullLibrary?:boolean;
@@ -48,7 +65,7 @@ export function NetworkExplorer({ bookmarks, edges, fullLibrary=false }: {
 
 
   if (isEmpty) {
-    return <section className="workspace-empty hero" aria-labelledby="hero-title"><div className="intelligent-empty"><CheeseSculpture shape={particleStory[emptyPhase].shape} onActivate={()=>setEmptyPhase(value=>(value+1)%particleStory.length)}/><h1 id="hero-title" aria-label="收藏第一条芝士"><GenerativeText text="收藏第一条芝士" paused={composing}/></h1><p className="first-capture-intro">从一个你想留下的链接开始。</p><button type="button" className="app-action first-capture-start" data-emphasis="primary" onClick={()=>window.dispatchEvent(new Event('cheesecool:compose'))}>收藏一个链接</button><small className="first-capture-types">粘贴链接即可收藏，输入关键词就能找回</small></div></section>;
+    return <section className="workspace-empty hero" aria-labelledby="hero-title"><div className="intelligent-empty"><CheeseSculpture shape={particleStory[emptyPhase].shape} onActivate={()=>setEmptyPhase(value=>(value+1)%particleStory.length)}/><h1 id="hero-title" aria-label="收藏第一条芝士"><GenerativeText text="收藏第一条芝士" paused={composing}/></h1><p className="first-capture-intro">从一个你想留下的链接开始。</p><button type="button" className="app-action first-capture-start" data-emphasis="primary" onClick={()=>window.dispatchEvent(new Event('cheesecool:compose'))}>收藏一个链接</button><EmptyLibraryVoice/><small className="first-capture-types">粘贴链接即可收藏，输入关键词就能找回</small></div></section>;
   }
 
   return <section className="reference-library-page" aria-label="芝士库" aria-busy={!graph} inert={!graph}>

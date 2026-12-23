@@ -7,7 +7,7 @@ import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
 import {readCalls,storeCalls} from '@/lib/call-records';
 
-type Props={owner:string;onClose:()=>void;onLocate:(id:string)=>void;onText:(text:string)=>void};
+type Props={origin?:{x:number;y:number};owner:string;onClose:()=>void;onLocate:(id:string)=>void;onText:(text:string)=>void};
 const paths={
  mic:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0ZM5 10v2a7 7 0 0 0 14 0v-2M12 19v3',
  muted:'M3 3l18 18M9 9v3a3 3 0 0 0 4.5 2.6M9.6 3.2A3 3 0 0 1 15 5v5M5 10v2a7 7 0 0 0 11.9 5M19 10v2l-.2 1.5M12 19v3',
@@ -20,7 +20,7 @@ function Glyph({name}:{name:keyof typeof paths}){
 }
 function focus(ids:string[]){window.dispatchEvent(new CustomEvent('cheesecool:voice-focus',{detail:ids}));}
 
-export function VoiceCall({owner,onClose,onLocate,onText}:Props){
+export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const locale=useLanguage(),lang=locale==='en'?'en-US':locale==='ja'?'ja-JP':locale;
  const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
  const [session]=useState(()=>new VoiceSession());
@@ -145,7 +145,7 @@ export function VoiceCall({owner,onClose,onLocate,onText}:Props){
   <footer>{active&&<button onClick={remove}>{t('删除记录','Delete','削除')}</button>}
    {recognizer()&&<button className="voice-primary" onClick={start}>{t('再次通话','Call again','もう一度話す')}</button>}</footer>
   </>:<>
-   <CallOrb phase={phase} signal={heard||line||reply}/>
+   <CallOrb origin={origin} phase={phase} signal={heard||line||reply}/>
    <div className="call-dock">
     <div className="call-status"><span aria-hidden="true"/><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
     <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('想聊点什么？','What’s on your mind?','何について話しますか？')}</div>

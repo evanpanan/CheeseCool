@@ -30,11 +30,11 @@ html[data-theme] .capture-page .workspace-composer .capture-field:focus-within{
 @media(max-width:650px){html[data-theme] .capture-page .unified-input .add-button{width:72px;min-width:72px;height:var(--ui-action-height);border-radius:var(--ui-action-radius)}.capture-page .composer-action-label{font-size:14px}}
 @media(max-width:360px){html[data-theme] .capture-page .unified-input .add-button{width:58px;min-width:58px}.capture-page .add-button .action-glyph{display:none}.capture-page .add-button:disabled .action-glyph:has(.capture-progress){display:flex}.capture-page .add-button:has(.capture-progress) .composer-action-label{display:none}}
 
-/* Mirror the voice column on the left so search expands around the viewport center. */
+/* Search expands symmetrically around the viewport center. */
 @media(min-width:651px){
  .workspace-composer .unified-input{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-height:60px}
- .capture-page .workspace-composer{width:min(496px,calc(100% - 32px));transform:translateX(-50%)}
- .workspace-composer .unified-input{grid-column:2;justify-self:center;transition:width .24s cubic-bezier(.22,1,.36,1)}
+ .capture-page .workspace-composer{width:min(440px,calc(100% - 32px));transform:translateX(-50%)}
+ .workspace-composer .unified-input{margin-inline:auto;transition:width .24s cubic-bezier(.22,1,.36,1)}
  .workspace-composer .unified-input[data-expanded=false]{width:min(260px,100%)}
  .unified-input[data-expanded=false] .capture-field{min-height:44px;padding:5px 14px}
  .unified-input[data-expanded=false] .capture-field input{font-size:14px;padding-block:3px}

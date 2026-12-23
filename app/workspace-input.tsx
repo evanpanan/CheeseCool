@@ -1,7 +1,6 @@
 'use client';
 
-import {VoicePanel} from './voice-panel';
-import {useLanguage,useText} from '@/app/language';
+import {useText} from '@/app/language';
 import { startTransition, useActionState, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {useRouter} from 'next/navigation';
 import {workspaceCommands,type WorkspaceCommand} from '@/lib/workspace-commands';
@@ -27,22 +26,19 @@ async function submitWithFeedback(state: WorkspaceResult, form: FormData): Promi
 
 export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: WorkspaceResult) => void;restoredQuery?:string }) {
   const tr=useText();
-  const [voice,setVoice]=useState(false);
-  const voiceLabel={'zh-CN':'与星群对话',en:'Talk to your library',ja:'ライブラリと話す'}[useLanguage()];
 
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const inFlight = useRef(false);
   const submitted = useRef('');
   const discardSearch = useRef(false);
-  const { search, clearSearch,catalog,locateBookmark,navigationUserId } = useWorkspaceActivity();
+  const { search, clearSearch,catalog,locateBookmark } = useWorkspaceActivity();
   const router=useRouter(),captureToken=useRef('');
   // Plain Enter always searches. Only explicit keyboard navigation picks an option.
   const [activeCommand,setActiveCommand]=useState(-1);
   const previousSearch = useRef(search);
   const [value, setValue] = useState('');
   useEffect(()=>{if(restoredQuery)setValue(restoredQuery);},[restoredQuery]);
-  const voiceEntry=useRef<HTMLButtonElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [focused, setFocused] = useState(false);
   const [showResult, setShowResult] = useState(false);
@@ -66,8 +62,7 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
       setExpanded(false);
     };
     const outside=(event:PointerEvent)=>{
-      // Keep the keyboard stable through pointer-up so a tap cannot miss the call button.
-      if(event.target instanceof Node && !voiceEntry.current?.contains(event.target) && !form.current?.contains(event.target))dismissCommands();
+      if(event.target instanceof Node && !form.current?.contains(event.target))dismissCommands();
     };
     document.addEventListener('pointerdown',outside,true);
     window.addEventListener('cheesecool:workspace-outside',dismissCommands);
@@ -234,13 +229,5 @@ export function WorkspaceInput({ onResult,restoredQuery }: { onResult: (result: 
       </span>
     </div>
   </form>
-  <button ref={voiceEntry} className="voice-entry" type="button" aria-label={voiceLabel} title={voiceLabel}
-    aria-haspopup="dialog" aria-expanded={voice}
-    onPointerDown={event=>{if(document.activeElement===input.current)event.preventDefault();}}
-    onClick={()=>{input.current?.blur();setFocused(false);setExpanded(false);setVoice(true);}}>
-    <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
-      <path d="M3 10v4"/><path d="M7.5 6v12"/><path d="M12 3v18"/><path d="M16.5 7v10"/><path d="M21 10v4"/>
-    </svg>
-  </button>
-  {voice&&<VoicePanel key={navigationUserId} owner={navigationUserId} onClose={saved=>{setVoice(false);if(saved)router.refresh();}} onLocate={locateBookmark}/>}</>;
+  </>;
 }

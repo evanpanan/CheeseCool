@@ -116,6 +116,27 @@ main .workspace-modes[hidden]{display:none}
 .workspace-modes.app-segmented button[aria-pressed=false]{background:transparent;color:var(--ui-muted)}
 .workspace-modes.app-segmented button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text)}
 .workspace-modes.app-segmented svg{flex:none}
+@media(min-width:651px) and (max-width:1000px){
+ main:not(:has(.panel.show)) .workspace-modes{left:50%;transform:translateX(-50%)}
+}
+.workspace-modes.app-segmented:not([hidden]){display:grid;grid-template-columns:1fr 46px 1fr;align-items:center;width:max-content;column-gap:6px}
+.workspace-modes.app-segmented button.voice-entry{
+ width:46px;height:46px;padding:0;border-radius:50%;background:var(--ui-text);color:var(--ui-bg);box-shadow:var(--ui-chrome-shadow)
+}
+.workspace-modes.app-segmented button.voice-entry:hover{color:var(--ui-bg)}
+html[data-voice-focus] :is(#material-list,.workspace-modes,#filters,.panel){visibility:hidden;pointer-events:none}
+@media(max-width:360px){
+ .workspace-modes.app-segmented button[data-presentation] svg{display:none}
+}
+.voice-entry svg{pointer-events:none}
+.voice-entry:active svg{transform:scale(.9)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ .voice-entry:hover path{transform-origin:center;animation:voice-wave .66s ease-in-out infinite alternate}
+ .voice-entry:hover path:nth-child(even){animation-delay:-.46s}
+ .voice-entry:hover path:nth-child(3){animation-delay:-.22s}
+ @keyframes voice-wave{from{transform:scaleY(.45)}to{transform:scaleY(1.05)}}
+}
+
 html[data-theme] #view-toggle{
  width:44px;height:44px;border-radius:var(--ui-action-radius);color:var(--ui-text);
  background:var(--ui-surface);box-shadow:var(--ui-action-shadow)

@@ -235,6 +235,7 @@ export const messages:Record<string,readonly [string,string]>={
  "把收藏":["Turn saves","集めた知識を"],
  "连成":["into ","ひとつの"],
  "星群":["Graph","星座"],
+ "语音通话":["Voice call","音声通話"],
  "收藏网页、视频和笔记，让 AI 自动整理。":["Save pages, videos and notes. AI connects the dots.","ウェブや動画、メモを保存すると AI が整理。"],
  "向收藏提问，用一个链接分享整片星群。":["Ask questions and share a constellation with one link.","知識に質問し、リンクひとつで星座を共有。"],
  "开始我的芝士库":["Get started","はじめる"],

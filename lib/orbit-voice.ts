@@ -7,6 +7,8 @@ window.addEventListener('message',event=>{
  voiceSources=Array.isArray(data.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'))].slice(0,18):[];
  voicePreview=!!data.preview;
  voiceArea=data.area;
+ // Keep list pagination and scroll position intact while showing cited nodes.
+ document.documentElement.toggleAttribute('data-voice-focus',Boolean(voiceArea?.call&&voiceSources.length));
  safePaint(performance.now());
 });
 function paintVoice(now){

@@ -160,7 +160,7 @@ test('call previews speech before submit, loops hands free and archives complete
   let preview='';
   w.addEventListener('cheesecool:question-preview',(e:any)=>preview=e.detail.question);
   mics[0].onresult({results:[{0:{transcript:'知识星群'},isFinal:false}]});
-  await new Promise(resolve=>setTimeout(resolve,180));
+  for(let i=0;i<25&&!preview;i++)await wait();
   assert.equal(preview,'知识星群');assert.equal(calls.length,0);
   await click('静音');mics[0].onend();assert.equal(calls.length,0);
   await click('继续说');

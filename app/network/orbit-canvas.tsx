@@ -1,5 +1,6 @@
 'use client';
 import {canvasHealthAction} from '@/lib/canvas-watchdog';
+import {VoicePanel} from '../voice-panel';
 import {GraphLoading} from './graph-loading';
 import {requestLibrary,requestLibraryItem,requestLibraryTags,type LibraryItem} from '@/lib/library-client';
 import {requestCaptureRetry} from '@/lib/capture-retry';
@@ -50,7 +51,8 @@ export function OrbitCanvas(props: Props) {
   useEffect(()=>()=>{libraryRequest.current?.abort();libraryRestoreAbort.current?.abort();},[]);
   const questionDrafts=useRef(new Map<string,string>());
   const [questionScope,setQuestionScope]=useState<QuestionScope|null>(null),[questionOpen,setQuestionOpen]=useState(false);
-  const {navigationUserId,navigationReady,composing}=useWorkspaceActivity();
+  const [voice,setVoice]=useState<{x:number;y:number}|null>(null);
+  const {navigationUserId,navigationReady,composing,locateBookmark}=useWorkspaceActivity();
   const navigation=useRef({userId:navigationUserId,ready:navigationReady});navigation.current={userId:navigationUserId,ready:navigationReady};
   // Keep restored focus until React acknowledges it; queued empty state messages must not reopen or recenter the sheet.
   const restoredNavigation=useRef(false),frameReady=useRef(false),restoringFocus=useRef<string|null>(null);
@@ -146,6 +148,16 @@ export function OrbitCanvas(props: Props) {
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
+      if(event.data?.type==='cheesecool:voice-call'){
+        const box=frame.current?.getBoundingClientRect();
+        const {x,y}=event.data;
+        if(!box||!navigation.current.userId||window.document.hidden||window.document.querySelector('dialog[open]'))return;
+        if(navigator.userActivation&&!navigator.userActivation.isActive)return;
+        if(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=box.width&&y>=0&&y<=box.height){
+          setVoice({x:box.left+x,y:box.top+y});
+        }
+        return;
+      }
       if (event.data?.type === 'cheesecool:ready') {performance.mark?.('cheesecool:frame-ready');frameReady.current=true;sentGraph.current=null;synchronize();}
       if(event.data?.type==='cheesecool:library-page'&&latest.current.libraryPaging){
         const {cursor,direction,request}=event.data;const tag=typeof event.data.tag==='string'?event.data.tag:'';if(tag.length>200)return;if(typeof cursor!=='string'||cursor.length>900||!['next','previous'].includes(direction)||!Number.isSafeInteger(request)||request<1)return;
@@ -316,7 +328,9 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady,props.resultKind,props.resultTitle,props.resultTotal,props.libraryPaging]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
-  return <>{questionScope&&<WorkspaceQuestion graphFocus key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
+  return <>{voice&&navigationUserId&&<VoicePanel key={navigationUserId} owner={navigationUserId} origin={voice}
+    onClose={saved=>{setVoice(null);if(saved)router.refresh();}} onLocate={locateBookmark}/>}
+    {questionScope&&<WorkspaceQuestion graphFocus key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>
     {recovery==='idle'&&paintedDocument!==document&&<GraphLoading/>}
