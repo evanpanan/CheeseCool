@@ -16,8 +16,9 @@ test('bounded recall and no personal identifiers in graph',()=>{
  assert.equal(memoryMatches('记忆',rows).length,6);
  assert.deepEqual(citationIds(['memory:secret','book','book'].map(bookmark_id=>({bookmark_id,title:'',quote:'',chunk_id:''}))),['book']);
 });
-const bundle=build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{VoicePanel}from'./app/voice-panel';
-const root=createRoot(document.getElementById('root'));root.render(<VoicePanel owner={window.__owner} onLocate={()=>{}} onClose={()=>root.unmount()}/>);`,resolveDir:process.cwd(),loader:'tsx'},platform:'browser',jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'}});
+const bundle=build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';import{VoicePanel}from'./app/voice-panel';
+const root=createRoot(document.getElementById('root'));const mount=()=>root.render(<VoicePanel owner={window.__owner} onLocate={()=>{}} onClose={()=>root.unmount()}/>);
+if(window.__direct)document.querySelector('#start').onclick=()=>flushSync(mount);else mount();`,resolveDir:process.cwd(),loader:'tsx'},platform:'browser',jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'}});
 const wait=()=>new Promise(resolve=>setTimeout(resolve,35));
 async function fixture(owner?:string,apple=false){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.org',runScripts:'outside-only',pretendToBeVisual:true});
@@ -412,5 +413,42 @@ test('mute cancels WebKit pending speech and hangup cancels an empty restart',as
   mics[1].onend();await click('挂断');
   await new Promise(resolve=>setTimeout(resolve,850));
   assert.equal(mics.length,2);assert.equal(calls.length,0);
+ }finally{w.close();}
+});
+
+test('Safari falls back to single phrase capture after a continuous recognizer abort and keeps it on the next turn',async()=>{
+ const {w,mics,calls,say}=await fixture('compat',true);
+ try{
+  const first=mics[0];
+  assert.equal(first.continuous,true);
+  let aborted=false;first.abort=()=>{aborted=true;};
+  first.onerror({error:'aborted'});first.onend();
+  await new Promise(resolve=>setTimeout(resolve,800));
+  assert.equal(aborted,false);
+  assert.equal(mics.length,2);
+  assert.equal(mics[1].continuous,false);
+  await say('继续查找');assert.equal(calls.length,1);
+  w.audio.onend();await wait();
+  assert.equal(mics[2].continuous,false);
+  mics[2].onerror({error:'not-allowed'});await wait();
+  assert.match(w.document.body.textContent,/麦克风权限/);
+ }finally{w.close();}
+});
+
+test('a direct WebKit call starts recognition in the click stack, without waiting for a task',async()=>{
+ const dom=new JSDOM('<button id="start"></button><div id="root"></div>',{url:'https://example.org',runScripts:'outside-only',pretendToBeVisual:true});
+ const w=dom.window as any;
+ try{
+  w.__owner='apple';w.__direct=true;
+  Object.defineProperty(w.navigator,'vendor',{value:'Apple Computer, Inc.'});
+  Object.defineProperty(w.navigator,'userActivation',{value:{isActive:true}});
+  w.HTMLCanvasElement.prototype.getContext=()=>null;
+  let starts=0;
+  w.webkitSpeechRecognition=class{start(){starts++;}abort(){}};
+  w.eval((await bundle).outputFiles[0].text);
+  assert.equal(starts,0);
+  w.document.getElementById('start').click();
+  assert.equal(starts,1);
+  await wait();assert.equal(starts,1);
  }finally{w.close();}
 });

@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
@@ -105,7 +105,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    void ask(text);
   },reason=>{
    setReceiving(false);
-   if(!retried&&!document.hidden&&(reason==='network'||reason==='busy'||reason==='aborted')){
+   if(!retried&&!document.hidden&&(reason==='network'||reason==='busy'||reason==='aborted'||reason==='unsupported-mode'||reason==='unavailable')){
     setNotice(t('正在重新连接语音…','Reconnecting…','再接続中…'));
     timer.current=setTimeout(()=>{if(!document.hidden)listen(true,true);else pause();},650);
     return;
@@ -152,13 +152,15 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   started.current=Date.now();setSeconds(0);setReply('');setReview(false);setSelected('');
   listen();
  }
- useEffect(()=>{
+ useLayoutEffect(()=>{
   window.addEventListener('cheesecool:layout-empty',emptyLayout);
   const el=dialog.current!;el.showModal?.();el.focus({preventScroll:true});
   const hide=()=>{if(document.hidden)pause();};
   document.addEventListener('visibilitychange',hide);
   let mounted=true;
-  queueMicrotask(()=>{if(mounted){if(!document.hidden)listen();else pause();}});
+  const begin=()=>{if(mounted){if(!document.hidden)listen();else pause();}};
+  if(/Apple/i.test(navigator.vendor)&&navigator.userActivation?.isActive)begin();
+  else queueMicrotask(begin);
   return ()=>{mounted=false;window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
  },[]);
  useEffect(()=>{

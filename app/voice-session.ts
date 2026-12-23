@@ -15,6 +15,7 @@ export class VoiceSession{
  voiceId='';
  allowFallback=true;
  private generation=0;
+ private singlePhrase=false;
  private recognition?:Recognition;
  private controller?:AbortController;
  private silence?:ReturnType<typeof setTimeout>;
@@ -72,11 +73,15 @@ export class VoiceSession{
   const token=this.generation;
   // WebKit can finalize a short phrase while the caller is still speaking.
   // Only calls opt in. Dictation keeps its immediate final-result behavior.
-  const continuous=!!ready&&/Apple/i.test(navigator.vendor);
+  const continuous=!!ready&&!this.singlePhrase&&/Apple/i.test(navigator.vendor);
   let transcript='',speaking=false,final=false;
   const started=performance.now();
   const finish=(text:string,reason='no-speech')=>{
    if(token!==this.generation)return;
+   if(continuous&&!text&&['early-end','aborted','busy','unavailable','unsupported-mode'].includes(reason)){
+    // Keep the simpler recognizer for the remainder of this call.
+    this.singlePhrase=true;
+   }
    this.cancel();
    if(text)done(text);else fail(reason);
   };
@@ -121,7 +126,12 @@ export class VoiceSession{
     preview(text);
     settle();
    };
-   mic.onerror=error;
+   mic.onerror=event=>{
+    if(token!==this.generation)return;
+    // Web Speech errors are terminal. Aborting here can interrupt the next capture.
+    this.recognition=undefined;
+    error(event);
+   };
    mic.onend=()=>{
     if(token!==this.generation)return;
     // A naturally ended recognizer must not be aborted a second time.
@@ -130,9 +140,10 @@ export class VoiceSession{
    };
    mic.start();
   }catch(e){
+   this.recognition=undefined;
    const name=e instanceof Error?e.name:'';
    error({error:name==='NotAllowedError'||name==='SecurityError'?'not-allowed':
-    name==='InvalidStateError'?'busy':name==='NetworkError'?'network':
+    name==='NotSupportedError'?'unsupported-mode':name==='InvalidStateError'?'busy':name==='NetworkError'?'network':
     name==='NotFoundError'||name==='NotReadableError'?'audio-capture':'unavailable'});
   }
  }
@@ -222,6 +233,13 @@ export function speechIssue(reason:string|undefined,t:(zh:string,en:string,ja:st
    return t('语音识别连接中断，请检查网络后重试。','Speech connection lost. Check your network and retry.','音声認識が切断されました。通信を確認してください。');
   case 'language-not-supported':
    return t('浏览器不支持当前识别语言，请切换语言或转为文字。','Choose a supported language or use text.','対応する言語に変更するか文字を使ってください。');
+  case 'aborted':
+  case 'early-end':
+  case 'unavailable':
+  case 'unsupported-mode':
+  case 'busy':
+   if(/Apple/i.test(navigator.vendor))return t('Safari 未能保持语音识别。请检查系统的 Siri 和听写是否可用，或转文字使用键盘听写。','Safari could not keep listening. Check Siri and Dictation, or use keyboard dictation in Text.','Siri と音声入力を確認するか、文字入力でキーボードの音声入力を使ってください。')+' ('+reason+')';
+   return t('语音识别未能持续，请重试或转文字。','Speech recognition stopped. Retry or use text.','認識が停止しました。もう一度お試しください。')+' ('+reason+')';
   case 'no-speech':
    return t('没有听清，请再说一次。','No speech detected. Please try again.','もう一度話してください。');
   default:
