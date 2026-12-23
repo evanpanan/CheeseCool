@@ -46,7 +46,8 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const dialog=useRef<HTMLDialogElement>(null),caption=useRef<HTMLDivElement>(null);
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
- const idleCount=useRef(0);
+ const [receiving,setReceiving]=useState(false);
+ const listenSince=useRef(0),emptyEnds=useRef(0);
  const active=records.find(x=>x.id===selected);
  const historyLabel=t('通话记录','Call history','通話履歴');
  const keyboard=t('转文字','Text','文字入力');
@@ -80,11 +81,11 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   focus([]);
   setReply(t('当前没有可排列的芝士','No nodes in this view','表示できるノードがありません'));
  }
- function listen(retried=false){
-  cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
+ function listen(retried=false,continuing=false){
+  if(!continuing){listenSince.current=performance.now();emptyEnds.current=0;}
+  cancel();setReceiving(false);setPhase('listening');setLine('');setNotice('');setHeard('');
   session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
    clearTimeout(sequence.current);
-   idleCount.current=0;
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
    const layouts=voiceLayouts(text);
    if(layouts.length){
@@ -103,17 +104,25 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
    void ask(text);
   },reason=>{
+   setReceiving(false);
    if(!retried&&!document.hidden&&(reason==='network'||reason==='busy'||reason==='aborted')){
     setNotice(t('正在重新连接语音…','Reconnecting…','再接続中…'));
-    timer.current=setTimeout(()=>{if(!document.hidden)listen(true);else pause();},650);
+    timer.current=setTimeout(()=>{if(!document.hidden)listen(true,true);else pause();},650);
     return;
    }
-   if(reason==='no-speech'&&++idleCount.current<4){
-    timer.current=setTimeout(listen,400);return;
+   // Use wall time for silence. A burst of empty end events isn't user inactivity.
+   if((reason==='no-speech'||reason==='early-end')&&!document.hidden){
+    const elapsed=performance.now()-listenSince.current;
+    const count=++emptyEnds.current;
+    if(elapsed<30000&&count<=8){
+     const delay=reason==='early-end'?Math.min(1600,250*count):400;
+     timer.current=setTimeout(()=>{if(!document.hidden)listen(retried,true);else pause();},delay);
+     return;
+    }
    }
    pause();
    setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ'):speechIssue(reason,t));
-  });
+  },()=>setReceiving(true));
  }
  async function ask(question:string){
   const signal=session.request();
@@ -141,7 +150,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function start(){
   started.current=Date.now();setSeconds(0);setReply('');setReview(false);setSelected('');
-  idleCount.current=0;listen();
+  listen();
  }
  useEffect(()=>{
   window.addEventListener('cheesecool:layout-empty',emptyLayout);
@@ -192,12 +201,12 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
     {picking?<VoicePicker lang={lang} selected={session.voiceId} t={t} close={closePicker}/>:<>
-    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{status[phase]}</strong><time>{clock}</time>
+    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{phase==='listening'&&!receiving?t('正在连接麦克风','Connecting microphone','マイクに接続中'):status[phase]}</strong><time>{clock}</time>
      <button className="call-tone" onClick={()=>{resumeAfterPicker.current=!paused;pause();setPicking(true);}}>{t('音色','Voice','声')}</button></div>
     <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('问问你的收藏，或说「把星群变成银河系」','Ask about your library or say “Turn the stars into a galaxy”','コレクションについて質問するか「星群を銀河にして」と話してください')}</div>
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
-     <button onClick={()=>{if(paused||interrupt){idleCount.current=0;listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
+     <button onClick={()=>{if(paused||interrupt){listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
      <button className="call-end" onClick={()=>end()}><Glyph name="end"/>{t('挂断','End','終了')}</button>
      <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
     </div>

@@ -19,9 +19,10 @@ test('bounded recall and no personal identifiers in graph',()=>{
 const bundle=build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import{VoicePanel}from'./app/voice-panel';
 const root=createRoot(document.getElementById('root'));root.render(<VoicePanel owner={window.__owner} onLocate={()=>{}} onClose={()=>root.unmount()}/>);`,resolveDir:process.cwd(),loader:'tsx'},platform:'browser',jsx:'automatic',bundle:true,write:false,define:{'process.env.NODE_ENV':'"production"'}});
 const wait=()=>new Promise(resolve=>setTimeout(resolve,35));
-async function fixture(owner?:string){
+async function fixture(owner?:string,apple=false){
  const dom=new JSDOM('<div id="root"></div>',{url:'https://example.org',runScripts:'outside-only',pretendToBeVisual:true});
  const w=dom.window as any;
+ if(apple)Object.defineProperty(w.navigator,'vendor',{value:'Apple Computer, Inc.'});
  w.__owner=owner;w.HTMLCanvasElement.prototype.getContext=()=>null;
  const calls:any[]=[],mics:any[]=[],focus:string[][]=[];
  w.addEventListener('cheesecool:voice-focus',(e:any)=>focus.push(e.detail));
@@ -361,5 +362,55 @@ test('recognition service restrictions and input device errors do not retry',asy
   mics[2].onerror({error:'aborted'});await click('静音');
   await new Promise(resolve=>setTimeout(resolve,800));
   assert.equal(mics.length,3);
+ }finally{w.close();}
+});
+
+test('WebKit call waits for a follow-up phrase, shows mic readiness and submits the whole question once',async()=>{
+ const {w,mics,calls}=await fixture('webkit',true);
+ try{
+  const mic=mics[0];
+  assert.equal(mic.continuous,true);
+  assert.match(w.document.body.textContent,/正在连接麦克风/);
+  mic.onaudiostart();await wait();
+  assert.match(w.document.body.textContent,/正在听/);
+  const first={0:{transcript:'帮我找'},isFinal:true};
+  mic.onspeechstart();mic.onresult({results:[first]});
+  assert.equal(calls.length,0);
+  await new Promise(resolve=>setTimeout(resolve,850));
+  assert.equal(calls.length,0);
+  mic.onresult({results:[first,{0:{transcript:'上周的收藏'},isFinal:true}]});
+  mic.onspeechend();
+  await new Promise(resolve=>setTimeout(resolve,900));
+  mic.onend();
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][1].question,'帮我找上周的收藏');
+ }finally{w.close();}
+});
+
+test('four quick empty ends recover without aborting a finished recognizer or losing a new question',async()=>{
+ const {w,mics,calls,say}=await fixture('early',true);
+ try{
+  const original=w.setTimeout.bind(w);
+  w.setTimeout=(fn:()=>void,delay:number)=>original(fn,delay%250===0?10:delay);
+  let aborts=0;
+  for(let i=0;i<4;i++){
+   mics[i].abort=()=>aborts++;
+   mics[i].onend();await wait();
+  }
+  assert.equal(aborts,0);assert.equal(mics.length,5);
+  mics[0].onerror({error:'aborted'});
+  await say('找一下芝士');
+  assert.equal(calls.length,1);
+ }finally{w.close();}
+});
+
+test('mute cancels WebKit pending speech and hangup cancels an empty restart',async()=>{
+ const {w,mics,calls,click}=await fixture('webkit-stop',true);
+ try{
+  mics[0].onresult({results:[{0:{transcript:'不要发送'},isFinal:true}]});
+  await click('静音');await click('继续说');
+  mics[1].onend();await click('挂断');
+  await new Promise(resolve=>setTimeout(resolve,850));
+  assert.equal(mics.length,2);assert.equal(calls.length,0);
  }finally{w.close();}
 });

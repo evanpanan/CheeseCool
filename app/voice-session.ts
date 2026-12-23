@@ -2,6 +2,7 @@ import {preferredVoice,deviceSpeech} from '@/lib/voice-speech';
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
+ onaudiostart?:()=>void;onspeechstart?:()=>void;onspeechend?:()=>void;
  onend:()=>void;onerror:(event?:{error?:string})=>void;
 };
 export function recognizer(){
@@ -63,38 +64,70 @@ export class VoiceSession{
   }else if(this.playing)window.speechSynthesis?.cancel();
   this.playing=false;
  }
- listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void){
+ listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void,ready?:()=>void){
   this.cancel();
   window.speechSynthesis?.getVoices?.();
   const Type=recognizer();
   if(!Type)return fail();
   const token=this.generation;
-  let transcript='';
+  // WebKit can finalize a short phrase while the caller is still speaking.
+  // Only calls opt in. Dictation keeps its immediate final-result behavior.
+  const continuous=!!ready&&/Apple/i.test(navigator.vendor);
+  let transcript='',speaking=false,final=false;
+  const started=performance.now();
   const finish=(text:string,reason='no-speech')=>{
    if(token!==this.generation)return;
    this.cancel();
    if(text)done(text);else fail(reason);
   };
-  const error=(event?:{error?:string})=>finish('',event?.error||'unavailable');
+  const error=(event?:{error?:string})=>{
+   if(token!==this.generation)return;
+   const reason=event?.error||'unavailable';
+   if(reason==='no-speech'&&final&&transcript){finish(transcript);return;}
+   finish('',reason);
+  };
+  const settle=()=>{
+   clearTimeout(this.silence);
+   if(!transcript)return;
+   // While the engine reports speech, allow for slow interim updates.
+   // A watchdog still handles engines that omit speechend.
+   const delay=speaking?(final?1800:6000):(final?750:1800);
+   this.silence=setTimeout(()=>finish(transcript),delay);
+  };
   try{
    const mic=this.recognition=new Type();
    mic.lang=lang;
    mic.interimResults=true;
-   mic.continuous=false;
+   mic.continuous=continuous;
+   mic.onaudiostart=()=>{if(token===this.generation)ready?.();};
+   mic.onspeechstart=()=>{
+    if(token!==this.generation)return;
+    ready?.();speaking=true;final=false;settle();
+   };
+   mic.onspeechend=()=>{
+    if(token!==this.generation)return;
+    speaking=false;settle();
+   };
    mic.onresult=e=>{
     if(token!==this.generation)return;
     const parts=Array.from(e.results);
     const text=parts.map(x=>x[0].transcript).join('').trim();
-    if(text&&parts.every(x=>x.isFinal)){finish(text);return;}
-    if(text===transcript)return;
-    transcript=text;
+    if(!text)return;
+    ready?.();
+    const complete=parts.every(x=>x.isFinal);
+    if(complete&&!continuous){finish(text);return;}
+    if(text===transcript&&final===complete)return;
+    transcript=text;final=complete;
     preview(text);
-    clearTimeout(this.silence);
-    // Some mobile engines deliver interim results but delay both final and end.
-    if(text)this.silence=setTimeout(()=>finish(text),1800);
+    settle();
    };
    mic.onerror=error;
-   mic.onend=()=>finish(transcript);
+   mic.onend=()=>{
+    if(token!==this.generation)return;
+    // A naturally ended recognizer must not be aborted a second time.
+    this.recognition=undefined;
+    finish(transcript,!transcript&&performance.now()-started<1500?'early-end':'no-speech');
+   };
    mic.start();
   }catch(e){
    const name=e instanceof Error?e.name:'';
