@@ -1,5 +1,5 @@
 /* The call target stays outside the animated search form. */
-.capture-page .workspace-composer{display:grid;grid-template-rows:60px;grid-template-columns:minmax(0,1fr) 46px;column-gap:10px;align-items:center}
+.capture-page .workspace-composer{display:grid;grid-template-rows:60px;grid-template-columns:46px minmax(0,1fr) 46px;column-gap:10px;align-items:center}
 .workspace-composer .workspace-restore-status{grid-column:1/-1}
 .workspace-composer .voice-entry{
  display:grid;place-items:center;width:46px;height:46px;border-radius:50%;padding:0;
