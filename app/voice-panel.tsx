@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {VoiceCall} from './voice-call';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
-import {deviceVoiceSession,recognizer} from './voice-session';
+import {deviceVoiceSession,recognizer,speechIssue} from './voice-session';
 import {citationIds,spokenIntent,type Memory,type MemoryKind,type VoiceTurn} from '@/lib/voice-context';
 
 function focusSources(detail:string[]){
@@ -74,7 +74,7 @@ function VoiceEditor({owner,onClose,onLocate,initial}:VoiceProps&{initial:string
    if(intent.kind==='ask'&&intent.text.length<=240)void ask(intent.text,history,true);
    else if(mode==='ask'&&intent.kind!=='manage')begin(intent.kind,intent.text);
    else {setDraft(text);setPhase('idle');if(mode==='note'&&!title)setTitle(Array.from(text).slice(0,36).join(''));}
-  },()=>{setPhase('idle');setNotice(t('未识别到语音，请检查麦克风权限或输入文字。','Check microphone access or type instead.','マイクの許可を確認するか、入力してください。'));});
+  },reason=>{setPhase('idle');setNotice(speechIssue(reason,t));});
  }
  async function ask(question:string,history:VoiceTurn[],spoken=false){
   const signal=session.request();

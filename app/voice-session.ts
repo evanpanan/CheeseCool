@@ -96,7 +96,12 @@ export class VoiceSession{
    mic.onerror=error;
    mic.onend=()=>finish(transcript);
    mic.start();
-  }catch{error();}
+  }catch(e){
+   const name=e instanceof Error?e.name:'';
+   error({error:name==='NotAllowedError'||name==='SecurityError'?'not-allowed':
+    name==='InvalidStateError'?'busy':name==='NetworkError'?'network':
+    name==='NotFoundError'||name==='NotReadableError'?'audio-capture':'unavailable'});
+  }
  }
  request(){
   this.cancel();
@@ -171,3 +176,22 @@ export function deviceVoiceSession(owner:string|undefined,lang:string){
  return session;
 }
 export function voiceKey(owner:string,lang:string){return 'cheesecool:voice:'+owner+':'+lang;}
+
+export function speechIssue(reason:string|undefined,t:(zh:string,en:string,ja:string)=>string){
+ switch(reason){
+  case 'not-allowed':
+   return t('请在网站设置中允许麦克风权限，再点麦克风重试。已允许时，请检查系统语音识别权限。','Allow microphone access in site settings. If already allowed, check system speech recognition.','サイトのマイク権限と端末の音声認識の許可を確認してください。');
+  case 'service-not-allowed':
+   return t('浏览器未允许语音识别。请检查系统语音识别设置，或转为文字。','Speech recognition is blocked. Check system speech settings or use text.','音声認識が制限されています。設定を確認するか文字を使ってください。');
+  case 'audio-capture':
+   return t('无法使用麦克风，请检查输入设备和系统权限。','Check the microphone input and system access.','マイクの入力とシステム設定を確認してください。');
+  case 'network':
+   return t('语音识别连接中断，请检查网络后重试。','Speech connection lost. Check your network and retry.','音声認識が切断されました。通信を確認してください。');
+  case 'language-not-supported':
+   return t('浏览器不支持当前识别语言，请切换语言或转为文字。','Choose a supported language or use text.','対応する言語に変更するか文字を使ってください。');
+  case 'no-speech':
+   return t('没有听清，请再说一次。','No speech detected. Please try again.','もう一度話してください。');
+  default:
+   return t('语音识别已中断，请重试或转为文字。','Speech interrupted. Retry or switch to text.','音声認識が中断されました。再試行するか文字を使ってください。');
+ }
+}

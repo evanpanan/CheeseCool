@@ -334,3 +334,32 @@ test('audition pauses listening, persists the choice, restores mute and ignores 
   await click('音色');await click('返回');assert.equal(mics.length,paused);
  }finally{w.close();}
 });
+
+test('network loss retries only once and does not report a permission issue',async()=>{
+ const {w,mics,calls}=await fixture('network');
+ try{
+  mics[0].onerror({error:'network'});
+  await new Promise(resolve=>setTimeout(resolve,800));
+  assert.equal(mics.length,2);
+  mics[1].onerror({error:'network'});
+  await new Promise(resolve=>setTimeout(resolve,800));
+  assert.equal(mics.length,2);
+  assert.match(w.document.body.textContent,/检查网络/);
+  assert.doesNotMatch(w.document.body.textContent,/麦克风权限/);
+  assert.equal(calls.length,0);
+ }finally{w.close();}
+});
+test('recognition service restrictions and input device errors do not retry',async()=>{
+ const {w,mics,click}=await fixture('blocked');
+ try{
+  mics[0].onerror({error:'service-not-allowed'});await wait();
+  assert.match(w.document.body.textContent,/未允许语音识别/);
+  await click('继续说');
+  mics[1].onerror({error:'audio-capture'});await wait();
+  assert.match(w.document.body.textContent,/输入设备/);
+  await click('继续说');
+  mics[2].onerror({error:'aborted'});await click('静音');
+  await new Promise(resolve=>setTimeout(resolve,800));
+  assert.equal(mics.length,3);
+ }finally{w.close();}
+});

@@ -5,7 +5,7 @@ import {useLanguage} from './language';
 import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
 import {readVoiceResponse} from './voice-response';
 import {VoicePicker} from './voice-picker';
-import {deviceVoiceSession,voiceKey,recognizer} from './voice-session';
+import {deviceVoiceSession,voiceKey,recognizer,speechIssue} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
 import {readCalls,storeCalls} from '@/lib/call-records';
@@ -80,7 +80,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   focus([]);
   setReply(t('当前没有可排列的芝士','No nodes in this view','表示できるノードがありません'));
  }
- function listen(){
+ function listen(retried=false){
   cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
   session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
    clearTimeout(sequence.current);
@@ -103,11 +103,16 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
    void ask(text);
   },reason=>{
+   if(!retried&&!document.hidden&&(reason==='network'||reason==='busy'||reason==='aborted')){
+    setNotice(t('正在重新连接语音…','Reconnecting…','再接続中…'));
+    timer.current=setTimeout(()=>{if(!document.hidden)listen(true);else pause();},650);
+    return;
+   }
    if(reason==='no-speech'&&++idleCount.current<4){
     timer.current=setTimeout(listen,400);return;
    }
    pause();
-   setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ'):t('请检查麦克风权限，或转为文字','Check microphone access or switch to text','マイクを確認するか、文字入力に切り替えてください'));
+   setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ'):speechIssue(reason,t));
   });
  }
  async function ask(question:string){
@@ -143,8 +148,9 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   const el=dialog.current!;el.showModal?.();el.focus({preventScroll:true});
   const hide=()=>{if(document.hidden)pause();};
   document.addEventListener('visibilitychange',hide);
-  timer.current=setTimeout(()=>{if(!document.hidden)listen();else pause();},0);
-  return ()=>{window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
+  let mounted=true;
+  queueMicrotask(()=>{if(mounted){if(!document.hidden)listen();else pause();}});
+  return ()=>{mounted=false;window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
  },[]);
  useEffect(()=>{
   if(review)return;
