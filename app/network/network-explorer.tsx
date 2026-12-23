@@ -43,8 +43,8 @@ export function NetworkExplorer({ bookmarks, edges, fullLibrary=false }: {
   const focusedExtra=focusTarget?.bookmark&&!bookmarks.some(n=>n.id===focusTarget.id)&&!search?.bookmarks.some(n=>n.id===focusTarget.id)?focusTarget.bookmark:undefined;
   const allBookmarks = useMemo(() => [...new Map([...bookmarks, ...(search?.bookmarks ?? []),...(focusedExtra?[focusedExtra]:[]),...(libraryExtra?[libraryExtra]:[])]
     .map(item => [item.id, renamed[item.id]?{...item,...renamed[item.id]}:item])).values()], [bookmarks, search,focusedExtra,renamed,libraryExtra]);
-  const allEdges = useMemo(() => [...new Map([...edges, ...(search?.edges ?? [])]
-    .map(item => [[item.source_id, item.target_id].sort().join(':'), item])).values()], [edges, search]);
+  // buildNetwork resolves duplicate pairs by evidence priority, independent of search order.
+  const allEdges = useMemo(() => [...edges,...(search?.edges??[])], [edges,search]);
   const graph = useWorkspaceGraph(allBookmarks,allEdges);
   const previousCanvas=useRef<React.ReactElement|null>(null);
 

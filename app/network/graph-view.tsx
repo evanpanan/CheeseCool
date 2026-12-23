@@ -1,3 +1,4 @@
+import {symbolIndex,mentionEdges} from '@/lib/graph-evidence';
 import {Suspense} from 'react';
 import {after} from 'next/server';
 import {runSourceTasks} from '@/lib/source-lifecycle';
@@ -23,7 +24,9 @@ export async function GraphView({ db, userId }: {
   const batches = Array.from({ length: Math.ceil(bookmarks.length / edgeBatchSize) }, (_, index) => {
     return bookmarks.slice(index * edgeBatchSize, (index + 1) * edgeBatchSize).map(item => item.id);
   });
-  const results = await Promise.all(batches.map(async ids => {
+  const symbols=symbolIndex(bookmarks);
+  const matches=symbols.size?db.rpc('graph_body_mentions',{symbols:[...symbols.keys()]}):{data:[],error:null};
+  const [mentions,results] = await Promise.all([matches,Promise.all(batches.map(async ids => {
     const edges: NetworkEdge[] = [];
     for (let offset = 0; ; offset += edgePageSize) {
       const { data, error } = await db.from('bookmark_edges')
@@ -33,8 +36,8 @@ export async function GraphView({ db, userId }: {
       edges.push(...((data ?? []) as NetworkEdge[]));
       if (!data || data.length < edgePageSize) return { edges, error: null };
     }
-  }));
-  const edges = results.flatMap(result => result.edges);
+  }))]);
+  const edges = [...results.flatMap(result => result.edges),...mentionEdges(symbols,mentions.data??[])];
   const finished=performance.now();if(finished-started>750)console.info('workspace-graph-slow',{metadataMs:Math.round(metadataAt-started),edgesMs:Math.round(finished-metadataAt),nodes:bookmarks.length,edges:edges.length});
   const refreshUntil = Math.max(0, ...bookmarks.filter(item => item.status === 'saved' || item.status === 'extracted')
     .map(item => Math.max(Date.parse(item.created_at), item.processing_attempted_at ? Date.parse(item.processing_attempted_at) : 0) + 65_000));
@@ -43,7 +46,7 @@ export async function GraphView({ db, userId }: {
     <Suspense fallback={null}><GraphMaintenance db={db} userId={userId}/></Suspense>
     {error ? <p className="error" role="alert">暂时无法读取收藏，请刷新后重试。</p> :
       <>
-        {results.some(result => result.error) && <p className="error" role="alert">部分关联暂时无法加载。</p>}
+        {(mentions.error||results.some(result => result.error)) && <p className="error" role="alert">部分关联暂时无法加载。</p>}
         {(data?.length ?? 0) > graphLimit && <p className="network-note">当前显示最近 {graphLimit} 条收藏及它们之间的关联。</p>}
         {(refreshUntil > Date.now()) && <RefreshCollection until={refreshUntil}/>}
         <NetworkExplorer fullLibrary bookmarks={bookmarks} edges={edges}/>

@@ -1,3 +1,4 @@
+import {titleSymbol} from './graph-evidence';
 import {chunkContent,normalizeTags,retrievalQuery} from './knowledge-content';
 export type RelationSource={id:string;title:string;content:string;source_hash:string;tags:string[]};
 export type RelationEvidence={source_id:string;source_hash:string;quote:string};
@@ -6,7 +7,17 @@ export function sharedTopics(a:RelationSource,b:RelationSource){
  const other=new Set(normalizeTags(b.tags).map(t=>t.toLowerCase()));
  return normalizeTags(a.tags).filter(t=>other.has(t.toLowerCase()));
 }
+export function bodyMention(source:RelationSource,other:RelationSource){
+ const symbol=titleSymbol(other.title);
+ if(!symbol)return;
+ const match=new RegExp('(?:^|[^a-z0-9])('+symbol+')(?=$|[^a-z0-9])','i').exec(source.content);
+ if(!match)return;
+ const offset=match.index+match[0].length-symbol.length;
+ return {symbol,source_id:source.id,quote:source.content.slice(Math.max(0,offset-72),offset+symbol.length+92)};
+}
 export function relationExcerpts(source:RelationSource,other:RelationSource){
+ const hit=bodyMention(source,other);
+ if(hit)return [hit.quote];
  const terms=retrievalQuery([...sharedTopics(source,other),other.title,...other.tags].join(' ')).split(' ').filter(Boolean);
  return chunkContent(source.content,1800,180).map((text,ordinal)=>({text,ordinal,score:terms.filter(t=>text.toLowerCase().includes(t)).length}))
  .sort((a,b)=>b.score-a.score||a.ordinal-b.ordinal).slice(0,2).sort((a,b)=>a.ordinal-b.ordinal).map(p=>p.text);

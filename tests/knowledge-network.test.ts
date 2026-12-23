@@ -50,3 +50,35 @@ test('adapts clusters to portrait without changing collections or their relation
   assert.deepEqual(portrait.links, landscape.links);
   assert.ok(portrait.nodes.every(node => node.x >= 0 && node.x <= portrait.width && node.y >= 0 && node.y <= portrait.height));
 });
+
+import {symbolIndex,mentionEdges} from '../lib/graph-evidence';
+import {bodyMention} from '../lib/knowledge-relations';
+import {neighborhoodScope} from '../lib/share-neighborhood';
+
+test('explicit body mentions bridge categories without connecting every AI bookmark',()=>{
+ const root={...bookmark('root',['人工智能','投资']),title:'Home XMAX - Invest in the Future of Humanity'};
+ const top={...bookmark('top',['股票']),title:'Short TOP Financial ($TOP)'};
+ const rows=[root,top,...Array.from({length:8},(_,i)=>bookmark('ai'+i,['人工智能']))];
+ const persisted=rows.slice(2,5).map(n=>({source_id:'root',target_id:n.id,score:.43,kind:'tag' as const}));
+ const hits=mentionEdges(symbolIndex(rows),[{id:'root',symbol:'XMAX'},{id:'top',symbol:'XMAX'}]);
+ const graph=buildNetwork(rows,[...persisted,...hits]);
+ assert.equal(graph.links.length,1);
+ assert.equal(graph.links[0].mention,'XMAX');
+ assert.deepEqual(graph.nodes.find(n=>n.id==='root')?.connections.map(n=>n.id),['top']);
+ const scope=neighborhoodScope(graph,'root');
+ assert.deepEqual(scope?.kind==='neighborhood'&&scope.ids,['root','top']);
+ assert.equal(graph.groups.find(g=>g.label==='人工智能')?.size,9);
+ assert.equal(buildNetwork(rows,persisted,false,false).links.length,3);
+});
+test('symbol boundaries, ambiguity, evidence and manual precedence',()=>{
+ const a={...bookmark('a',[]),title:'ABCD',content:'',source_hash:'a'};
+ const b={...bookmark('b',[]),content:'非目标 XABCD ABCD2',source_hash:'b'};
+ assert.equal(bodyMention(b,a),undefined);
+ b.content='资料'.repeat(2400)+'中文提到 $abcd，代码。';
+ assert.match(bodyMention(b,a)!.quote,/\$abcd/);
+ assert.equal(symbolIndex([a,{...a,id:'another'}]).size,0);
+ const hit=mentionEdges(symbolIndex([a,b]),[{id:'b',symbol:'ABCD'}]);
+ const manual={source_id:'a',target_id:'b',kind:'manual' as const,score:1};
+ assert.deepEqual(buildNetwork([a,b],[manual,...hit]).links,[manual]);
+ assert.deepEqual(buildNetwork([a,b],[...hit,manual]).links,[manual]);
+});
