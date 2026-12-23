@@ -45,3 +45,24 @@ export function voiceLayouts(text:string):VoiceLayout[]{
  const shapes=parts.map(voiceLayout);
  return shapes.every((s):s is VoiceLayout=>!!s)?shapes:[];
 }
+
+// Resolve explicit references against this call only. An empty selection must never mean all.
+function topicKey(text:string){
+ return text.normalize('NFKC').toLowerCase().replace(/[\s，,。?!？！]/gu,'')
+  .replace(/^(?:请)?(?:帮我)?(?:找出|找一下|搜索|查找|找)?(?:跟|和|与|关于)?/u,'')
+  .replace(/(?:相关|有关)的?(?:资料|芝士|节点|收藏)?$/u,'');
+}
+export function layoutCommand(text:string,previous?:{question:string;ids:string[]}){
+ const raw=text.normalize('NFKC').trim();
+ const reference=raw.match(/^(?:请)?(?:帮我)?(?:把|将|让)(它们|他们|这些|这几条|刚才的|刚才找到的|上面这些)(?:节点|资料|芝士|结果)?[,\s]*(.+)$/u);
+ const scoped=raw.match(/^(?:请)?(?:帮我)?(?:把|将|让)(.{1,80}?(?:相关|有关)的?)(?:节点|资料|芝士|收藏)?[,\s]*(.+)$/u);
+ const layouts=voiceLayouts(reference?.[2]??scoped?.[2]??raw);
+ if(reference)return {layouts,reference:true,ids:previous?.ids??[]};
+ if(scoped){
+  const topic=topicKey(scoped[1]);
+  if(!topic)return {layouts,ids:[]};
+  if(previous?.ids.length&&topicKey(previous.question)===topic)return {layouts,ids:previous.ids};
+  return {layouts,topic};
+ }
+ return {layouts};
+}

@@ -4,7 +4,8 @@ import {siteAiConfig} from '@/lib/site-ai';
 import {advancedRetrieve} from '@/lib/advanced-retrieval';
 import {answerFromEvidence} from '@/lib/ai';
 import {language} from '@/lib/language';
-import {conversationTopic,memoryMatches} from '@/lib/voice-context';
+import {bookmarkDisplayTitle,detailTitle} from '@/lib/display-title';
+import {conversationTopic,memoryMatches,latestBookmarkQuestion} from '@/lib/voice-context';
 
 export const maxDuration=120;
 // Ephemeral personal session. No conversation append, snapshot export or MCP access.
@@ -21,6 +22,19 @@ export async function POST(request:Request){
   const quota=await db.rpc('consume_knowledge_quota',{action_key:'answer'});
   if(quota.error)throw quota.error;
   if(!quota.data)throw new ApiError(429,'问答次数已达上限');
+  // Collection order is metadata, independent of indexing, relevance and prior topics.
+  if(latestBookmarkQuestion(question,history)){
+   const {data:row,error}=await db.from('bookmarks')
+    .select('id,title,title_edited_at,created_at,record_type,platform,tags,attributes,source_hash,original_url,final_url')
+    .eq('user_id',user.id).is('deleted_at',null).neq('record_type','note').neq('record_type','knowledge_note')
+    .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(1).maybeSingle();
+   if(error)throw error;
+   const title=row?detailTitle({...row,display_title:bookmarkDisplayTitle(row)}):'';
+   const answer=row?(locale==='en'?'Your latest bookmark is “'+title+'”.':locale==='ja'?'最後に保存したのは「'+title+'」です。':'你最近收藏的是《'+title+'》。')+'〔1〕'
+    :locale==='en'?'Your library is empty.':locale==='ja'?'まだ保存した資料はありません。':'你还没有收藏。';
+   const citations=row?[{bookmark_id:row.id,chunk_id:'created:'+row.id,title,quote:row.created_at}]:[];
+   return Response.json({answer,citations},{headers:{'Cache-Control':'private, no-store'}});
+  }
   const config=await siteAiConfig();
   if(!config.chat)throw new ApiError(503,'请先配置模型服务');
   const topic=conversationTopic(question,history);

@@ -1,11 +1,12 @@
 // Project existing nodes in screen space only. No changes to simulation coordinates or links.
 export const orbitArrangement=String.raw`
 var arrangement=null;
-function arrangeVoice(shape){
+function arrangeVoice(shape,ids){
  if(!['vertical','wave','heart','line','galaxy','circle','grid'].includes(shape)){arrangement=null;return;}
- if(arrangement?.shape===shape)return;
+ const scope=Array.isArray(ids)&&ids.length?new Set(ids):null;
  const previous=arrangement?.positions;
- const items=nodes.filter(n=>visible(n)&&!galaxyHidden(n)&&inTopic(n)&&(searchIds===null||searchIds.has(n.id)));
+ const items=nodes.filter(n=>(!scope||scope.has(n.id))&&visible(n)&&!galaxyHidden(n)&&inTopic(n)&&(searchIds===null||searchIds.has(n.id)));
+ if(arrangement?.shape===shape&&arrangement.items.length===items.length&&items.every((n,i)=>n===arrangement.items[i]))return;
  const from=items.map(n=>previous?.get(n.id)||screen(n));
  arrangement={shape,items,from,positions:new Map(),start:performance.now()};
 }

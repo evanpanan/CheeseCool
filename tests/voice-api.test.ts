@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 
-async function setup(path:string){
+async function setup(path:string,latest:object|null=null){
  const calls:string[][]=[];
  const data=[{id:'00000000-0000-0000-0000-000000000001',kind:'thought',content:'饮食记录',updated_at:'2026-12-01'}];
  const db={
@@ -11,6 +11,18 @@ async function setup(path:string){
   rpc:async(key:string)=>({data:key==='consume_knowledge_quota'}),
   from:(table:string)=>{
    calls.push([table]);
+   if(table==='bookmarks'){
+    const query={
+     select:()=>query,
+     eq:(k:string,v:string)=>{calls.push([k,v]);return query;},
+     is:(k:string,v:null)=>{calls.push([k,String(v)]);return query;},
+     neq:(k:string,v:string)=>{calls.push([k,'not',v]);return query;},
+     order:(k:string,o:{ascending:boolean})=>{calls.push([k,String(o.ascending)]);return query;},
+     limit:(n:number)=>{calls.push(['limit',String(n)]);return query;},
+     maybeSingle:()=>({data:latest,error:null})
+    };
+    return query;
+   }
    const q={select:()=>q,order:()=>({data}),delete:()=>q,eq:(k:string,v:string)=>{calls.push([k,v]);return q;},maybeSingle:()=>({data:null})};
    return q;
   }
@@ -66,4 +78,26 @@ test('speech is opt-in, OpenAI only, drops citations and degrades to device play
  assert.equal(JSON.parse(String(request.mock.calls[0].arguments[1]?.body)).input,'回答');
  request.mock.mockImplementation(async()=>{throw new Error('offline');});
  assert.equal(await speak(),undefined);
+});
+
+test('latest bookmark uses owner creation order even after a topic switch and for a short follow-up',async()=>{
+ const row={id:'newest',title:'我的自定义标题',title_edited_at:'2026-12-23',created_at:'2026-12-22T12:00:00Z',tags:[]};
+ const {post,calls}=await setup('app/api/voice/route.ts',row);
+ const history=[{question:'找出跟马斯克相关的',answer:'两条资料'}];
+ for(const question of ['我最近收藏的一条是哪一个？','一条收藏是哪个']){
+  const result=await post({question,history,user_id:'other'});
+  assert.match(result.headers.get('cache-control')!,/no-store/);
+  const body=await result.json();
+  assert.match(body.answer,/我的自定义标题/);
+  assert.equal(body.citations[0].bookmark_id,row.id);
+  assert.equal(body.citations[0].quote,row.created_at);
+  assert.deepEqual(calls.splice(0),[['bookmarks'],['user_id','owner'],['deleted_at','null'],['record_type','not','note'],['record_type','not','knowledge_note'],['created_at','false'],['id','false'],['limit','1']]);
+  history.push({question,answer:body.answer});
+ }
+ for(const question of ['我最近收藏的 UI 资料有哪些','一条收藏是哪个','最近收藏的文章讲了什么']){
+  await post({question});assert.deepEqual(calls,[]);
+ }
+ const empty=await setup('app/api/voice/route.ts');
+ const none=await (await empty.post({question:'我最近收藏了什么'})).json();
+ assert.deepEqual(none.citations,[]);assert.match(none.answer,/还没有收藏/);
 });

@@ -308,3 +308,22 @@ test('synthesis is queried only on reply and a missing voice list still allows p
   w.audio.onend();await wait();assert.equal(mics.length,3);
  }finally{w.close();}
 });
+
+test('topic arrangement reuses cited nodes, avoids Q&A and never borrows a different topic',async()=>{
+ const {w,say,calls}=await fixture('targeted');
+ try{
+  const events:any[]=[];
+  w.addEventListener('cheesecool:voice-layout',(e:any)=>{events.push(e.detail);e.detail.accepted=true;});
+  await say('找出UI设计');
+  w.audio.onend();await wait();
+  await say('把 UI 设计相关的排成直线');
+  assert.equal(events[0].layout,'line');assert.deepEqual([...events[0].ids],['b']);
+  await say('把它们围成一圈');assert.deepEqual([...events[1].ids],['b']);
+  await say('把跟马斯克相关的变成银河系');
+  assert.equal(events[2].topic,'马斯克');assert.equal(events[2].ids,undefined);
+  await say('再换成波浪');assert.equal(events[3].topic,'马斯克');
+  await say('把它们排成一列');assert.equal(events[4].topic,'马斯克');
+  await say('恢复原样');assert.equal(events[5].topic,undefined);
+  assert.equal(calls.length,1);
+ }finally{w.close();}
+});

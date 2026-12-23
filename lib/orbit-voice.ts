@@ -9,7 +9,7 @@ window.addEventListener('message',event=>{
  voiceSources=Array.isArray(data.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'))].slice(0,18):[];
  voicePreview=!!data.preview;
  voiceArea=data.area;
- arrangeVoice(voiceArea?.call?data.layout:null);
+ arrangeVoice(voiceArea?.call?data.layout:null,data.ids);
  if(arrangement&&!arrangement.items.length){
   arrangement=null;
   parent.postMessage({type:'cheesecool:layout-empty'},'*');

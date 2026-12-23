@@ -185,3 +185,14 @@ test('voice shapes project visible nodes above the dock and restore the graph un
   assert.deepEqual(f.errors,[]);
  }finally{f.dom.window.close();}
 });
+
+test('a new scope replaces the same shape, including more than 18 nodes, without expanding missing IDs',()=>{
+ const f=fixture();
+ try{
+  const send=(ids:string[])=>f.send({type:'cheesecool:voice-focus',layout:'line',ids,area:{call:true,bottom:400}});
+  send(['1','3']);assert.deepEqual([...f.w.eval('arrangement.positions.keys()') as Iterable<string>].sort(),['1','3']);
+  send(Array.from({length:30},(_,i)=>String(i)));assert.equal(f.w.eval('arrangement.positions.size'),30);
+  send(['missing']);assert.equal(f.w.eval('arrangement'),null);
+  assert.ok(f.messages.some(m=>m.type==='cheesecool:layout-empty'));
+ }finally{f.dom.window.close();}
+});

@@ -17,6 +17,7 @@ import {loadReference} from '@/lib/copy-reference';
 import {type RenamedBookmark} from '../title-editor';
 import {SourceEditor,type SourceEditorItem} from '../source-editor';
 import {useRouter} from 'next/navigation';
+import {bookmarkPreviewMatcher} from '@/lib/bookmark-search';
 import {previewIds} from '@/lib/question-focus';
 import {WorkspaceQuestion,type QuestionScope} from '../workspace-question';
 import {useWorkspaceActivity} from '../workspace-activity';
@@ -248,10 +249,17 @@ export function OrbitCanvas(props: Props) {
       }
     }
     function layoutVoice(event:Event){
-      const {detail}=event as CustomEvent<{layout:string;accepted:boolean}>;
+      const {detail}=event as CustomEvent<{layout:string;accepted:boolean;ids?:string[];topic?:string}>;
       if(!frameReady.current||!latest.current.graph.nodes.length)return;
+      const reset=detail.layout==='reset';
+      let ids=reset?undefined:detail.ids;
+      if(!reset&&detail.topic){
+        const match=bookmarkPreviewMatcher(detail.topic==='ui设计'?'ui':detail.topic);
+        ids=latest.current.graph.nodes.filter(n=>match([n.title,n.display_title,n.summary,n.ai_summary].join(' '),n.tags)>0).map(n=>n.id);
+      }
+      if(ids&&!ids.length)return;
       detail.accepted=true;
-      highlight([],false,detail.layout==='reset'?undefined:detail.layout);
+      highlight(ids??[],false,reset?undefined:detail.layout);
     }
     function voiceFocus(event:Event){highlight((event as CustomEvent<string[]>).detail,false);}
     function preview(event:Event){

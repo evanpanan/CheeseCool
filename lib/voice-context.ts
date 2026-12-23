@@ -55,3 +55,11 @@ export function memoryMatches(input:string,rows:Memory[]){
 export function citationIds(items:VoiceSource[]){
  return [...new Set(items.map(x=>x.bookmark_id).filter(id=>!id.startsWith('memory:')))];
 }
+
+export function latestBookmarkQuestion(question:string,history:{question:string}[]){
+ const clean=(text:string)=>text.normalize('NFKC').trim().replace(/[?。!.]+$/u,'').trim();
+ const latest=(text:string)=>/^(?:请)?(?:帮我|告诉我)?(?:找出|看看|查一下)?(?:我|我的)?(?:最近|最新|最后|刚刚|刚才)(?:的)?(?:一条|一个|1条)?收藏(?:了|的)?(?:一条|一个|1条|那条)?(?:芝士|资料|内容|收藏)?(?:是|叫|的)?(?:什么|哪个|哪一个|哪条|哪一条|啥)?(?:呢|啊)?$/u.test(text.replace(/\s/g,''))||
+  /^(?:what (?:is|was) my (?:latest|most recent) bookmark|what did i (?:last save|save last)|最後に保存したのは何|最近保存したものは何ですか)$/iu.test(text);
+ const value=clean(question);
+ return latest(value)||(/^(?:一条收藏|那一条|那条|最近那条)是(?:哪个|哪一个|什么)$/u.test(value)&&latest(clean(history.at(-1)?.question??'')));
+}

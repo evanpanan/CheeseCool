@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
-import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
+import {layoutLabels,layoutCommand} from '@/lib/voice-layout';
 import {VoiceSession,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
@@ -34,6 +34,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const dialog=useRef<HTMLDialogElement>(null),caption=useRef<HTMLDivElement>(null);
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const selection=useRef<{ids?:string[];topic?:string}>({});
  const idleCount=useRef(0);
  const active=records.find(x=>x.id===selected);
  const historyLabel=t('通话记录','Call history','通話履歴');
@@ -49,6 +50,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function archive(){
   cancel();
+  selection.current={};
   const list=turns.current;
   if(!list.length)return;
   const entry={id:crypto.randomUUID(),time:started.current,turns:list};
@@ -74,12 +76,22 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    clearTimeout(sequence.current);
    idleCount.current=0;
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
-   const layouts=voiceLayouts(text);
+   const last=turns.current.at(-1);
+   const command=layoutCommand(text,last&&{question:last.question,ids:citationIds(last.citations)});
+   const {layouts}=command;
    if(layouts.length){
+    const continuing=command.reference||/^(?:再|然后|接着)/u.test(text);
+    if(!continuing||command.topic||(!command.reference&&command.ids)){
+     selection.current={ids:command.ids,topic:command.topic};
+    }else if(command.reference&&!selection.current.ids&&!selection.current.topic){
+     selection.current={ids:command.ids};
+    }
     // Keep listening through the entire animation. New speech supersedes queued shapes.
     listen();
     const show=(i:number)=>{
-     const layout=layouts[i],detail={layout,accepted:false};
+     const layout=layouts[i];
+     if(layout==='reset')selection.current={};
+     const detail={layout,...selection.current,accepted:false};
      window.dispatchEvent(new CustomEvent('cheesecool:voice-layout',{detail}));
      if(!detail.accepted){emptyLayout();return;}
      const [zh,en,ja]=layoutLabels[layout];
@@ -89,6 +101,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     show(0);return;
    }
    if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
+   selection.current={};
    void ask(text);
   },reason=>{
    if(reason==='no-speech'&&++idleCount.current<4){
@@ -139,7 +152,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  useEffect(()=>{
   if(review)return;
   if(caption.current)caption.current.scrollTop=heard?caption.current.scrollHeight:0;
-  if(!heard||voiceLayouts(heard).length||spokenIntent(heard).kind!=='ask')return;
+  if(!heard||layoutCommand(heard).layouts.length||spokenIntent(heard).kind!=='ask')return;
   const delay=setTimeout(()=>window.dispatchEvent(new CustomEvent('cheesecool:question-preview',{detail:{question:heard}})),110);
   return ()=>clearTimeout(delay);
  },[heard,review]);
