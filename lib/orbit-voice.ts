@@ -1,9 +1,10 @@
 // A temporary projection keeps the underlying graph, search, and camera intact.
 export const orbitVoice=String.raw`
-var voiceSources=[],voicePreview=false,voiceArea;
+var voiceSources=[],voicePreview=false,voiceArea,voiceReveal=0;
 window.addEventListener('message',event=>{
  if(event.source!==parent||event.data?.type!=='cheesecool:voice-focus'||payload.readOnly)return;
  const data=event.data;
+ if(data.area?.call&&(!voiceSources.length||!voiceArea?.call))voiceReveal=performance.now();
  voiceSources=Array.isArray(data.ids)?[...new Set(data.ids.filter(id=>typeof id==='string'))].slice(0,18):[];
  voicePreview=!!data.preview;
  voiceArea=data.area;
@@ -29,10 +30,14 @@ function paintVoice(now){
  const fit=Math.min(1.38,(right-2*padX)/(dx||1),(bottom-2*padY)/(dy||1));
  const light=document.documentElement.dataset.theme==='light';
  const pulse=motionReduced||paused?0:Math.sin(now/430);
+ // Reveal once per group, never restart on each interim word or dock resize.
+ const animated=voiceArea?.call&&!motionReduced&&!paused;
+ const progress=animated?Math.min(1,Math.max(0,(now-voiceReveal)/520)):1;
+ const spread=1-.44*(1-progress)**3;
  const byNode=new Map();
  for(const p of points){
-  p.x=right*.5+(p.x-left-dx/2)*fit;
-  p.y=bottom*.5+(p.y-top-dy/2)*fit;
+  p.x=right*.5+(p.x-left-dx/2)*fit*spread;
+  p.y=bottom*.5+(p.y-top-dy/2)*fit*spread;
   byNode.set(p.n,p);
  }
  ctx.save();
@@ -40,7 +45,7 @@ function paintVoice(now){
   ctx.globalAlpha=1;
   ctx.fillStyle=light?'rgba(250,250,250,.86)':'rgba(15,17,23,.84)';
   ctx.fillRect(0,0,w,h);
-  const animated=voiceArea?.call&&!motionReduced&&!paused;
+  ctx.globalAlpha=.25+.75*progress;
   ctx.lineWidth=2;
   for(const p of points)for(const peer of neighbors(p.n)){
    const q=byNode.get(peer);
@@ -49,7 +54,7 @@ function paintVoice(now){
    ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke();
    if(animated){
     const f=(now/1900+Math.abs(p.x+q.y)/500)%1;
-    ctx.fillStyle=light?'#067b94':'#92efff';
+    ctx.fillStyle=light?'#d28209':'#ffda75';
     ctx.beginPath();ctx.arc(p.x+(q.x-p.x)*f,p.y+(q.y-p.y)*f,2.6,0,Math.PI*2);ctx.fill();
    }
   }
@@ -58,6 +63,9 @@ function paintVoice(now){
     const angle=now/740+x;
     ctx.save();ctx.setLineDash([]);ctx.lineWidth=1.6;ctx.strokeStyle=groups[n.g].color;
     ctx.beginPath();ctx.arc(x,y,r+13,angle,angle+1.8);ctx.stroke();ctx.restore();
+    const a=angle+1.8;
+    ctx.fillStyle=light?'#da8c10':'#ffdb78';
+    ctx.beginPath();ctx.arc(x+Math.cos(a)*(r+13),y+Math.sin(a)*(r+13),2.4,0,Math.PI*2);ctx.fill();
    }
    const color=groups[n.g].color;
    ctx.save();

@@ -102,7 +102,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   idleCount.current=0;listen();
  }
  useEffect(()=>{
-  const el=dialog.current!;el.showModal?.();
+  const el=dialog.current!;el.showModal?.();el.focus({preventScroll:true});
   const hide=()=>{if(document.hidden)pause();};
   document.addEventListener('visibilitychange',hide);
   timer.current=setTimeout(()=>{if(!document.hidden)listen();else pause();},0);
@@ -145,9 +145,9 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   <footer>{active&&<button onClick={remove}>{t('删除记录','Delete','削除')}</button>}
    {recognizer()&&<button className="voice-primary" onClick={start}>{t('再次通话','Call again','もう一度話す')}</button>}</footer>
   </>:<>
-   <CallOrb origin={origin} phase={phase} signal={heard||line||reply}/>
+   <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
-    <div className="call-status"><span aria-hidden="true"/><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
+    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
     <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('想聊点什么？','What’s on your mind?','何について話しますか？')}</div>
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>

@@ -37,25 +37,26 @@
 .voice-panel.voice-call[data-review=false]{
  inset:0;width:100%;height:100dvh;max-width:none;max-height:none;overflow:hidden;
  padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;
- --signal:#10afbc;--edge:max(20px,env(safe-area-inset-bottom));
+ gap:0;align-items:center;outline:none;--signal:#efa91e;--edge:max(20px,env(safe-area-inset-bottom));
 }
 .voice-call[data-review=false]::backdrop{background:transparent}
 .voice-call[data-phase=thinking]{--signal:#9873fc!important}
-.voice-call[data-phase=speaking]{--signal:#368dff!important}
+.voice-call[data-phase=speaking]{--signal:#20b9af!important}
 .voice-call[data-phase=paused]{--signal:var(--ui-muted)!important}
 .voice-call[data-review=false]::before{
  content:"";position:absolute;inset:0;pointer-events:none;
- background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--signal) 7%,var(--ui-bg)),color-mix(in srgb,var(--ui-bg) 86%,transparent) 70%);
+ background:radial-gradient(ellipse at 50% 38%,color-mix(in srgb,var(--signal) 4%,var(--ui-bg)),color-mix(in srgb,var(--ui-bg) 95%,transparent) 78%);
  transition:opacity .5s;
 }
+.voice-call .call-stage{position:relative;container-type:size;flex:1;min-height:0;width:100%;pointer-events:none}
 .voice-call .call-orb{
- position:absolute;top:calc(50% - 92px);left:50%;width:min(88vw,56dvh,490px);
+ position:absolute;top:50%;left:50%;width:min(96vw,56dvh,500px);width:min(96cqw,100cqh,520px);
  aspect-ratio:1;transform:translate(-50%,-50%);transition:opacity .4s,transform .65s cubic-bezier(.2,.75,.1,1);
 }
 .voice-call[data-focused=true]::before{opacity:0}
-.voice-call[data-focused=true] .call-orb{opacity:0;transform:translate(-50%,-50%) scale(1.6)}
+.voice-call[data-focused=true] .call-orb{opacity:0;transform:translate(-50%,-50%) scale(1.22)}
 .call-dock{
- position:absolute;bottom:var(--edge);left:50%;transform:translateX(-50%);box-sizing:border-box;
+ position:relative;margin-bottom:var(--edge);box-sizing:border-box;
  width:min(540px,calc(100% - 24px));max-height:calc(100dvh - var(--edge) - 12px);overflow:auto;
  display:grid;gap:14px;padding:18px 18px 14px;text-align:center;border-radius:30px;
  background:color-mix(in srgb,var(--ui-elevated) 90%,transparent);backdrop-filter:blur(24px);
@@ -64,10 +65,19 @@
 }
 .call-status{display:flex;justify-content:center;align-items:center;gap:9px;font-size:13px}
 .call-status time{font-variant-numeric:tabular-nums;color:var(--ui-muted)}
-.call-status span{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 10px var(--signal)}
+.call-status span{display:flex;align-items:center;gap:2px;height:20px}
+.call-status i{width:3px;height:7px;border-radius:3px;background:var(--signal)}
+.call-status i:nth-child(even){height:13px}
+.call-status i:nth-child(3){height:18px}
+.voice-call[data-phase=paused]:not([data-focused=true]) .call-orb{filter:grayscale(.8);opacity:.6}
+.voice-call[data-focused=true] .call-status span::before{content:"";width:20px;height:20px;margin-right:5px;background:url('/cheesecool-logo.svg') center/contain no-repeat}
 @media(prefers-reduced-motion:no-preference){
- .voice-call:not([data-phase=paused]) .call-status span{animation:signal-wave 1.6s ease-out infinite}
- @keyframes signal-wave{from{box-shadow:0 0 0 0 var(--signal)}to{box-shadow:0 0 0 9px transparent}}
+ .voice-call:not([data-phase=paused]) .call-status i{animation:call-wave .85s ease-in-out infinite alternate}
+ .voice-call[data-phase=speaking] .call-status span i{animation-duration:.38s}
+ .voice-call .call-status span i:nth-child(even){animation-delay:-.65s}
+ .voice-call .call-status span i:nth-child(3){animation-delay:-.32s}
+ .call-dock{transition:border-color .35s,box-shadow .35s}
+ @keyframes call-wave{from{transform:scaleY(.45)}to{transform:scaleY(1.05)}}
 }
 @media(prefers-reduced-motion:reduce){.voice-call .call-orb,.voice-call[data-review=false]::before{transition:none}}
 .call-caption{font-size:clamp(16px,2vw,19px);line-height:1.55;max-height:min(4.65em,19dvh);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;text-wrap:pretty}
@@ -93,8 +103,8 @@
  .call-dock small{font-size:11px}
 }
 @media(max-height:520px){
- .call-dock{gap:6px;padding:8px;bottom:max(6px,env(safe-area-inset-bottom))}
+ .call-dock{gap:6px;padding:8px;margin-bottom:max(6px,env(safe-area-inset-bottom))}
  .call-controls svg{padding:8px}
- .voice-call .call-orb{top:27%;width:46dvh}
+
  .call-caption{max-height:3.1em;font-size:16px}
 }
