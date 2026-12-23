@@ -4,6 +4,7 @@ import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
 import {readVoiceResponse} from './voice-response';
+import {LocalListener} from './local-listener';
 import {VoicePicker} from './voice-picker';
 import {deviceVoiceSession,voiceKey,recognizer,speechIssue} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
@@ -46,6 +47,9 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const dialog=useRef<HTMLDialogElement>(null),caption=useRef<HTMLDivElement>(null);
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const local=useRef<LocalListener|null>(null);
+ const [offerLocal,setOfferLocal]=useState(false);
+ const [localStatus,setLocalStatus]=useState('');
  const [receiving,setReceiving]=useState(false);
  const listenSince=useRef(0),emptyEnds=useRef(0);
  const active=records.find(x=>x.id===selected);
@@ -55,12 +59,13 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const control=paused?t('继续说','Resume','再開'):interrupt?t('打断','Interrupt','割り込む'):t('静音','Mute','ミュート');
  const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
  function cancel(){
-  session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
+  local.current?.cancel();session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
  }
  function pause(){
-  cancel();setLine('');setPhase('paused');
+  local.current?.dispose();cancel();setLocalStatus('');setLine('');setPhase('paused');
  }
  function archive(){
+  local.current?.dispose();local.current=null;setOfferLocal(false);
   cancel();
   const list=turns.current;
   if(!list.length)return;
@@ -84,7 +89,9 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  function listen(retried=false,continuing=false){
   if(!continuing){listenSince.current=performance.now();emptyEnds.current=0;}
   cancel();setReceiving(false);setPhase('listening');setLine('');setNotice('');setHeard('');
-  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
+  setOfferLocal(false);setLocalStatus('');
+  const received=(text:string)=>{
+   setLocalStatus('');
    clearTimeout(sequence.current);
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
    const layouts=voiceLayouts(text);
@@ -103,7 +110,19 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    }
    if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
    void ask(text);
-  },reason=>{
+  };
+  if(local.current){
+   void local.current.listen(lang,received,reason=>{
+    if(reason!=='no-speech')local.current=null;
+    pause();
+    setNotice(reason==='model'?t('本机识别未能启动，请检查网络或设备。','Device recognition unavailable. Check your connection or device.','端末内認識を開始できません。'):speechIssue(reason,t));
+   },stage=>{
+    setReceiving(stage==='listening');
+    setLocalStatus(stage==='loading'?t('正在准备本机识别…','Preparing on-device speech…','端末内認識を準備中…'):stage==='decoding'?t('本机识别中…','Transcribing on device…','端末で認識中…'):t('正在听 · 本机','Listening · On device','聞き取り中 · 端末内'));
+   });
+   return;
+  }
+  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},received,reason=>{
    setReceiving(false);
    if(!retried&&!document.hidden&&(reason==='network'||reason==='busy'||reason==='aborted'||reason==='unsupported-mode'||reason==='unavailable')){
     setNotice(t('正在重新连接语音…','Reconnecting…','再接続中…'));
@@ -121,6 +140,12 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     }
    }
    pause();
+   if(['aborted','busy','unavailable','early-end','unsupported-mode','service-not-allowed','network'].includes(reason||'')&&
+     typeof Worker!=='undefined'&&typeof AudioWorkletNode!=='undefined'&&typeof navigator.mediaDevices?.getUserMedia==='function'){
+    setOfferLocal(true);setHeard('');setReply('');
+    setNotice(t('浏览器识别中断，可改用本机识别。','Browser speech stopped. Try on-device recognition.','ブラウザの認識が停止しました。端末内認識をお試しください。'));
+    return;
+   }
    setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ'):speechIssue(reason,t));
   },()=>setReceiving(true));
  }
@@ -203,16 +228,20 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
     {picking?<VoicePicker lang={lang} selected={session.voiceId} t={t} close={closePicker}/>:<>
-    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{phase==='listening'&&!receiving?t('正在连接麦克风','Connecting microphone','マイクに接続中'):status[phase]}</strong><time>{clock}</time>
+    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{localStatus||(phase==='listening'&&!receiving?t('正在连接麦克风','Connecting microphone','マイクに接続中'):status[phase])}</strong><time>{clock}</time>
      <button className="call-tone" onClick={()=>{resumeAfterPicker.current=!paused;pause();setPicking(true);}}>{t('音色','Voice','声')}</button></div>
     <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('问问你的收藏，或说「把星群变成银河系」','Ask about your library or say “Turn the stars into a galaxy”','コレクションについて質問するか「星群を銀河にして」と話してください')}</div>
+    {offerLocal&&<div className="local-offer">
+     <small>{t('首次下载约 64 MB · 仅发送识别后的问题文字','First download ~64 MB · Only question text is sent','初回約64 MB・質問のテキストのみ送信')}</small>
+     <button className="voice-primary" onClick={()=>{local.current=new LocalListener();listen();}}>{t('启用本机识别','Use on-device recognition','端末内認識を使う')}</button>
+    </div>}
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
      <button onClick={()=>{if(paused||interrupt){listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
      <button className="call-end" onClick={()=>end()}><Glyph name="end"/>{t('挂断','End','終了')}</button>
      <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
     </div>
-    <small>{notice&&(heard||reply)?notice:t('浏览器可能联网识别 · 文字记录仅保存在本机','Recognition may use the network · Transcripts on this device','オンライン音声認識 · 履歴は端末内のみ')}</small>
+    <small>{notice&&(heard||reply)?notice:local.current?t('录音不上传 · 回答由知识库生成','Audio stays on this device','音声は端末内で処理されます'):t('浏览器可能联网识别 · 文字记录仅保存在本机','Recognition may use the network · Transcripts on this device','オンライン音声認識 · 履歴は端末内のみ')}</small>
     </>}
    </div>
   </>}

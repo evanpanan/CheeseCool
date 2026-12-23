@@ -1,0 +1,6 @@
+Browser runtime and local speech recognition model
+Transformers.js 3.8.1 (Apache-2.0), npm @huggingface/transformers, dist/transformers.min.js
+ONNX Runtime Web 1.22.0-dev.20250409-89f8206ba4 (MIT), from the same distribution (whitespace cleaned)
+Whisper tiny multilingual (MIT), OpenAI, quantized ONNX conversion by Xenova
+https://huggingface.co/Xenova/whisper-tiny/tree/5332fcc35e32a33b86612b9a57a89be7906102b1
+See transformers-license, ort-license and whisper-license.

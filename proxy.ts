@@ -23,4 +23,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon\\.ico$|favicon\\.svg$|cheesecool-(?:logo\\.svg|social\\.png|night-sky\\.webp|universe-v4\\.(?:mp4|webp)|192\\.png|512\\.png|app-icon\\.svg|capture-extension\\.zip)$|lightvid-mark\\.svg$|workspace-graph\\.js$|offline-sw\\.js$|offline-shell\\.html$|offline-assets/|service-probe/).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon\\.ico$|favicon\\.svg$|cheesecool-(?:logo\\.svg|social\\.png|night-sky\\.webp|universe-v4\\.(?:mp4|webp)|192\\.png|512\\.png|app-icon\\.svg|capture-extension\\.zip)$|lightvid-mark\\.svg$|workspace-graph\\.js$|offline-sw\\.js$|offline-shell\\.html$|offline-assets/|voice-local-v1/|service-probe/).*)'] };

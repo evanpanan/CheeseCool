@@ -370,7 +370,7 @@ test('WebKit call waits for a follow-up phrase, shows mic readiness and submits 
  const {w,mics,calls}=await fixture('webkit',true);
  try{
   const mic=mics[0];
-  assert.equal(mic.continuous,true);
+  assert.equal(mic.continuous,false);
   assert.match(w.document.body.textContent,/正在连接麦克风/);
   mic.onaudiostart();await wait();
   assert.match(w.document.body.textContent,/正在听/);
@@ -416,20 +416,20 @@ test('mute cancels WebKit pending speech and hangup cancels an empty restart',as
  }finally{w.close();}
 });
 
-test('Safari falls back to single phrase capture after a continuous recognizer abort and keeps it on the next turn',async()=>{
+test('Safari starts in single phrase mode and only tries continuous recognition after an abort',async()=>{
  const {w,mics,calls,say}=await fixture('compat',true);
  try{
   const first=mics[0];
-  assert.equal(first.continuous,true);
+  assert.equal(first.continuous,false);
   let aborted=false;first.abort=()=>{aborted=true;};
   first.onerror({error:'aborted'});first.onend();
   await new Promise(resolve=>setTimeout(resolve,800));
   assert.equal(aborted,false);
   assert.equal(mics.length,2);
-  assert.equal(mics[1].continuous,false);
+  assert.equal(mics[1].continuous,true);
   await say('继续查找');assert.equal(calls.length,1);
   w.audio.onend();await wait();
-  assert.equal(mics[2].continuous,false);
+  assert.equal(mics[2].continuous,true);
   mics[2].onerror({error:'not-allowed'});await wait();
   assert.match(w.document.body.textContent,/麦克风权限/);
  }finally{w.close();}
@@ -444,11 +444,54 @@ test('a direct WebKit call starts recognition in the click stack, without waitin
   Object.defineProperty(w.navigator,'userActivation',{value:{isActive:true}});
   w.HTMLCanvasElement.prototype.getContext=()=>null;
   let starts=0;
+  w.speechSynthesis={getVoices(){throw Error('Do not initialize playback before capture');}};
   w.webkitSpeechRecognition=class{start(){starts++;}abort(){}};
   w.eval((await bundle).outputFiles[0].text);
   assert.equal(starts,0);
   w.document.getElementById('start').click();
   assert.equal(starts,1);
   await wait();assert.equal(starts,1);
+ }finally{w.close();}
+});
+
+test('after repeated Safari abort, local recognition requires a click, submits once and releases input',async()=>{
+ const {w,mics,click,calls}=await fixture('device',true);
+ try{
+  const tracks:any[]=[],nodes:any[]=[],workers:any[]=[];
+  w.Worker=class{
+   onmessage:any;
+   constructor(){workers.push(this);}
+   postMessage(msg:any){this.onmessage({data:msg.type==='load'?{type:'ready'}:{type:'text',text:'上周的文章'}});}
+   terminate(){}
+  };
+  w.AudioContext=class{
+   sampleRate=48000;
+   audioWorklet={addModule:async()=>{}};
+   async resume(){}
+   async close(){}
+   createMediaStreamSource(){return {connect(){}};}
+  };
+  w.AudioWorkletNode=class{
+   port={close(){}};
+   constructor(){nodes.push(this);}
+   connect(){}disconnect(){}
+  };
+  Object.defineProperty(w.navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+   const track={enabled:true,stopped:false,stop(){this.stopped=true;}};
+   tracks.push(track);return {getAudioTracks:()=>[track],getTracks:()=>[track]};
+  }}});
+  mics[0].onerror({error:'aborted'});
+  await new Promise(resolve=>setTimeout(resolve,800));
+  mics[1].onerror({error:'aborted'});await wait();
+  assert.equal(workers.length,0);assert.equal(tracks.length,0);
+  await click('启用本机识别');
+  assert.equal(workers.length,1);assert.equal(tracks[0].enabled,true);
+  const send=nodes[0].port.onmessage;
+  send({data:new Float32Array(48000)});send({data:new Float32Array(48000)});
+  await wait();
+  assert.equal(tracks[0].stopped,true);
+  assert.equal(calls.length,1);assert.equal(calls[0][1].question,'上周的文章');
+  w.audio.onend();await wait();assert.equal(tracks.length,2);
+  await click('挂断');assert.equal(tracks[1].stopped,true);
  }finally{w.close();}
 });

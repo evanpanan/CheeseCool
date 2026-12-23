@@ -15,7 +15,7 @@ export class VoiceSession{
  voiceId='';
  allowFallback=true;
  private generation=0;
- private singlePhrase=false;
+ private retryContinuous=false;
  private recognition?:Recognition;
  private controller?:AbortController;
  private silence?:ReturnType<typeof setTimeout>;
@@ -67,20 +67,19 @@ export class VoiceSession{
  }
  listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void,ready?:()=>void){
   this.cancel();
-  window.speechSynthesis?.getVoices?.();
   const Type=recognizer();
   if(!Type)return fail();
   const token=this.generation;
   // WebKit can finalize a short phrase while the caller is still speaking.
   // Only calls opt in. Dictation keeps its immediate final-result behavior.
-  const continuous=!!ready&&!this.singlePhrase&&/Apple/i.test(navigator.vendor);
+  const webkitCall=!!ready&&/Apple/i.test(navigator.vendor);
   let transcript='',speaking=false,final=false;
   const started=performance.now();
   const finish=(text:string,reason='no-speech')=>{
    if(token!==this.generation)return;
-   if(continuous&&!text&&['early-end','aborted','busy','unavailable','unsupported-mode'].includes(reason)){
-    // Keep the simpler recognizer for the remainder of this call.
-    this.singlePhrase=true;
+   if(webkitCall&&!text&&['early-end','aborted','busy','unavailable','unsupported-mode'].includes(reason)){
+    // Start in the original single-phrase mode. Try continuous only on failure.
+    this.retryContinuous=!this.retryContinuous;
    }
    this.cancel();
    if(text)done(text);else fail(reason);
@@ -103,7 +102,7 @@ export class VoiceSession{
    const mic=this.recognition=new Type();
    mic.lang=lang;
    mic.interimResults=true;
-   mic.continuous=continuous;
+   mic.continuous=webkitCall&&this.retryContinuous;
    mic.onaudiostart=()=>{if(token===this.generation)ready?.();};
    mic.onspeechstart=()=>{
     if(token!==this.generation)return;
@@ -120,7 +119,7 @@ export class VoiceSession{
     if(!text)return;
     ready?.();
     const complete=parts.every(x=>x.isFinal);
-    if(complete&&!continuous){finish(text);return;}
+    if(complete&&!webkitCall){finish(text);return;}
     if(text===transcript&&final===complete)return;
     transcript=text;final=complete;
     preview(text);
