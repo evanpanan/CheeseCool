@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
+import {readVoiceResponse} from './voice-response';
 import {VoiceSession,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
@@ -33,6 +34,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const [line,setLine]=useState('');
  const dialog=useRef<HTMLDialogElement>(null),caption=useRef<HTMLDivElement>(null);
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const idleCount=useRef(0);
  const active=records.find(x=>x.id===selected);
  const historyLabel=t('通话记录','Call history','通話履歴');
@@ -41,7 +43,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const control=paused?t('继续说','Resume','再開'):interrupt?t('打断','Interrupt','割り込む'):t('静音','Mute','ミュート');
  const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
  function cancel(){
-  session.cancel();clearTimeout(timer.current);
+  session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
  }
  function pause(){
   cancel();setLine('');setPhase('paused');
@@ -63,25 +65,27 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function type(text=''){focus([]);archive();onText(text);}
  function emptyLayout(){
+  clearTimeout(sequence.current);
   focus([]);
   setReply(t('当前没有可排列的芝士','No nodes in this view','表示できるノードがありません'));
  }
  function listen(){
   cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
-  session.listen(lang,text=>{setHeard(text);},text=>{
+  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
+   clearTimeout(sequence.current);
    idleCount.current=0;
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
    const layouts=voiceLayouts(text);
    if(layouts.length){
-    setHeard('');
+    // Keep listening through the entire animation. New speech supersedes queued shapes.
+    listen();
     const show=(i:number)=>{
      const layout=layouts[i],detail={layout,accepted:false};
      window.dispatchEvent(new CustomEvent('cheesecool:voice-layout',{detail}));
-     if(!detail.accepted){emptyLayout();listen();return;}
+     if(!detail.accepted){emptyLayout();return;}
      const [zh,en,ja]=layoutLabels[layout];
      setReply(t('已切换为'+zh,en,ja+'に切り替えました'));
-     if(i+1<layouts.length)timer.current=setTimeout(()=>show(i+1),1300);
-     else listen();
+     if(i+1<layouts.length)sequence.current=setTimeout(()=>show(i+1),1300);
     };
     show(0);return;
    }
@@ -100,17 +104,20 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   setHeard(question);setReply('');setPhase('thinking');
   try{
    const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
-    body:JSON.stringify({question,locale,speak:true,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
-   const data=await res.json();
+    body:JSON.stringify({question,locale,stream:true,speak:true,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
+   if(!res.ok)throw Error((await res.json()).error||t('连接暂时中断','Connection interrupted','接続できません'));
+   let answer='';
+   const audio=await readVoiceResponse(res,data=>{
+    if(signal.aborted)return;
+    answer=data.answer;
+    turns.current.push({question,answer,citations:data.citations});
+    setReply(answer);setHeard('');setPhase('speaking');
+    focus(citationIds(data.citations));
+   });
    if(signal.aborted)return;
-   if(!res.ok)throw Error(data.error||t('连接暂时中断','Connection interrupted','接続できません'));
-   const turn:VoiceTurn={question,answer:data.answer,citations:data.citations};
-   turns.current.push(turn);
-   setReply(turn.answer);setHeard('');setPhase('speaking');
-   focus(citationIds(turn.citations));
-   session.speak(turn.answer,lang,listen,()=>{
+   session.speak(answer,lang,listen,()=>{
     pause();setNotice(t('朗读不可用，可查看字幕','Playback unavailable. Captions are visible.','音声を再生できません。字幕をご覧ください。'));
-   },undefined,setLine,data.audio);
+   },undefined,setLine,audio);
   }catch(e){
    if(signal.aborted)return;
    pause();setNotice((e as Error).message);
@@ -168,7 +175,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
     <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
-    <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('想聊点什么？','What’s on your mind?','何について話しますか？')}</div>
+    <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('问问你的收藏，或说「把星群变成银河系」','Ask about your library or say “Turn the stars into a galaxy”','コレクションについて質問するか「星群を銀河にして」と話してください')}</div>
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
      <button onClick={()=>{if(paused||interrupt){idleCount.current=0;listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>

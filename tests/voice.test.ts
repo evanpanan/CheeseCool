@@ -259,3 +259,40 @@ test('cloud playback rejection falls back once and stale playback cannot restart
   players[1].onended();players[1].onerror();assert.equal(mics.length,count);
  }finally{w.close();}
 });
+
+test('a new spoken command interrupts a layout sequence while it animates',async()=>{
+ const {w,say,mics,calls}=await fixture('flow');
+ try{
+  const shapes:string[]=[];
+  w.addEventListener('cheesecool:voice-layout',(e:any)=>{shapes.push(e.detail.layout);e.detail.accepted=true;});
+  const before=mics.length;
+  await say('先排成一条线，然后变成银河系');
+  assert.equal(mics.length,before+1);
+  await say('围成一个圆形');
+  await new Promise(resolve=>setTimeout(resolve,1400));
+  assert.deepEqual(shapes,['line','circle']);
+  assert.equal(calls.length,0);
+ }finally{w.close();}
+});
+
+test('call reveals sources before audio and ignores delayed speech after interruption',async()=>{
+ const {w,say,click,focus}=await fixture('stream');
+ try{
+  w.TextDecoder=TextDecoder;
+  let send!:(record:object)=>void;
+  w.fetch=async()=>new Response(new ReadableStream({
+   start(controller){
+    send=record=>controller.enqueue(new TextEncoder().encode(JSON.stringify(record)+'\n'));
+    send({answer:'可以看到星群',citations:[{bookmark_id:'star'}]});
+   }
+  }),{headers:{'content-type':'application/x-ndjson'}});
+  await say('什么是星群');
+  assert.deepEqual([...focus.at(-1)!],['star']);
+  assert.ok(w.document.body.textContent.includes('可以看到星群'));
+  assert.equal(w.audio,undefined);
+  await click('打断');
+  send({});
+  await wait();
+  assert.equal(w.audio,undefined);
+ }finally{w.close();}
+});
