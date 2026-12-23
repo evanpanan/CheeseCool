@@ -1,4 +1,4 @@
-import {preferredVoice,spokenText} from '@/lib/voice-speech';
+import {preferredVoice,deviceSpeech} from '@/lib/voice-speech';
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
@@ -11,6 +11,8 @@ export function recognizer(){
 
 // A turn owns its microphone, request and playback. Cancel invalidates late callbacks.
 export class VoiceSession{
+ voiceId='';
+ allowFallback=true;
  private generation=0;
  private recognition?:Recognition;
  private controller?:AbortController;
@@ -101,7 +103,7 @@ export class VoiceSession{
   this.controller=new AbortController();
   return this.controller.signal;
  }
- speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void,caption?:(line:string)=>void,mp3?:string){
+ speak(text:string,lang:string,done:()=>void,fail:()=>void,interrupt?:()=>void,caption?:(line:string)=>void,mp3?:string,systemFallback=false){
   const token=this.generation;
   try{
    if(mp3&&typeof Audio!=='undefined'&&!interrupt){
@@ -120,11 +122,13 @@ export class VoiceSession{
      return;
     }catch{this.playback=undefined;this.playing=false;}
    }
-   const audio=new SpeechSynthesisUtterance(spokenText(text));
+   const audio=new SpeechSynthesisUtterance(deviceSpeech(text,lang));
    audio.lang=lang;
-   const preferred=preferredVoice(window.speechSynthesis.getVoices?.()||[],lang);
+   const preferred=!systemFallback&&preferredVoice(window.speechSynthesis.getVoices?.()||[],lang,this.voiceId);
    if(preferred)audio.voice=preferred;
-   audio.rate=lang.startsWith('zh')?.98:1;
+   // Leave neural voices at their native cadence. Slow dense Mandarin only slightly.
+   const dense=/[0-9]{4}|[A-Z] [A-Z]/.test(audio.text);
+   audio.rate=lang.startsWith('zh')&&dense?.95:1;
    // Boundary events are optional. Without them the full answer stays visible.
    if(caption){
     const lines=audio.text?.match(/[^。！？.!?，,、；;\n]+[。！？.!?，,、；;\n]*|[。！？.!?，,、；;\n]+/gu)||[];
@@ -135,7 +139,9 @@ export class VoiceSession{
      if(lines[index]?.trim())caption(lines[index].trim());
     };
    }
+   let started=false;
    audio.onstart=()=>{
+    started=true;
     if(interrupt&&token===this.generation&&this.playing)this.monitorPlayback(lang,text,interrupt);
    };
    const finish=(next:()=>void)=>{
@@ -146,9 +152,22 @@ export class VoiceSession{
     next();
    };
    audio.onend=()=>finish(done);
-   audio.onerror=()=>finish(fail);
+   audio.onerror=event=>{
+    // A missing voice may still be in the browser's cached list. Never replay
+    // a partial answer or silently substitute another voice during a preview.
+    if(preferred&&!started&&this.allowFallback&&['voice-unavailable','network','synthesis-failed'].includes(event?.error)){
+     finish(()=>this.speak(text,lang,done,fail,interrupt,caption,undefined,true));
+    }else finish(fail);
+   };
    this.playing=true;
    window.speechSynthesis.speak(audio);
   }catch{this.stopMonitor();this.playing=false;fail();}
  }
 }
+
+export function deviceVoiceSession(owner:string|undefined,lang:string){
+ const session=new VoiceSession();
+ try{if(owner)session.voiceId=localStorage.getItem(voiceKey(owner,lang))||'';}catch{/* Storage unavailable. */}
+ return session;
+}
+export function voiceKey(owner:string,lang:string){return 'cheesecool:voice:'+owner+':'+lang;}

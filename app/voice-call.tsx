@@ -4,7 +4,8 @@ import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,voiceLayouts} from '@/lib/voice-layout';
 import {readVoiceResponse} from './voice-response';
-import {VoiceSession,recognizer} from './voice-session';
+import {VoicePicker} from './voice-picker';
+import {deviceVoiceSession,voiceKey,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
 import {readCalls,storeCalls} from '@/lib/call-records';
@@ -25,7 +26,17 @@ function focus(ids:string[]){window.dispatchEvent(new CustomEvent('cheesecool:vo
 export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const locale=useLanguage(),lang=locale==='en'?'en-US':locale==='ja'?'ja-JP':locale;
  const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
- const [session]=useState(()=>new VoiceSession());
+ const [session]=useState(()=>deviceVoiceSession(owner,lang));
+ const [picking,setPicking]=useState(false);
+ const resumeAfterPicker=useRef(false);
+ function closePicker(id?:string){
+  if(id!==undefined){
+   session.voiceId=id;
+   try{localStorage.setItem(voiceKey(owner,lang),id);}catch{/* Keep the choice for this call. */}
+  }
+  setPicking(false);
+  if(resumeAfterPicker.current&&!document.hidden)timer.current=setTimeout(listen,0);
+ }
  const [phase,setPhase]=useState<CallPhase>('listening');
  const [heard,setHeard]=useState(''),[reply,setReply]=useState(''),[notice,setNotice]=useState('');
  const [records,setRecords]=useState(()=>readCalls(owner));
@@ -104,7 +115,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   setHeard(question);setReply('');setPhase('thinking');
   try{
    const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
-    body:JSON.stringify({question,locale,stream:true,speak:true,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
+    body:JSON.stringify({question,locale,stream:true,speak:!session.voiceId,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
    if(!res.ok)throw Error((await res.json()).error||t('连接暂时中断','Connection interrupted','接続できません'));
    let answer='';
    const audio=await readVoiceResponse(res,data=>{
@@ -155,7 +166,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const clock=[Math.floor(seconds/60),seconds%60].map(v=>String(v).padStart(2,'0')).join(':');
  return createPortal(<dialog ref={dialog} className="voice-panel voice-call" data-review={review} data-phase={phase}
   aria-label={review?historyLabel:t('与星群对话','Voice call','音声通話')} onKeyDown={e=>e.stopPropagation()}
-  onCancel={e=>{e.preventDefault();if(review)onClose();else end();}}>
+  onCancel={e=>{e.preventDefault();if(picking)closePicker();else if(review)onClose();else end();}}>
   {review?<><header>
    {active&&<button onClick={()=>setSelected('')}>‹ {historyLabel}</button>}
    <strong>{active?new Date(active.time).toLocaleString(locale):historyLabel}</strong>
@@ -174,7 +185,9 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   </>:<>
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
-    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
+    {picking?<VoicePicker lang={lang} selected={session.voiceId} t={t} close={closePicker}/>:<>
+    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{status[phase]}</strong><time>{clock}</time>
+     <button className="call-tone" onClick={()=>{resumeAfterPicker.current=!paused;pause();setPicking(true);}}>{t('音色','Voice','声')}</button></div>
     <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('问问你的收藏，或说「把星群变成银河系」','Ask about your library or say “Turn the stars into a galaxy”','コレクションについて質問するか「星群を銀河にして」と話してください')}</div>
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
@@ -183,6 +196,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
      <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
     </div>
     <small>{notice&&(heard||reply)?notice:t('浏览器可能联网识别 · 文字记录仅保存在本机','Recognition may use the network · Transcripts on this device','オンライン音声認識 · 履歴は端末内のみ')}</small>
+    </>}
    </div>
   </>}
  </dialog>,document.body);

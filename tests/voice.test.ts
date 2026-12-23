@@ -296,3 +296,41 @@ test('call reveals sources before audio and ignores delayed speech after interru
   assert.equal(w.audio,undefined);
  }finally{w.close();}
 });
+
+import {deviceSpeech,voiceId} from '../lib/voice-speech';
+test('Mandarin speech reads brand, acronyms, breaks and prose without changing other languages',()=>{
+ assert.equal(deviceSpeech('**CheeseCool**：AI 摘要〔1〕\n再看原文。','zh-CN'),'芝士酷，A I 摘要。再看原文。');
+ assert.equal(deviceSpeech('CheeseCool: AI at 12:30','en-US'),'CheeseCool: AI at 12:30');
+});
+test('automatic voice ranking avoids online and compact voices, explicit choice stays language scoped',()=>{
+ const voices=['Compact','Tingting (Enhanced)','Natural','Premium'].map((name,i)=>({name,voiceURI:name,lang:i===3?'zh-HK':'zh-CN',localService:i!==2,default:i===0})) as SpeechSynthesisVoice[];
+ assert.equal(preferredVoice(voices,'zh-CN'),voices[1]);
+ assert.equal(preferredVoice(voices,'zh-CN',voiceId(voices[2])),voices[2]);
+ assert.equal(preferredVoice(voices,'zh-CN',voiceId(voices[3])),voices[1]);
+});
+test('audition pauses listening, persists the choice, restores mute and ignores stale events',async()=>{
+ const {w,mics,calls,click,say}=await fixture('tone');
+ try{
+  const options=['普通','增强'].map(name=>({name,voiceURI:name,lang:'zh-CN',localService:true}));
+  w.speechSynthesis.getVoices=()=>options;
+  const count=mics.length;
+  await click('音色');
+  const row=w.document.querySelectorAll('.call-voice-row')[2];
+  row.querySelectorAll('button')[1].click();await wait();
+  const sample=w.audio;
+  assert.equal(sample.voice.name,'普通');
+  assert.equal(mics.length,count);assert.equal(calls.length,0);
+  row.querySelector('button').click();await wait();await wait();
+  assert.equal(mics.length,count+1);
+  assert.equal(w.localStorage.getItem('cheesecool:voice:tone:zh-CN'),voiceId(options[0] as SpeechSynthesisVoice));
+  sample.onend();await say('介绍一下星群');
+  assert.equal(w.audio.voice.name,'普通');assert.equal(calls[0][1].speak,false);
+  const stale=w.audio;
+  stale.onerror({error:'voice-unavailable'});
+  assert.ok(w.audio!==stale);assert.equal(w.audio.voice,undefined);
+  stale.onend();assert.equal(mics.length,count+1);
+  w.audio.onend();await wait();await click('静音');
+  const paused=mics.length;
+  await click('音色');await click('返回');assert.equal(mics.length,paused);
+ }finally{w.close();}
+});

@@ -115,3 +115,12 @@ html[data-theme=dark] .voice-call[data-review=false] .call-dock{
  background:linear-gradient(155deg,#242435ed,#151622f5);
  border-color:#ffffff24;box-shadow:0 10px 50px #02020a38,inset 0 1px #ffffff0d;
 }
+
+.voice-call .call-tone{font-size:13px;min-height:44px;margin-block:-10px;padding-inline:10px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--ui-line)}
+.call-voices{display:grid;gap:10px;min-width:0}
+.call-voices header{text-align:start;padding-left:10px}
+.call-voices section{max-height:min(38dvh,340px);min-height:0}
+.call-voice-row{display:flex;align-items:center;gap:6px}
+.call-voice-row button:first-child{flex:1;text-align:start;display:grid;gap:3px;padding:10px 12px}
+.call-voice-row button[aria-pressed=true] b::before{content:'✓ ';color:var(--ui-accent-text)}
+.call-voice-row button:last-child{font-size:13px;min-height:44px}
