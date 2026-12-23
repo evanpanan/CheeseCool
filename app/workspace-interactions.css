@@ -50,3 +50,6 @@ html[data-theme] .capture-page .workspace-composer .capture-field:focus-within{
   top:calc((0px - var(--topbar-height) - 60px) / 2)
  }
 }
+
+/* Keep the collapsed notification away from the floating voice and view controls. */
+body:has(.orbit-library-frame) .capture-notices[data-expanded=false] .notice-trigger{margin-right:64px}

@@ -19,7 +19,7 @@ if(!payload.readOnly){
   const box=call.getBoundingClientRect();
   parent.postMessage({type:'cheesecool:voice-call',x:box.left+box.width/2,y:box.top+box.height/2},'*');
  };
- libraryControls.lastElementChild.before(call);
+ document.querySelector('main').append(call);
 }
 const libraryList=document.createElement('section');libraryList.id='material-list';libraryList.hidden=true;libraryList.setAttribute('aria-label','当前范围资料列表');document.querySelector('main').append(libraryList);
 // The expanded navigation overlaps the list on phones and tablets.

@@ -139,13 +139,13 @@ test('cluster research is limited to the selected record and direct neighbors, w
  }
 });
 
-test('call button sits between views and preserves the list while showing citations',()=>{
+test('call button floats outside the two view controls and preserves the list while showing citations',()=>{
  const f=fixture();
  try{
   const nav=f.w.document.querySelector('.workspace-modes')!;
-  const call=nav.querySelector<HTMLButtonElement>('.voice-entry')!;
-  assert.equal(call.previousElementSibling?.getAttribute('data-presentation'),'graph');
-  assert.equal(call.nextElementSibling?.getAttribute('data-presentation'),'list');
+  const call=f.w.document.querySelector<HTMLButtonElement>('main > .voice-entry')!;
+  assert.deepEqual(Array.from(nav.querySelectorAll('button'),button=>button.dataset.presentation),['graph','list']);
+  assert.equal(call.getAttribute('aria-haspopup'),'dialog');
   for(const mode of ['graph','list']){
    f.w.eval('setLibraryMode("'+mode+'")');
    assert.equal(call.hasAttribute('aria-pressed'),false);

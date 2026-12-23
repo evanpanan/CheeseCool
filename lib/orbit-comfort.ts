@@ -119,22 +119,57 @@ main .workspace-modes[hidden]{display:none}
 @media(min-width:651px) and (max-width:1000px){
  main:not(:has(.panel.show)) .workspace-modes{left:50%;transform:translateX(-50%)}
 }
-.workspace-modes.app-segmented:not([hidden]){display:grid;grid-template-columns:1fr 46px 1fr;align-items:center;width:max-content;column-gap:6px}
-.workspace-modes.app-segmented button.voice-entry{
- width:46px;height:46px;padding:0;border-radius:50%;background:var(--ui-text);color:var(--ui-bg);box-shadow:var(--ui-chrome-shadow)
+/* Share the view control's centerline, without joining its menu or view switcher. */
+main{
+ --voice-inset:max(16px,calc(env(safe-area-inset-right) - 4px));
+ --voice-base:max(20px,env(safe-area-inset-bottom));
+ --voice-rise:56px;
 }
-.workspace-modes.app-segmented button.voice-entry:hover{color:var(--ui-bg)}
-html[data-voice-focus] :is(#material-list,.workspace-modes,#filters,.panel){visibility:hidden;pointer-events:none}
-@media(max-width:360px){
- .workspace-modes.app-segmented button[data-presentation] svg{display:none}
+@media(max-width:900px){
+ main{--voice-inset:max(12px,calc(env(safe-area-inset-right) - 4px));--voice-base:max(16px,env(safe-area-inset-bottom))}
 }
+@media(max-width:650px){
+ main{--voice-inset:10px;--voice-base:calc(88px + env(safe-area-inset-bottom));--voice-rise:56px}
+}
+html[data-theme] main>button.voice-entry{
+ position:absolute;right:var(--voice-inset);bottom:calc(var(--voice-base) + var(--voice-rise));z-index:6;
+ width:52px;height:52px;display:grid;place-items:center;box-sizing:border-box;padding:0;
+ border-radius:50%;border:1px solid transparent;cursor:pointer;isolation:isolate;
+ color:var(--ui-bg);background:linear-gradient(145deg,color-mix(in srgb,var(--ui-text) 84%,#7589ae),var(--ui-text) 72%) padding-box,
+ conic-gradient(from 25deg,#76d9ef,#9992ec,#ffcd78,#76d9ef) border-box;
+ box-shadow:0 4px 14px #09152d22,0 1px 3px #09152d12;
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation;
+}
+main[data-presentation=list]{--voice-rise:0px}
+main>button.voice-entry:focus-visible{outline:2px solid var(--ui-focus-ring);outline-offset:4px}
+main:has(.panel.show,#view-toggle[aria-expanded=true])>.voice-entry,
+html[data-voice-focus] :is(.voice-entry,#view-controls,#material-list,.workspace-modes,#filters,.panel){visibility:hidden;pointer-events:none}
 .voice-entry svg{pointer-events:none}
-.voice-entry:active svg{transform:scale(.9)}
+.voice-entry::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+ box-shadow:0 0 16px #7aa9ed45,0 0 6px #ae98ff26;
+}
+@media(prefers-reduced-motion:no-preference){
+ .voice-entry::before{animation:voice-breathe 3.8s ease-in-out infinite alternate}
+ @keyframes voice-breathe{from{opacity:.25}to{opacity:1;transform:scale(1.07)}}
+ .voice-entry svg{transition:transform .16s}
+ .voice-entry:active svg{transform:scale(.88)}
+}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
- .voice-entry:hover path{transform-origin:center;animation:voice-wave .66s ease-in-out infinite alternate}
- .voice-entry:hover path:nth-child(even){animation-delay:-.46s}
- .voice-entry:hover path:nth-child(3){animation-delay:-.22s}
- @keyframes voice-wave{from{transform:scaleY(.45)}to{transform:scaleY(1.05)}}
+ .voice-entry:is(:hover,:focus-visible) path{transform-origin:center;animation:voice-wave .58s ease-in-out infinite alternate}
+ .voice-entry:is(:hover,:focus-visible) path:nth-child(even){animation-delay:-.46s}
+ .voice-entry:is(:hover,:focus-visible) path:nth-child(3){animation-delay:-.22s}
+ @keyframes voice-wave{from{transform:scaleY(.48)}to{transform:scaleY(1.08)}}
+ .voice-entry:hover::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(circle at 50% 4px,#56cde9 1.5px,transparent 2px),
+   radial-gradient(circle at 50% calc(100% - 4px),#ffbd55 1.5px,transparent 2px);
+  animation:voice-gather 1.4s ease-out both;
+ }
+ @keyframes voice-gather{from{opacity:0;transform:rotate(-160deg) scale(1.6)}to{opacity:1;transform:rotate(38deg)}}
+}
+@media(min-width:651px){
+ main[data-presentation=list]:has(>.voice-entry):not(:has(.panel.show)) #material-list{right:calc(var(--voice-inset) + 66px)}
 }
 
 html[data-theme] #view-toggle{
@@ -203,6 +238,7 @@ html[data-theme] :is(.panel,.workspace-modes,#material-list) :is(button,a):focus
 @media(max-width:650px){
  /* Reserve scroll space for the overlaid capture bar, including the last paging buttons. */
  main #material-list,main:has(.panel.show) #material-list{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+ main:has(>.voice-entry):not(:has(.panel.show)) #material-list{padding-bottom:calc(144px + env(safe-area-inset-bottom));scroll-padding-bottom:144px}
  #material-list .library-heading{gap:12px;margin-bottom:12px}
  #material-list .library-actions{width:100%;gap:8px}
  #material-list .library-actions .app-action{flex:1;padding-inline:8px;font-size:14px}
