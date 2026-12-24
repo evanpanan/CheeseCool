@@ -453,3 +453,59 @@ test('silent startup times out and late audio cannot turn listening back on',asy
   assert.doesNotMatch(w.document.body.textContent,/正在听|正在重新连接/);
  }finally{w.close();}
 });
+
+test('streamed speech starts before completion, queues only new sentences, then listens once',async()=>{
+ const {w,mics,say,click}=await fixture('live');
+ try{
+  w.TextDecoder=TextDecoder;
+  let controller!:ReadableStreamDefaultController;
+  const body=new ReadableStream({start(c){controller=c;}});
+  w.fetch=async()=>new Response(body,{headers:{'content-type':'application/x-ndjson'}});
+  const send=(record:object)=>controller.enqueue(new TextEncoder().encode(JSON.stringify(record)+'\n'));
+  const first={answer:'第一句。〔1〕',citations:[]};
+  const both={answer:first.answer+'\n\n第二句。〔2〕',citations:[]};
+  await say('资料有哪些');
+  send({part:first});await wait();
+  const audio=w.audio;assert.equal(audio.text,'第一句。');
+  send({part:both});send({done:both});controller.close();await wait();
+  assert.equal(w.audio,audio);
+  audio.onend();assert.equal(w.audio.text,'第二句。');
+  assert.equal(mics.length,1);
+  w.audio.onend();await wait();assert.equal(mics.length,2);
+  await click('挂断');
+  assert.equal(w.document.querySelector('.call-transcript p').textContent,both.answer);
+ }finally{w.close();}
+});
+test('interrupt discards queued speech, late stream packets and unfinished history',async()=>{
+ const {w,mics,say,click}=await fixture('cut');
+ try{
+  w.TextDecoder=TextDecoder;
+  let controller!:ReadableStreamDefaultController;
+  const body=new ReadableStream({start(c){controller=c;}});
+  w.fetch=async()=>new Response(body,{headers:{'content-type':'application/x-ndjson'}});
+  const send=(record:object)=>controller.enqueue(new TextEncoder().encode(JSON.stringify(record)+'\n'));
+  await say('怎么做');
+  const a={answer:'先看资料。',citations:[]},b={answer:a.answer+'\n\n再查证。',citations:[]};
+  send({part:a});send({part:b});await wait();
+  const audio=w.audio;
+  await click('打断');audio.onend();send({done:b});await wait();
+  assert.equal(w.audio,audio);assert.equal(mics.length,2);
+  await click('挂断');assert.equal(w.localStorage.length,0);
+ }finally{w.close();}
+});
+test('only a punctuated pause settles early and resumed speech cancels that deadline',async()=>{
+ const {w,mics,calls}=await fixture('pause');
+ try{
+  const delays:number[]=[];
+  const tick=retryClock(w);
+  const schedule=w.setTimeout;
+  w.setTimeout=(fn:()=>void,ms:number)=>{delays.push(ms);return schedule(fn,ms);};
+  const mic=mics[0];
+  const interim=(transcript:string)=>mic.onresult({results:[{0:{transcript},isFinal:false}]});
+  interim('这次的资料，');mic.onspeechend();assert.equal(delays.at(-1),1800);
+  mic.onspeechstart();interim('这次的资料有哪些？');mic.onspeechend();assert.equal(delays.at(-1),550);
+  mic.onspeechstart();tick();assert.equal(calls.length,0);
+  interim('这次的资料有哪些？重点看设计。');mic.onspeechend();tick();mic.onend();
+  assert.equal(calls.length,1);assert.equal(calls[0][1].question,'这次的资料有哪些？重点看设计。');
+ }finally{w.close();}
+});

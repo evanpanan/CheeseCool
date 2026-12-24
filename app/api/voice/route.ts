@@ -50,8 +50,27 @@ export async function POST(request:Request){
    title:m.kind+' · '+m.updated_at.slice(0,10),content:m.content
   }));
   const sources=[...context,...result.sources];
+  const fallback=locale==='en'?'I could not find enough evidence in your library.':locale==='ja'?'十分な根拠が見つかりませんでした。':'暂时没有找到足够的依据，试试补充关键词。';
+  if(body.stream===true&&sources.length&&body.speak!==true){
+   const chat=config.chat,resultQuestion=result.standalone;
+   const controller=new AbortController();
+   const signal=AbortSignal.any([request.signal,controller.signal]);
+   const stream=new ReadableStream({
+    async start(out){
+     const encoder=new TextEncoder();
+     const send=(record:object)=>{if(!controller.signal.aborted)out.enqueue(encoder.encode(JSON.stringify(record)+'\n'));};
+     try{
+      const result=await answerFromEvidence(resultQuestion,sources,chat,true,locale,{signal,emit:part=>send({part})});
+      send({done:result.citations.length?result:{answer:fallback,citations:[]}});
+     }catch{send({error:true});}
+     finally{if(!controller.signal.aborted)out.close();}
+    },
+    cancel(){controller.abort();}
+   });
+   return new Response(stream,{headers:{'Content-Type':'application/x-ndjson; charset=utf-8','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'}});
+  }
   const answer=sources.length?await answerFromEvidence(result.standalone,sources,config.chat,true,locale):{answer:'',citations:[]};
-  if(!answer.citations.length)answer.answer=locale==='en'?'I could not find enough evidence in your library.':locale==='ja'?'十分な根拠が見つかりませんでした。':'暂时没有找到足够的依据，试试补充关键词。';
+  if(!answer.citations.length)answer.answer=fallback;
   const audio=body.speak===true&&body.useMemory===false&&answer.citations.length
    ?await synthesizeReply(answer.answer,locale,config.chat,request.signal):undefined;
   return Response.json({...answer,audio},{headers:{'Cache-Control':'private, no-store'}});

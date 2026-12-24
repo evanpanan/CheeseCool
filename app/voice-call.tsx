@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,layoutCommand} from '@/lib/voice-layout';
+import {lines} from '@/lib/voice-stream';
 import {LocalListener} from './local-listener';
 import {VoiceSession,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
@@ -161,17 +162,51 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   setHeard(question);setReply('');setPhase('thinking');
   try{
    const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
-    body:JSON.stringify({question,locale,speak:true,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
-   const data=await res.json();
-   if(signal.aborted)return;
-   if(!res.ok)throw Error(data.error||t('连接暂时中断','Connection interrupted','接続できません'));
-   const turn:VoiceTurn={question,answer:data.answer,citations:data.citations};
-   turns.current.push(turn);
-   setReply(turn.answer);setHeard('');setPhase('speaking');
-   focus(citationIds(turn.citations));
-   session.speak(turn.answer,lang,listen,()=>{
-    pause();setNotice(t('朗读不可用，可查看字幕','Playback unavailable. Captions are visible.','音声を再生できません。字幕をご覧ください。'));
-   },undefined,setLine,data.audio);
+    body:JSON.stringify({question,locale,stream:true,speak:false,useMemory:false,history:turns.current.slice(-3).map(({question,answer})=>({question,answer}))})});
+   const interrupted=t('连接暂时中断','Connection interrupted','接続できません');
+   if(!res.ok)throw Error((await res.json()).error||interrupted);
+   const pending:string[]=[];
+   let playing=false,complete=false,accepted='';
+   function play(audio?:string){
+    if(signal.aborted||playing)return;
+    const sentence=pending.shift();
+    if(!sentence){
+     if(complete)listen();
+     else setPhase('thinking');
+     return;
+    }
+    playing=true;
+    setLine('');setReply(sentence);setHeard('');setPhase('speaking');
+    session.speak(sentence,lang,()=>{playing=false;play();},()=>{
+     pause();setNotice(t('朗读不可用，可查看字幕','Playback unavailable. Captions are visible.','音声を再生できません。字幕をご覧ください。'));
+    },undefined,setLine,audio);
+   }
+   function accept(data:Omit<VoiceTurn,'question'>&{audio?:string},final:boolean){
+    if(signal.aborted)return;
+    if(!data.answer.startsWith(accepted))throw Error(interrupted);
+    const next=data.answer.slice(accepted.length).trim();
+    if(next){
+     accepted=data.answer;
+     pending.push(next);
+     focus(citationIds(data.citations));
+    }
+    if(final){
+     complete=true;
+     turns.current.push({question,answer:data.answer,citations:data.citations});
+    }
+    play(data.audio);
+   }
+   if(res.headers?.get('content-type')?.includes('application/x-ndjson')&&res.body){
+    for await(const line of lines(res.body)){
+     if(signal.aborted)return;
+     const record=JSON.parse(line);
+     if(record.done){accept(record.done,true);return;}
+     if(!record.part)throw Error(interrupted);
+     accept(record.part,false);
+    }
+    throw Error(interrupted);
+   }
+   accept(await res.json(),true);
   }catch(e){
    if(signal.aborted)return;
    pause();setNotice((e as Error).message);

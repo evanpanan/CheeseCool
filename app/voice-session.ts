@@ -2,6 +2,7 @@ import {preferredVoice,deviceSpeech} from '@/lib/voice-speech';
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
+ onspeechstart?:()=>void;onspeechend?:()=>void;
  onaudiostart?:()=>void;onend:()=>void;onerror:(event?:{error?:string})=>void;
 };
 export function recognizer(){
@@ -90,6 +91,25 @@ export class VoiceSession{
     started=true;
     ready?.();
    };
+   // Shorten the fallback only when the browser detects a pause after
+   // a complete sentence. New speech cancels it even before the next interim.
+   let ended=false;
+   const settle=()=>{
+    clearTimeout(this.silence);
+    if(!transcript)return;
+    const complete=/[。！？!?]$/.test(transcript);
+    this.silence=setTimeout(()=>finish(transcript),ended&&complete?550:1800);
+   };
+   mic.onspeechstart=()=>{
+    if(token!==this.generation)return;
+    ended=false;
+    clearTimeout(this.silence);
+   };
+   mic.onspeechend=()=>{
+    if(token!==this.generation)return;
+    ended=true;
+    settle();
+   };
    mic.onresult=e=>{
     if(token!==this.generation)return;
     mic.onaudiostart?.();
@@ -99,9 +119,7 @@ export class VoiceSession{
     if(text===transcript)return;
     transcript=text;
     preview(text);
-    clearTimeout(this.silence);
-    // Some mobile engines deliver interim results but delay both final and end.
-    if(text)this.silence=setTimeout(()=>finish(text),1800);
+    settle();
    };
    mic.onerror=e=>terminal('',e?.error||'unavailable');
    mic.onend=()=>terminal(transcript);

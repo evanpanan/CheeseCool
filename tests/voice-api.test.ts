@@ -101,3 +101,12 @@ test('latest bookmark uses owner creation order even after a topic switch and fo
  const none=await (await empty.post({question:'我最近收藏了什么'})).json();
  assert.deepEqual(none.citations,[]);assert.match(none.answer,/还没有收藏/);
 });
+test('streaming is private and opt-in and retains the verified final answer',async()=>{
+ const {post}=await setup('app/api/voice/route.ts');
+ const response=await post({question:'饮食记录',useMemory:true,stream:true,speak:false});
+ assert.match(response.headers.get('content-type'),/application\/x-ndjson/);
+ assert.match(response.headers.get('cache-control'),/private, no-store/);
+ const {done}=JSON.parse(await response.text());
+ assert.equal(done.answer,'ok');
+ assert.ok(done.citations[0].bookmark_id.startsWith('memory:'));
+});
