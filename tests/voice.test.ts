@@ -327,3 +327,59 @@ test('topic arrangement reuses cited nodes, avoids Q&A and never borrows a diffe
   assert.equal(calls.length,1);
  }finally{w.close();}
 });
+
+function retryClock(w:any){
+ const tasks=new Map<number,()=>void>();
+ let id=0;
+ w.setTimeout=(fn:()=>void)=>{tasks.set(++id,fn);return id;};
+ w.clearTimeout=(key:number)=>tasks.delete(key);
+ return ()=>{
+  const batch=[...tasks.values()];
+  tasks.clear();
+  for(const fn of batch)fn();
+ };
+}
+test('call recovers before first speech across WebKit abort/end and rapid empty sessions',async()=>{
+ const {w,mics,calls,say}=await fixture('reconnect');
+ try{
+  const tick=retryClock(w);
+  let aborts=0;
+  const first=mics[0];
+  first.abort=()=>aborts++;
+  first.onerror({error:'aborted'});first.onend();tick();
+  assert.equal(mics.length,2);
+  assert.equal(aborts,0);
+  first.onerror({error:'not-allowed'});
+  for(let i=0;i<5;i++){mics.at(-1).onend();tick();}
+  await wait();
+  assert.equal(mics.length,7);
+  assert.equal(w.document.querySelector('dialog').dataset.phase,'listening');
+  assert.equal(calls.length,0);
+  await say('最近收藏了什么');
+  assert.equal(calls.length,1);
+  assert.equal(calls[0][1].question,'最近收藏了什么');
+ }finally{w.close();}
+});
+test('recovery is bounded and never restarts after mute, hidden page or hangup',async()=>{
+ const {w,mics,click,calls}=await fixture('stop-recovery');
+ try{
+  const tick=retryClock(w);
+  function interrupt(){mics.at(-1).onerror({error:'aborted'});}
+  interrupt();await click('静音');tick();assert.equal(mics.length,1);
+  await click('继续说');interrupt();
+  Object.defineProperty(w.document,'hidden',{value:true,configurable:true});
+  w.document.dispatchEvent(new w.Event('visibilitychange'));tick();await wait();
+  assert.equal(mics.length,2);
+  Object.defineProperty(w.document,'hidden',{value:false});
+  await click('继续说');
+  for(let i=0;i<20;i++){interrupt();tick();}
+  await wait();
+  assert.ok(mics.length>3&&mics.length<20);
+  assert.equal(w.document.querySelector('dialog').dataset.phase,'paused');
+  assert.doesNotMatch(w.document.body.textContent,/麦克风权限/);
+  await click('继续说');interrupt();
+  const count=mics.length;
+  await click('挂断');tick();
+  assert.equal(mics.length,count);assert.equal(calls.length,0);
+ }finally{w.close();}
+});

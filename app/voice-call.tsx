@@ -35,7 +35,6 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const selection=useRef<{ids?:string[];topic?:string}>({});
- const idleCount=useRef(0);
  const active=records.find(x=>x.id===selected);
  const historyLabel=t('通话记录','Call history','通話履歴');
  const keyboard=t('转文字','Text','文字入力');
@@ -71,10 +70,14 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   setReply(t('当前没有可排列的芝士','No nodes in this view','表示できるノードがありません'));
  }
  function listen(){
-  cancel();setPhase('listening');setLine('');setNotice('');setHeard('');
+  cancel();
+  connect(performance.now(),0);
+ }
+ function connect(since:number,attempts:number){
+  if(document.hidden){pause();return;}
+  setPhase('listening');setLine('');setNotice('');setHeard('');
   session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
    clearTimeout(sequence.current);
-   idleCount.current=0;
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
    const last=turns.current.at(-1);
    const command=layoutCommand(text,last&&{question:last.question,ids:citationIds(last.citations)});
@@ -104,11 +107,21 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    selection.current={};
    void ask(text);
   },reason=>{
-   if(reason==='no-speech'&&++idleCount.current<4){
-    timer.current=setTimeout(listen,400);return;
+   // Empty recognitions can last milliseconds. Budget by elapsed time,
+   // with a separate cap for engines repeatedly failing at startup.
+   const transient=reason==='no-speech'||reason==='aborted'||reason==='network';
+   if(transient&&!document.hidden&&attempts<10&&performance.now()-since<45000){
+    const delay=Math.min(2400,300*2**attempts);
+    if(delay>500)setNotice(t('正在重新连接语音…','Reconnecting voice…','音声を再接続しています…'));
+    timer.current=setTimeout(()=>connect(since,attempts+1),delay);
+    return;
    }
    pause();
-   setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ'):t('请检查麦克风权限，或转为文字','Check microphone access or switch to text','マイクを確認するか、文字入力に切り替えてください'));
+   setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ')
+    :reason==='not-allowed'?t('请检查麦克风权限，或转为文字','Check microphone access or switch to text','マイクを確認するか、文字入力に切り替えてください')
+    :reason==='audio-capture'?t('麦克风不可用，请检查输入设备','Check your microphone input','マイクの入力を確認してください')
+    :reason==='network'?t('语音服务连接失败，请检查网络','Check your network connection','ネットワーク接続を確認してください')
+    :t('语音识别暂时不可用，请重试或转文字','Speech recognition unavailable. Retry or type.','音声認識を再試行するか、文字入力に切り替えてください'));
   });
  }
  async function ask(question:string){
@@ -134,15 +147,17 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function start(){
   started.current=Date.now();setSeconds(0);setReply('');setReview(false);setSelected('');
-  idleCount.current=0;listen();
+  listen();
  }
  useEffect(()=>{
   window.addEventListener('cheesecool:layout-empty',emptyLayout);
   const el=dialog.current!;el.showModal?.();el.focus({preventScroll:true});
   const hide=()=>{if(document.hidden)pause();};
   document.addEventListener('visibilitychange',hide);
-  timer.current=setTimeout(()=>{if(!document.hidden)listen();else pause();},0);
-  return ()=>{window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
+  // Keep startup in the current task without double-starting on Strict Mode remount.
+  let mounted=true;
+  queueMicrotask(()=>{if(mounted)listen();});
+  return ()=>{mounted=false;window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
  },[]);
  useEffect(()=>{
   if(review)return;
@@ -187,7 +202,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('想聊点什么？','What’s on your mind?','何について話しますか？')}</div>
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
-     <button onClick={()=>{if(paused||interrupt){idleCount.current=0;listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
+     <button onClick={()=>{if(paused||interrupt){listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
      <button className="call-end" onClick={()=>end()}><Glyph name="end"/>{t('挂断','End','終了')}</button>
      <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
     </div>

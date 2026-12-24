@@ -72,7 +72,13 @@ export class VoiceSession{
    this.cancel();
    if(text)done(text);else fail(reason);
   };
-  const error=(event?:{error?:string})=>finish('',event?.error||'unavailable');
+  // The engine is already stopping. Re-aborting it on WebKit can interrupt
+  // the following session. Ignore late events from a previous microphone.
+  const terminal=(text:string,reason?:string)=>{
+   if(token!==this.generation)return;
+   this.recognition=undefined;
+   finish(text,reason);
+  };
   try{
    const mic=this.recognition=new Type();
    mic.lang=lang;
@@ -90,10 +96,13 @@ export class VoiceSession{
     // Some mobile engines deliver interim results but delay both final and end.
     if(text)this.silence=setTimeout(()=>finish(text),1800);
    };
-   mic.onerror=error;
-   mic.onend=()=>finish(transcript);
+   mic.onerror=e=>terminal('',e?.error||'unavailable');
+   mic.onend=()=>terminal(transcript);
    mic.start();
-  }catch{error();}
+  }catch(e){
+   const name=(e as {name?:string})?.name;
+   terminal('',name==='NotAllowedError'?'not-allowed':name==='InvalidStateError'||name==='AbortError'?'aborted':'unavailable');
+  }
  }
  request(){
   this.cancel();
