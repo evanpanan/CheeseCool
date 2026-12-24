@@ -2,7 +2,7 @@ import {preferredVoice,deviceSpeech} from '@/lib/voice-speech';
 type Recognition={
  lang:string;interimResults:boolean;continuous?:boolean;start():void;abort():void;
  onresult:(e:{results:ArrayLike<{0:{transcript:string};isFinal:boolean}>})=>void;
- onend:()=>void;onerror:(event?:{error?:string})=>void;
+ onaudiostart?:()=>void;onend:()=>void;onerror:(event?:{error?:string})=>void;
 };
 export function recognizer(){
  const browser=window as Window & {SpeechRecognition?:new()=>Recognition;webkitSpeechRecognition?:new()=>Recognition};
@@ -61,7 +61,7 @@ export class VoiceSession{
   }else if(this.playing)window.speechSynthesis?.cancel();
   this.playing=false;
  }
- listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void){
+ listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void,ready?:()=>void){
   this.cancel();
   const Type=recognizer();
   if(!Type)return fail();
@@ -84,8 +84,15 @@ export class VoiceSession{
    mic.lang=lang;
    mic.interimResults=true;
    mic.continuous=false;
+   let started=false;
+   mic.onaudiostart=()=>{
+    if(token!==this.generation||started)return;
+    started=true;
+    ready?.();
+   };
    mic.onresult=e=>{
     if(token!==this.generation)return;
+    mic.onaudiostart?.();
     const parts=Array.from(e.results);
     const text=parts.map(x=>x[0].transcript).join('').trim();
     if(text&&parts.every(x=>x.isFinal)){finish(text);return;}

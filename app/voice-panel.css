@@ -115,3 +115,5 @@ html[data-theme=dark] .voice-call[data-review=false] .call-dock{
  background:linear-gradient(155deg,#242435ed,#151622f5);
  border-color:#ffffff24;box-shadow:0 10px 50px #02020a38,inset 0 1px #ffffff0d;
 }
+.call-dock .local-offer{display:grid;gap:10px}
+.call-dock .local-offer button.voice-primary{min-height:46px;background:var(--ui-text);color:var(--ui-bg);border-radius:16px}

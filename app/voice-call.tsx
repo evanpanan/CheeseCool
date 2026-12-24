@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,layoutCommand} from '@/lib/voice-layout';
+import {LocalListener} from './local-listener';
 import {VoiceSession,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
@@ -35,6 +36,9 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const turns=useRef<VoiceTurn[]>([]),started=useRef(Date.now()),timer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const selection=useRef<{ids?:string[];topic?:string}>({});
+ const local=useRef<LocalListener|null>(null);
+ const [offerLocal,setOfferLocal]=useState(false);
+ const [stage,setStage]=useState(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
  const active=records.find(x=>x.id===selected);
  const historyLabel=t('通话记录','Call history','通話履歴');
  const keyboard=t('转文字','Text','文字入力');
@@ -42,13 +46,14 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const control=paused?t('继续说','Resume','再開'):interrupt?t('打断','Interrupt','割り込む'):t('静音','Mute','ミュート');
  const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
  function cancel(){
-  session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
+  local.current?.cancel();session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
  }
  function pause(){
-  cancel();setLine('');setPhase('paused');
+  local.current?.dispose();cancel();setStage('');setLine('');setPhase('paused');
  }
  function archive(){
   cancel();
+  local.current?.dispose();local.current=null;setOfferLocal(false);
   selection.current={};
   const list=turns.current;
   if(!list.length)return;
@@ -76,7 +81,10 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  function connect(since:number,attempts:number){
   if(document.hidden){pause();return;}
   setPhase('listening');setLine('');setNotice('');setHeard('');
-  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},text=>{
+  setOfferLocal(false);
+  const received=(text:string)=>{
+   clearTimeout(timer.current);
+   setStage('');
    clearTimeout(sequence.current);
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
    const last=turns.current.at(-1);
@@ -106,22 +114,46 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    if(spokenIntent(text).kind!=='ask'||text.length>240){type(text);return;}
    selection.current={};
    void ask(text);
-  },reason=>{
-   // Empty recognitions can last milliseconds. Budget by elapsed time,
-   // with a separate cap for engines repeatedly failing at startup.
+  };
+  if(local.current){
+   void local.current.listen(lang,received,reason=>{
+    if(reason!=='no-speech')local.current=null;
+    pause();
+    setNotice(reason==='no-speech'?t('没有听到声音，点继续说','No speech detected. Tap Resume.','音声がありません。再開してください')
+     :reason==='not-allowed'?t('请检查麦克风权限','Check microphone access','マイクの権限を確認してください')
+     :t('本机识别未能启动，请检查设备或网络','Check device and network for local recognition','端末とネットワークを確認してください'));
+   },state=>setStage(state==='loading'?t('正在准备本机识别','Preparing on-device recognition','端末内認識を準備中')
+    :state==='decoding'?t('本机识别中','Transcribing on device','端末内認識中'):t('正在听 · 本机','Listening on device','端末で聞き取り中')));
+   return;
+  }
+  let audioAt:number|undefined;
+  setStage(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
+  const failed=(reason?:string)=>{
+   clearTimeout(timer.current);
+   // A real silence timeout is different from WebKit ending before capture.
+   const idle=reason==='no-speech'&&audioAt!==undefined&&performance.now()-audioAt>=2000;
    const transient=reason==='no-speech'||reason==='aborted'||reason==='network';
-   if(transient&&!document.hidden&&attempts<10&&performance.now()-since<45000){
-    const delay=Math.min(2400,300*2**attempts);
-    if(delay>500)setNotice(t('正在重新连接语音…','Reconnecting voice…','音声を再接続しています…'));
-    timer.current=setTimeout(()=>connect(since,attempts+1),delay);
+   if(transient&&!document.hidden&&(idle||attempts===0)&&performance.now()-since<45000){
+    setStage(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
+    timer.current=setTimeout(()=>connect(since,idle?0:1),idle?150:450);
     return;
    }
    pause();
+   if(!idle&&reason!=='not-allowed'&&reason!=='audio-capture'){
+    setOfferLocal(typeof navigator.mediaDevices?.getUserMedia==='function'&&typeof window.AudioContext==='function'&&typeof window.AudioWorkletNode==='function'&&typeof window.Worker==='function');
+   }
+   if(reason==='no-speech'&&!idle)reason='unavailable';
    setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ')
     :reason==='not-allowed'?t('请检查麦克风权限，或转为文字','Check microphone access or switch to text','マイクを確認するか、文字入力に切り替えてください')
     :reason==='audio-capture'?t('麦克风不可用，请检查输入设备','Check your microphone input','マイクの入力を確認してください')
     :reason==='network'?t('语音服务连接失败，请检查网络','Check your network connection','ネットワーク接続を確認してください')
     :t('语音识别暂时不可用，请重试或转文字','Speech recognition unavailable. Retry or type.','音声認識を再試行するか、文字入力に切り替えてください'));
+  };
+  timer.current=setTimeout(()=>{session.cancel();failed('timeout');},12000);
+  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},received,failed,()=>{
+   clearTimeout(timer.current);
+   audioAt=performance.now();
+   setStage('');
   });
  }
  async function ask(question:string){
@@ -157,7 +189,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   // Keep startup in the current task without double-starting on Strict Mode remount.
   let mounted=true;
   queueMicrotask(()=>{if(mounted)listen();});
-  return ()=>{mounted=false;window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
+  return ()=>{mounted=false;local.current?.dispose();window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
  },[]);
  useEffect(()=>{
   if(review)return;
@@ -198,15 +230,19 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   </>:<>
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
-    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{status[phase]}</strong><time>{clock}</time></div>
-    <div ref={caption} className="call-caption" aria-live="polite">{heard||line||reply||notice||t('想聊点什么？','What’s on your mind?','何について話しますか？')}</div>
+    <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{stage||status[phase]}</strong><time>{clock}</time></div>
+    <div ref={caption} className="call-caption" aria-live="polite">{notice||heard||line||reply||(stage?'':t('想聊点什么？','What’s on your mind?','何について話しますか？'))}</div>
+    {offerLocal&&<div className="local-offer">
+     <small>{t('首次下载约 64 MB · 仅发送识别后的问题文字','First download ~64 MB · Only question text is sent','初回約64 MB・質問のテキストのみ送信')}</small>
+     <button className="voice-primary" onClick={()=>{local.current=new LocalListener();listen();}}>{t('启用本机识别','Use on-device recognition','端末内認識を使う')}</button>
+    </div>}
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
      <button onClick={()=>{if(paused||interrupt){listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
      <button className="call-end" onClick={()=>end()}><Glyph name="end"/>{t('挂断','End','終了')}</button>
      <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
     </div>
-    <small>{notice&&(heard||reply)?notice:t('浏览器可能联网识别 · 文字记录仅保存在本机','Recognition may use the network · Transcripts on this device','オンライン音声認識 · 履歴は端末内のみ')}</small>
+    <small>{local.current?t('音频仅在本机处理','Audio stays on this device','音声は端末内で処理されます'):t('浏览器可能联网识别 · 文字记录仅保存在本机','Recognition may use the network · Transcripts on this device','オンライン音声認識 · 履歴は端末内のみ')}</small>
    </div>
   </>}
  </dialog>,document.body);

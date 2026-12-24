@@ -350,9 +350,17 @@ test('call recovers before first speech across WebKit abort/end and rapid empty 
   assert.equal(mics.length,2);
   assert.equal(aborts,0);
   first.onerror({error:'not-allowed'});
-  for(let i=0;i<5;i++){mics.at(-1).onend();tick();}
+  assert.doesNotMatch(w.document.body.textContent,/正在听/);
+  let time=0;
+  w.performance.now=()=>time;
+  for(let i=0;i<5;i++){
+   mics.at(-1).onaudiostart();time+=3000;
+   mics.at(-1).onend();tick();
+  }
+  mics.at(-1).onaudiostart();
   await wait();
   assert.equal(mics.length,7);
+  assert.match(w.document.body.textContent,/正在听/);
   assert.equal(w.document.querySelector('dialog').dataset.phase,'listening');
   assert.equal(calls.length,0);
   await say('最近收藏了什么');
@@ -374,12 +382,74 @@ test('recovery is bounded and never restarts after mute, hidden page or hangup',
   await click('继续说');
   for(let i=0;i<20;i++){interrupt();tick();}
   await wait();
-  assert.ok(mics.length>3&&mics.length<20);
+  assert.equal(mics.length,4);
   assert.equal(w.document.querySelector('dialog').dataset.phase,'paused');
   assert.doesNotMatch(w.document.body.textContent,/麦克风权限/);
   await click('继续说');interrupt();
   const count=mics.length;
   await click('挂断');tick();
   assert.equal(mics.length,count);assert.equal(calls.length,0);
+ }finally{w.close();}
+});
+
+test('after repeated Safari abort, local recognition requires a click, submits once and releases input',async()=>{
+ const {w,mics,click,calls}=await fixture('device');
+ try{
+  const tracks:any[]=[],nodes:any[]=[],workers:any[]=[];
+  w.Worker=class{
+   onmessage:any;
+   constructor(){workers.push(this);}
+   postMessage(msg:any){this.onmessage({data:msg.type==='load'?{type:'ready'}:{type:'text',text:'上周的文章'}});}
+   terminate(){}
+  };
+  w.AudioContext=class{
+   sampleRate=48000;
+   audioWorklet={addModule:async()=>{}};
+   async resume(){}
+   async close(){}
+   createMediaStreamSource(){return {connect(){}};}
+  };
+  w.AudioWorkletNode=class{
+   port={close(){}};
+   constructor(){nodes.push(this);}
+   connect(){}disconnect(){}
+  };
+  Object.defineProperty(w.navigator,'mediaDevices',{value:{getUserMedia:async()=>{
+   const track={enabled:true,stopped:false,stop(){this.stopped=true;}};
+   tracks.push(track);return {getAudioTracks:()=>[track],getTracks:()=>[track]};
+  }}});
+  mics[0].onerror({error:'aborted'});
+  await new Promise(resolve=>setTimeout(resolve,800));
+  mics[1].onerror({error:'aborted'});await wait();
+  assert.equal(workers.length,0);assert.equal(tracks.length,0);
+  assert.doesNotMatch(w.document.body.textContent,/正在听|正在重新连接/);
+  await click('启用本机识别');
+  assert.match(w.document.body.textContent,/正在听 · 本机/);
+  assert.equal(workers.length,1);assert.equal(tracks[0].enabled,true);
+  const send=nodes[0].port.onmessage;
+  send({data:new Float32Array(48000)});send({data:new Float32Array(48000)});
+  await wait();
+  assert.equal(tracks[0].stopped,true);
+  assert.equal(calls.length,1);assert.equal(calls[0][1].question,'上周的文章');
+  w.audio.onend();await wait();assert.equal(tracks.length,2);
+  await click('挂断');assert.equal(tracks[1].stopped,true);
+ }finally{w.close();}
+});
+
+test('silent startup times out and late audio cannot turn listening back on',async()=>{
+ const {w,mics,calls,click}=await fixture('timeout');
+ try{
+  await click('静音');
+  const tick=retryClock(w);
+  await click('继续说');
+  assert.doesNotMatch(w.document.body.textContent,/正在听/);
+  tick();await wait();
+  mics[1].onaudiostart();
+  mics[1].onresult({results:[{0:{transcript:'迟到的语音'},isFinal:true}]});
+  tick();await wait();
+  assert.equal(w.document.querySelector('dialog').dataset.phase,'paused');
+  assert.equal(calls.length,0);
+  assert.equal(mics.length,2);
+  assert.doesNotMatch(w.document.body.textContent,/正在听|正在重新连接/);
  }finally{w.close();}
 });
