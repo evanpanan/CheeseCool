@@ -22,7 +22,7 @@ function installLanguage(labels:Record<string,readonly [string,string]>){
   if(locale!=='zh-CN'){
    const en=locale==='en';
    if(Object.hasOwn(labels,key))after=before.replace(key,labels[key][en?0:1]);
-   else after=before.replace(/^研究此星群 · (\d+) 条$/,en?'Research · $1':'この星座を研究 · $1')
+   else after=before.replace(/^星群洞察 · (\d+) 条$/,en?'Insights · $1':'星群のインサイト · $1')
     .replace(/^复制本条与关联共 (\d+) 条 · 含笔记与批注$/,en?'$1 items with notes and annotations':'$1 件・メモと注釈を含む')
     .replace(/^搜索结果 · (\d+) 条$/,en?'Results · $1':'検索結果 · $1')
     .replace(/^复制 (\d+) 条给 AI$/,en?'Copy $1 for AI':'$1 件を AI にコピー');

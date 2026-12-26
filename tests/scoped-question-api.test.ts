@@ -5,3 +5,15 @@ const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000
 const request=(body:object)=>new Request('https://cheese.test/api/knowledge',{method:'POST',headers:{origin:'https://cheese.test'},body:JSON.stringify(body)});
 test('scope is canonical, checked before quota, threaded into retrieval and atomically appended',async()=>{const h=await fixture();let r=await h.api.POST(request({question:'总结',scope_ids:[a,a]}));assert.equal(r.status,200);assert.deepEqual(h.calls.find(n=>n.retrieve).retrieve,[a]);assert.deepEqual(h.calls.find(n=>n.name==='append_scoped_knowledge_conversation').args.scope_ids,[a]);h.state.visible=false;h.calls.length=0;r=await h.api.POST(request({question:'总结',scope_ids:[b]}));assert.equal(r.status,404);assert.equal(h.calls.length,0);});
 test('followups inherit persisted scope and cannot widen or convert an unscoped thread',async()=>{const h=await fixture();h.state.existing={scope_ids:[a],turns:[],version:1};let r=await h.api.POST(request({question:'继续',conversation_id:id,expected_version:1}));assert.equal(r.status,200);assert.deepEqual(h.calls.find(n=>n.retrieve).retrieve,[a]);h.calls.length=0;r=await h.api.POST(request({question:'继续',conversation_id:id,scope_ids:[b]}));assert.equal(r.status,409);assert.equal(h.calls.length,0);h.state.existing.scope_ids=null;r=await h.api.POST(request({question:'继续',conversation_id:id,scope_ids:[a]}));assert.equal(r.status,409);r=await h.api.POST(request({question:'继续',scope_ids:[]}));assert.equal(r.status,400);});
+
+test('insights require at least two distinct accessible documents before charging quota',async()=>{
+ const h=await fixture();
+ for(const scope_ids of [undefined,[a],[a,a]]){
+  const r=await h.api.POST(request({operation:'insight',question:'洞察',scope_ids}));
+  assert.equal(r.status,400);
+ }
+ h.state.visible=false;
+ const denied=await h.api.POST(request({operation:'insight',question:'洞察',scope_ids:[a,b]}));
+ assert.equal(denied.status,404);
+ assert.equal(h.calls.length,0);
+});

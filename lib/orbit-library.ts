@@ -91,7 +91,7 @@ function addClusterResearch(){
  button.type='button';
  button.className='app-action';
  button.dataset.researchCluster='';
- button.textContent='研究此星群 · '+ids.length+' 条';
+ button.textContent='星群洞察 · '+ids.length+' 条';
  button.setAttribute('aria-label','用 AI 研究当前芝士和直接关联，共 '+ids.length+' 条');
  button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids,title},'*');
  list.before(button);

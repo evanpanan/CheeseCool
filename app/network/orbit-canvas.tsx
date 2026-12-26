@@ -245,7 +245,7 @@ export function OrbitCanvas(props: Props) {
       observer?.disconnect();
       const call=window.document.querySelector<HTMLElement>('.voice-call[open][data-review=false]');
       if(call)call.dataset.focused=String(!!layout||ids.length>0&&latest.current.graph.nodes.some(node=>ids.includes(node.id)));
-      const element=call?.querySelector('.call-dock')??window.document.querySelector('.voice-panel[open],.workspace-question-overlay[data-graph-focus=true] .workspace-question');
+      const element=call?.querySelector('.call-dock')??window.document.querySelector('.voice-panel[open],.finding-dialog[open],.workspace-question-overlay[data-graph-focus=true] .workspace-question');
       const send=()=>{
         const canvas=frame.current,box=canvas?.getBoundingClientRect(),panel=element?.getBoundingClientRect();
         const area=panel&&box&&panel.width>0?(!call&&panel.left-box.left>200?{right:panel.left-box.left-12}:{bottom:panel.top-box.top-10,call:!!call}):undefined;

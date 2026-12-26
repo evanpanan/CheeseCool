@@ -34,3 +34,20 @@ export function connectionDiscoveries(rows:Analysis[],sources:Source[],recentId?
  const rank=(f:Finding)=>weight[f.kind]+(f.items.some(i=>i.id===recentId)?4:0);
  return results.sort((a,b)=>rank(b)-rank(a));
 }
+
+// One hop only. A shared document is a reason to compare, never proof that
+// the two other sources agree. Don't mix old versions or unverified handles.
+export function insightContext(current:Finding,rows:Finding[]){
+ const anchors=new Map(current.items.filter(i=>i.hash).map(i=>[i.id,i.hash]));
+ const items=new Map(current.items.map(i=>[i.id,i]));
+ const connections:Finding[]=[];
+ for(const row of rows){
+  if(row.signal||row.id===current.id||row.items.length!==2)continue;
+  if(!row.items.some(i=>i.hash&&anchors.get(i.id)===i.hash))continue;
+  const other=row.items.find(i=>i.hash&&!items.has(i.id));
+  if(!other)continue;
+  items.set(other.id,other);connections.push(row);
+  if(connections.length===4)break;
+ }
+ return {items:[...items.values()],connections};
+}

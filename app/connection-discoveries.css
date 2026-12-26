@@ -31,7 +31,13 @@
 @media(max-width:650px){
  .finding-entry{bottom:calc(88px + env(safe-area-inset-bottom));left:12px}
  body:has(.notice-trigger[aria-expanded=true]) .finding-entry{visibility:hidden}
- .finding-dialog{margin:auto 0 0;width:100%;max-width:100%;border-radius:24px 24px 0 0}
+ .finding-dialog{max-height:74dvh;margin:auto 0 0;width:100%;max-width:100%;border-radius:24px 24px 0 0}
  .finding-dialog footer{padding:10px 10px calc(10px + env(safe-area-inset-bottom));gap:0;flex-wrap:wrap}
 }
 .finding-dialog .finding-idea{border-inline-start:2px solid var(--ui-accent-text);padding-inline-start:12px;color:var(--ui-body);font-size:14px}
+.finding-dialog h3{font-size:18px;line-height:1.45;margin:8px 0 12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.finding-dialog .insight-cross{margin:20px 0 6px;padding-top:16px;border-top:1px solid var(--ui-line)}
+.finding-dialog .insight-cross button{display:block;width:100%;text-align:left;line-height:1.6;padding:10px 0;color:var(--ui-body);overflow-wrap:anywhere}
+.insight-cross small{display:block;font-weight:600;margin-bottom:4px}
+.finding-dialog .insight-scope{width:100%;justify-content:center;border:1px solid var(--ui-line);margin:0 0 6px;font-weight:600}
+@media(min-width:651px){.finding-dialog{margin:20px 20px 20px auto;max-height:calc(100dvh - 40px)}}

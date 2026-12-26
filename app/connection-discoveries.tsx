@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useLanguage} from './language';
 import {WorkspaceQuestion} from './workspace-question';
-import type {Finding} from '@/lib/connection-discoveries';
+import {insightContext,type Finding} from '@/lib/connection-discoveries';
 
 type Props={clues?:Finding[];owner:string;recent?:string;hidden:boolean;locate:(id:string)=>void};
 export function ConnectionDiscoveries({owner,recent,hidden,locate,clues=[]}:Props){
@@ -14,7 +14,12 @@ export function ConnectionDiscoveries({owner,recent,hidden,locate,clues=[]}:Prop
  });
  const [rows,setRows]=useState<Finding[]>([]);
  const [current,setCurrent]=useState<Finding>();
- const [research,setResearch]=useState(false);
+ const [research,setResearch]=useState<false|'pair'|'cluster'>(false);
+ useEffect(()=>{
+  if(!current||research)return;
+  const frame=window.requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent('cheesecool:voice-focus',{detail:current.items.map(item=>item.id)})));
+  return ()=>{window.cancelAnimationFrame(frame);window.dispatchEvent(new CustomEvent('cheesecool:voice-focus',{detail:[]}));};
+ },[current,research]);
  const dialog=useRef<HTMLDialogElement>(null);
  const visible=[...rows,...clues].filter(row=>!seen.includes(row.id));
  const active=!!current;
@@ -52,7 +57,7 @@ export function ConnectionDiscoveries({owner,recent,hidden,locate,clues=[]}:Prop
   return ()=>el.close();
  },[active,research]);
  if(!current&&(hidden||!visible.length))return null;
- const name=t('新发现','Discoveries','新しい発見');
+ const name=t('洞察','Insights','インサイト');
  const labels={
   related:t('发现联系','Connection','関連する内容'),
   contradict:t('可能有分歧','Possible disagreement','見解の違い'),
@@ -66,8 +71,12 @@ export function ConnectionDiscoveries({owner,recent,hidden,locate,clues=[]}:Prop
  if(!current)return <button className="finding-entry" aria-haspopup="dialog" onClick={()=>setCurrent(visible[0])}>
   <span aria-hidden="true">✧</span>{name}<b>{visible.length}</b>
  </button>;
- if(research)return <WorkspaceQuestion open scope={{ids:current.items.map(i=>i.id),items:current.items.map(({id,title})=>({id,title})),title:current.items.map(i=>i.title).join(' × ')}}
-  draft={prompts[current.kind]} onClose={()=>setResearch(false)}/>;
+ const context=insightContext(current,visible);
+ if(research){
+  const items=research==='cluster'?context.items:current.items;
+  return <WorkspaceQuestion open graphFocus startInsight={research==='cluster'} scope={{ids:items.map(i=>i.id),items:items.map(({id,title})=>({id,title})),title:items.map(i=>i.title).join(' × ')}}
+   draft={research==='pair'?prompts[current.kind]:''} onClose={()=>setResearch(false)}/>;
+ }
  function dismiss(id:string){
   const next=[...seen,id].slice(-100);
   try{localStorage.setItem(key,JSON.stringify(next));}catch{}
@@ -90,19 +99,29 @@ export function ConnectionDiscoveries({owner,recent,hidden,locate,clues=[]}:Prop
    <button aria-label={t('关闭','Close','閉じる')} onClick={()=>setCurrent(undefined)}>×</button>
   </header>
   <section key={current.id}>
+   <h3>{current.items.map(i=>i.title).join(" × ")}</h3>
    <small>{signal?t('星群线索 · 可核对','Graph clue · Verify sources','星群の手がかり'):t('AI 对照了两份资料，建议核对原文','AI comparison · Check both sources','AIによる比較 · 原文をご確認ください')}</small>
    <p>{reason}</p>
    {current.kind==='complement'&&<p className="finding-idea">{t('值得一试 · 把第一份资料的方法用于第二份资料的场景，需要验证哪些前提？','What would you need to verify before applying one source’s approach to the other’s context?','一方の方法をもう一方の状況で試すには、何を検証すべきでしょうか。')}</p>}
+   {current.kind==='contradict'&&<p className="finding-idea">{t('待核实 · 两份原文是否在同一时间、同一前提下讨论同一件事？','Check whether the claims concern the same period and assumptions.','同じ時期、同じ前提の主張か確認してください。')}</p>}
+   <button className="insight-scope" onClick={()=>setResearch('cluster')}>{t('生成星群洞察','Generate insights','インサイトを生成')} · {context.items.length} {t('份资料','sources','件')} →</button>
    {current.items.map(i=><article key={i.id}>
     <button onClick={()=>{setCurrent(undefined);locate(i.id);}}>{i.title} →</button>
     <blockquote>{i.quote}</blockquote>
     {i.hash&&<a href={'/document/'+encodeURIComponent(i.id)+'?version='+encodeURIComponent(i.hash)} target="_blank" rel="noopener noreferrer">{t('核对原文','Check source','原文を確認')} ↗</a>}
    </article>)}
+   {context.connections.length>0&&<div className="insight-cross">
+    <strong>{t('同一份资料还牵出这些线索','Other leads from the same source','同じ資料から見つかった手がかり')}</strong>
+    {context.connections.map(row=><button key={row.id} onClick={()=>setCurrent(row)}>
+     <small>{labels[row.kind]} · {row.items.map(i=>i.title).join(' × ')}</small>{row.reason}
+    </button>)}
+   </div>}
+
   </section>
   <footer>
    <button onClick={()=>dismiss(current.id)}>{t('不再提示','Dismiss','非表示')}</button>
    {visible.length>1&&<button onClick={()=>setCurrent(visible[(index+1)%visible.length])}>{t('下一条','Next','次へ')}</button>}
-   {signal&&(signal.type==='trail'||current.items.some(i=>!i.hash))?<button className="finding-action" onClick={()=>{setCurrent(undefined);locate(current.items[signal.type==='trail'?1:0].id);}}>{t('查看关联','Show connection','関連を見る')}</button>:<button className="finding-action" onClick={()=>setResearch(true)}>{current.kind==='complement'?t('探索新想法','Explore ideas','発想を広げる'):t('对比研究','Compare','比較する')}</button>}
+   {signal&&(signal.type==='trail'||current.items.some(i=>!i.hash))?<button className="finding-action" onClick={()=>{setCurrent(undefined);locate(current.items[signal.type==='trail'?1:0].id);}}>{t('查看关联','Show connection','関連を見る')}</button>:<button className="finding-action" onClick={()=>setResearch('pair')}>{current.kind==='complement'?t('探索新想法','Explore ideas','発想を広げる'):t('对比研究','Compare','比較する')}</button>}
   </footer>
  </dialog>;
 }

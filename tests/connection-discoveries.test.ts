@@ -55,9 +55,13 @@ test('private tray shows evidence, limits research to two sources, dismisses per
    items:['Crosscheck Research','Short TOP Financial','XMAX'].map(title=>({id:title,title,quote:title,hash:''}))}];
   w.eval(bundle.outputFiles[0].text);
   for(let i=0;i<30&&w.document.querySelector('.finding-entry b')?.textContent!=='3';i++)await wait();
-  await click('新发现');
+  await click('洞察');
   assert.equal(w.document.querySelectorAll('blockquote').length,2);
   assert.equal(w.document.querySelector('article a').pathname,'/document/b');
+  await click('生成星群洞察');
+  assert.deepEqual([...w.research.scope.ids],['b','a','c']);
+  assert.equal(w.research.startInsight,true);
+  w.research.onClose();await wait();
   await click('探索新想法');
   assert.deepEqual([...w.research.scope.ids],['b','a']);
   assert.match(w.research.draft,/小实验/);
@@ -65,7 +69,7 @@ test('private tray shows evidence, limits research to two sources, dismisses per
   await click('不再提示');
   assert.equal(w.localStorage.getItem('cheesecool:seen-connections:owner'),'["ab"]');
   await click('手动标题c');assert.equal(w.located,'c');
-  await click('新发现');
+  await click('洞察');
   await click('下一条');
   assert.match(w.document.querySelector('dialog p').textContent,/Crosscheck Research.*Short TOP Financial.*提到了 XMAX/);
   assert.equal(w.document.querySelectorAll('article a').length,0);
@@ -73,4 +77,15 @@ test('private tray shows evidence, limits research to two sources, dismisses per
   await click('查看关联');
   assert.equal(w.located,'Short TOP Financial');
  }finally{w.close();}
+});
+
+test('cross-reading ignores foreign versions, indirect leads and unverified signals',async()=>{
+ const {insightContext}=await import('../lib/connection-discoveries');
+ const [ab,bc,cd]=connectionDiscoveries([pair(0,1),pair(1,2),pair(2,3)],sources);
+ const stale={...bc,items:bc.items.map(i=>({...i,hash:'outdated'}))};
+ const signal={...bc,signal:{type:'handle' as const,term:'username'}};
+ assert.equal(insightContext(ab,[stale,signal,cd]).connections.length,0);
+ const context=insightContext(ab,[bc,bc,cd]);
+ assert.deepEqual(context.items.map(i=>i.id),['b','a','c']);
+ assert.equal(context.connections.length,1);
 });

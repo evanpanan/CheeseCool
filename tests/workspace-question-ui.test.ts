@@ -79,3 +79,20 @@ test('old topic scopes are readable but cannot send prior context into changed m
   assert.deepEqual(h.calls[0].body.scope_ids,[id]);
  }finally{h.cleanup();}
 });
+
+test('insight action runs once on the visible scope and allows ordinary followups',async()=>{
+ const h=await fixture();
+ try{
+  const w=h.w as any;
+  w.__ids=[id,'22222222-2222-4222-8222-222222222222'];w.__render(true);
+  await h.wait(()=>w.document.querySelector('.insight-start'));
+  assert.equal(h.calls.length,0);
+  w.document.querySelector('.insight-start').click();
+  await h.wait(()=>w.document.querySelector('.question-citations'));
+  assert.equal(h.calls[0].body.operation,'insight');
+  assert.deepEqual(h.calls[0].body.scope_ids,w.__ids);
+  await h.type('核对日期');h.submit();await h.wait(()=>h.calls.length===2);
+  assert.equal(h.calls[1].body.operation,undefined);
+  assert.equal(h.calls[1].body.conversation_id,thread);
+ }finally{h.cleanup();}
+});
