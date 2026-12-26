@@ -1,5 +1,9 @@
 import type {Language} from './language';
 export const messages:Record<string,readonly [string,string]>={
+ "翻译摘要":["Translate summary","要約を翻訳"],
+ "翻译标题":["Translate title","タイトルを翻訳"],
+ "翻译原文":["Translate text","本文を翻訳"],
+ "翻译":["Translate","翻訳"],
  "虚线为临时连线":["Dashed links are temporary","破線は一時的なリンクです"],
  "复制":["Copy", "コピー"],
  "选择全文":["Select all", "すべて選択"],

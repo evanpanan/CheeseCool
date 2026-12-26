@@ -2,6 +2,7 @@
 import {canvasHealthAction} from '@/lib/canvas-watchdog';
 import {flushSync} from 'react-dom';
 import {useLanguage} from '../language';
+import {TranslationReader,type TranslationInput} from '../translation-reader';
 import {VoicePanel} from '../voice-panel';
 import {GraphLoading} from './graph-loading';
 import {requestLibrary,requestLibraryItem,requestLibraryTags,type LibraryItem} from '@/lib/library-client';
@@ -53,6 +54,7 @@ export function OrbitCanvas(props: Props) {
   const libraryRequest=useRef<AbortController|null>(null),libraryRestoreAbort=useRef<AbortController|null>(null),libraryItems=useRef(new Map<string,LibraryItem>()),libraryRestore=useRef<{id:string;state:'loading'|'success'|'failed'}|null>(null);
   useEffect(()=>()=>{libraryRequest.current?.abort();libraryRestoreAbort.current?.abort();},[]);
   const questionDrafts=useRef(new Map<string,string>());
+  const [translation,setTranslation]=useState<TranslationInput|null>(null);
   const [questionScope,setQuestionScope]=useState<QuestionScope|null>(null),[questionOpen,setQuestionOpen]=useState(false);
   const locale=useLanguage();
   const [anchor,setAnchor]=useState<{right:number;bottom:number}|null>(null);
@@ -153,6 +155,14 @@ export function OrbitCanvas(props: Props) {
   useEffect(() => {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
+      if(event.data?.type==='cheesecool:translate'){
+        const {field,id}=event.data;
+        if(!navigation.current.userId||!['summary','title'].includes(field))return;
+        const item=latest.current.graph.nodes.find(n=>n.id===id);
+        const text=field==='title'?item?.title:item?.ai_summary||item?.summary;
+        if(text?.trim())setTranslation({id,text,field});
+        return;
+      }
       if(event.data?.type==='cheesecool:layout-empty'){window.dispatchEvent(new Event('cheesecool:layout-empty'));return;}
       if(event.data?.type==='cheesecool:voice-anchor'&&/Apple/i.test(navigator.vendor)){
         const {visible,right,bottom}=event.data;
@@ -367,6 +377,7 @@ export function OrbitCanvas(props: Props) {
     </button>}
     {voice&&navigationUserId&&<VoicePanel key={navigationUserId} owner={navigationUserId} origin={voice}
     onClose={saved=>{setVoice(null);if(saved)router.refresh();}} onLocate={locateBookmark}/>}
+    {translation&&navigationUserId&&<TranslationReader input={translation} close={()=>setTranslation(null)}/>}
     {questionScope&&<WorkspaceQuestion graphFocus key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}
     sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox" srcDoc={document} onLoad={synchronize}/>

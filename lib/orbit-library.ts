@@ -96,6 +96,21 @@ function addClusterResearch(){
  button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids,title},'*');
  list.before(button);
 }
-const renderLibraryPanel=renderPanel;renderPanel=function(){renderLibraryPanel();addClusterResearch();panel.dataset.resultKind=resultKind;renderLibrary();decorateImportedScope();if(libraryMode==='list'&&!selected&&panel.dataset.search==='true'){panel.hidden=true;panel.classList.remove('show');}if(!payload.readOnly&&selected&&!panel.querySelector('[data-ask-ai]')){const toolbar=panel.querySelector('.detail-toolbar');if(toolbar){const ask=document.createElement('button');ask.type='button';ask.className='detail-ask app-action';ask.dataset.askAi='';ask.textContent='问 AI';ask.setAttribute('aria-label','仅基于当前资料问 AI');toolbar.insertBefore(ask,toolbar.querySelector('[data-share-neighborhood],[data-close]'));}}if(!payload.readOnly&&panel.dataset.search==='true'&&searchResultNodes().length&&!panel.querySelector('[data-search-ask]')){const actions=panel.querySelector('.search-result-actions');if(actions){const button=document.createElement('button');button.type='button';button.dataset.searchAsk='';button.className='app-action';button.textContent='问 AI';button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids:searchResultNodes().map(n=>n.id),title:'“'+query+'”的搜索结果'},'*');actions.append(button);}}};
+function addTranslation(){
+ if(payload.readOnly||!selected||detailTab!=='overview')return;
+ const item=payloadById.get(selected.id);
+ if(!item)return;
+ function action(field,label){
+  const button=document.createElement('button');
+  button.type='button';button.className='detail-translate';button.textContent=label;
+  button.onclick=()=>parent.postMessage({type:'cheesecool:translate',id:item.id,field},'*');
+  return button;
+ }
+ const title=panel.querySelector('.detail-source-title');
+ if(title&&item.title?.trim())title.append(action('title','翻译标题'));
+ if((item.ai_summary||item.summary)?.trim())panel.querySelector('.detail-page-text')?.after(action('summary','翻译摘要'));
+ if(!title&&item.title?.trim())panel.querySelector('.detail-page-text')?.after(action('title','翻译标题'));
+}
+const renderLibraryPanel=renderPanel;renderPanel=function(){renderLibraryPanel();addTranslation();addClusterResearch();panel.dataset.resultKind=resultKind;renderLibrary();decorateImportedScope();if(libraryMode==='list'&&!selected&&panel.dataset.search==='true'){panel.hidden=true;panel.classList.remove('show');}if(!payload.readOnly&&selected&&!panel.querySelector('[data-ask-ai]')){const toolbar=panel.querySelector('.detail-toolbar');if(toolbar){const ask=document.createElement('button');ask.type='button';ask.className='detail-ask app-action';ask.dataset.askAi='';ask.textContent='问 AI';ask.setAttribute('aria-label','仅基于当前资料问 AI');toolbar.insertBefore(ask,toolbar.querySelector('[data-share-neighborhood],[data-close]'));}}if(!payload.readOnly&&panel.dataset.search==='true'&&searchResultNodes().length&&!panel.querySelector('[data-search-ask]')){const actions=panel.querySelector('.search-result-actions');if(actions){const button=document.createElement('button');button.type='button';button.dataset.searchAsk='';button.className='app-action';button.textContent='问 AI';button.onclick=()=>parent.postMessage({type:'cheesecool:ask-scope',ids:searchResultNodes().map(n=>n.id),title:'“'+query+'”的搜索结果'},'*');actions.append(button);}}};
 window.addEventListener('message',event=>{if(event.source===parent&&['cheesecool:state','cheesecool:graph','cheesecool:command'].includes(event.data?.type))renderLibrary();});
 `;

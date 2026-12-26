@@ -1,5 +1,7 @@
 /** Presentation only: keep the reading space and familiar action labels on small screens. */
 export const orbitComfortCss=String.raw`
+html[data-theme] .panel button.detail-translate{display:inline-flex;align-items:center;justify-content:flex-start;min-height:44px;padding:0 4px;background:transparent;color:var(--ui-accent-text);font-size:13px;border:0}
+html[data-theme] .panel button.detail-translate:hover{text-decoration:underline}
 .sheet-grip,.sheet-position{display:none}
 @media(max-width:650px){
  html .panel.show:has(.sheet-grip){padding-top:22px}
