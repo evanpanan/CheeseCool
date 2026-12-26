@@ -45,6 +45,8 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  function rememberDevice(enabled:boolean){
   try{if(enabled)sessionStorage.setItem(deviceKey,'1');else sessionStorage.removeItem(deviceKey);}catch{}
  }
+ const [phrase,setPhrase]=useState(false);
+ const [inputHint,setInputHint]=useState('');
  const [offerLocal,setOfferLocal]=useState(false);
  const [stage,setStage]=useState(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
  const active=records.find(x=>x.id===selected);
@@ -54,6 +56,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const control=paused?t('继续说','Resume','再開'):interrupt?t('打断','Interrupt','割り込む'):t('静音','Mute','ミュート');
  const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
  function cancel(){
+  setPhrase(false);setInputHint('');
   local.current?.cancel();session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
  }
  function pause(){
@@ -133,10 +136,14 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     pause();
     setNotice(reason==='no-speech'?t('没有听到声音，点继续说','No speech detected. Tap Resume.','音声がありません。再開してください')
      :reason==='not-allowed'?t('请检查麦克风权限','Check microphone access','マイクの権限を確認してください')
+     :reason==='audio-capture'?t('没有收到麦克风音频，请检查声音输入设备后点继续说','No microphone signal. Check your sound input and resume.','入力機器を確認して再開してください')
      :t('本机识别未能启动，请检查设备或网络','Check device and network for local recognition','端末とネットワークを確認してください'));
    },state=>{
-    if(state==='listening')rememberDevice(true);
+    if(state==='listening'&&!preferDevice())rememberDevice(true);
+    setPhrase(state==='speech');
+    setInputHint(state==='quiet'?t('还没听到声音，请检查 Mac「系统设置 → 声音 → 输入」的设备和音量','Check the device and level in System Settings → Sound → Input','システム設定 → サウンド → 入力を確認してください'):'');
     setStage(state==='loading'?t('正在准备本机识别','Preparing on-device recognition','端末内認識を準備中')
+    :state==='speech'?t('听到你了','Hearing you','音声を検出')
     :state==='decoding'?t('本机识别中','Transcribing on device','端末内認識中'):t('正在听 · 本机','Listening on device','端末で聞き取り中'));
    });
    return;
@@ -288,7 +295,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">
     <div className="call-status"><span aria-hidden="true"><i/><i/><i/><i/><i/></span><strong role="status">{stage||status[phase]}</strong><time>{clock}</time></div>
-    <div ref={caption} className="call-caption" aria-live="polite">{notice||heard||line||reply||(stage?'':t('想聊点什么？','What’s on your mind?','何について話しますか？'))}</div>
+    <div ref={caption} className="call-caption" aria-live="polite">{phrase?<button type="button" className="call-finish" onClick={()=>local.current?.finishPhrase()}>{t('说完了','Done speaking','話し終わりました')}</button>:inputHint||notice||heard||line||reply||(stage?'':t('想聊点什么？','What’s on your mind?','何について話しますか？'))}</div>
     {offerLocal&&<div className="local-offer">
      <small>{t('首次下载约 64 MB · 仅发送识别后的问题文字','First download ~64 MB · Only question text is sent','初回約64 MB・質問のテキストのみ送信')}</small>
      <button className="voice-primary" onClick={()=>{local.current=new LocalListener();listen();}}>{t('启用本机识别','Use on-device recognition','端末内認識を使う')}</button>

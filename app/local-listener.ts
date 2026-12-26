@@ -13,10 +13,14 @@ export class LocalListener{
  private context?:AudioContext;
  private stream?:MediaStream;
  private node?:AudioWorkletNode;
+ private source?:MediaStreamAudioSourceNode;
+ finishPhrase(){this.node?.port.postMessage('finish');}
  private timeout?:ReturnType<typeof setTimeout>;
  private generation=0;
  private ready=false;
  private release(){
+  this.source?.disconnect?.();
+  this.source=undefined;
   this.node?.port.close();
   this.node?.disconnect();
   this.node=undefined;
@@ -34,12 +38,13 @@ export class LocalListener{
   void this.context?.close().catch(()=>{});
   this.context=undefined;this.ready=false;
  }
- async listen(lang:string,done:(text:string)=>void,fail:(reason:string)=>void,stage:(name:'loading'|'listening'|'decoding')=>void){
+ async listen(lang:string,done:(text:string)=>void,fail:(reason:string)=>void,stage:(name:'loading'|'listening'|'decoding'|'speech'|'quiet')=>void){
   this.cancel();
   const token=this.generation;
   const valid=()=>token===this.generation;
   const error=(reason='model')=>{if(valid()){this.dispose();fail(reason);}};
   try{
+   const desktop=desktopWebKit();
    stage('loading');
    const ctx=this.context??=new AudioContext();
    const worker=this.worker??=new Worker(base+'recognize.js',{type:'module'});
@@ -47,17 +52,18 @@ export class LocalListener{
    this.timeout=setTimeout(()=>error(),120000);
    worker.onerror=()=>error();
    const loaded=this.ready?Promise.resolve():Promise.all([
-    ctx.audioWorklet.addModule(base+'capture.js'),
+    ctx.audioWorklet.addModule(base+(desktop?'capture-desktop-1.js':'capture.js')),
     new Promise<void>(resolve=>{
      worker.onmessage=({data})=>{if(data.type==='ready')resolve();else error();};
      worker.postMessage({type:'load'});
     })
    ]);
-   // Request input on the user's gesture. Keep the track disabled until the model is ready.
-   const input=navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false}).then(stream=>{
+   // Connect only when the model is ready. Avoid toggling the Safari input
+   // track off and on while WebKit is establishing the capture session.
+   const input=navigator.mediaDevices.getUserMedia({audio:desktop?{echoCancellation:true,autoGainControl:true}:{echoCancellation:true,noiseSuppression:true},video:false}).then(stream=>{
     if(!valid()){stream.getTracks().forEach(track=>track.stop());return;}
     this.stream=stream;
-    stream.getAudioTracks().forEach(track=>{track.enabled=false;});
+    if(!desktop)stream.getAudioTracks().forEach(track=>{track.enabled=false;});
     return stream;
    });
    const [stream]=await Promise.all([input,resume,loaded]);
@@ -65,10 +71,17 @@ export class LocalListener{
    this.ready=true;
    clearTimeout(this.timeout);
    const node=this.node=new AudioWorkletNode(ctx,'voice-capture');
-   this.timeout=setTimeout(()=>error('audio-capture'),30000);
+   const watchdog=()=>{
+    clearTimeout(this.timeout);
+    this.timeout=setTimeout(()=>error('audio-capture'),desktop?3500:30000);
+   };
+   watchdog();
    node.onprocessorerror=()=>error('audio-capture');
-   node.port.onmessage=({data:pcm}:{data:Float32Array})=>{
+   node.port.onmessage=({data:pcm}:{data:Float32Array|'listening'|'speech'|'quiet'})=>{
     if(!valid()||node!==this.node)return;
+    if(typeof pcm==='string'){
+     watchdog();stage(pcm);return;
+    }
     this.release();clearTimeout(this.timeout);
     if(!pcm.length){this.cancel();fail('no-speech');return;}
     stage('decoding');
@@ -81,6 +94,12 @@ export class LocalListener{
      for(let j=start;j<end;j++)total+=pcm[j];
      samples[i]=total/(end-start);
     }
+    if(desktop){
+     let peak=0;
+     for(const sample of samples)peak=Math.max(peak,Math.abs(sample));
+     const gain=Math.min(50,.65/peak);
+     if(gain>1)for(let i=0;i<samples.length;i++)samples[i]*=gain;
+    }
     worker.onmessage=({data})=>{
      if(!valid())return;
      if(data.type!=='text'){error();return;}
@@ -90,9 +109,10 @@ export class LocalListener{
     worker.postMessage({samples,lang},[samples.buffer]);
    };
    stream.getAudioTracks().forEach(track=>{track.enabled=true;});
-   ctx.createMediaStreamSource(stream).connect(node);
+   this.source=ctx.createMediaStreamSource(stream);
+   this.source.connect(node);
    node.connect(ctx.destination);
-   stage('listening');
+   if(!desktop)stage('listening');
   }catch(e){error(e instanceof Error&&e.name==='NotAllowedError'?'not-allowed':'model');}
  }
 }

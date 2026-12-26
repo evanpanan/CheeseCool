@@ -410,7 +410,7 @@ for(const desktop of [false,true])test('Safari abort switches to device recognit
    createMediaStreamSource(){return {connect(){}};}
   };
   w.AudioWorkletNode=class{
-   port={close(){}};
+   port={close(){},postMessage:(event:string)=>{assert.equal(event,'finish');}};
    constructor(){nodes.push(this);}
    connect(){}disconnect(){}
   };
@@ -424,6 +424,8 @@ for(const desktop of [false,true])test('Safari abort switches to device recognit
   if(desktop){
    await wait();
    assert.equal(mics.length,1);
+   assert.doesNotMatch(w.document.body.textContent,/正在听 · 本机/);
+   nodes[0].port.onmessage({data:'listening'});await wait();
    assert.equal(w.document.querySelector('dialog').dataset.phase,'listening');
   }else{
   await new Promise(resolve=>setTimeout(resolve,800));
@@ -435,6 +437,13 @@ for(const desktop of [false,true])test('Safari abort switches to device recognit
   assert.match(w.document.body.textContent,/正在听 · 本机/);
   assert.equal(workers.length,1);assert.equal(tracks[0].enabled,true);
   const send=nodes[0].port.onmessage;
+  if(desktop){
+   send({data:'quiet'});await wait();
+   assert.match(w.document.body.textContent,/系统设置/);
+   send({data:'speech'});await wait();
+   await click('说完了');
+   assert.equal(calls.length,0);
+  }
   send({data:new Float32Array(48000)});send({data:new Float32Array(48000)});
   await wait();
   assert.equal(tracks[0].stopped,true);
