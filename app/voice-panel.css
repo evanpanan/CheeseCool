@@ -117,3 +117,17 @@ html[data-theme=dark] .voice-call[data-review=false] .call-dock{
 }
 .call-dock .local-offer{display:grid;gap:10px}
 .call-dock .local-offer button.voice-primary{min-height:46px;background:var(--ui-text);color:var(--ui-bg);border-radius:16px}
+
+.reference-library-page .direct-call-entry{
+ position:absolute;z-index:6;width:52px;height:52px;display:grid;place-items:center;
+ box-sizing:border-box;border-radius:50%;padding:0;border:1px solid transparent;
+ color:var(--ui-bg);background:linear-gradient(145deg,color-mix(in srgb,var(--ui-text) 84%,#7589ae),var(--ui-text) 72%) padding-box,
+ conic-gradient(from 25deg,#76d9ef,#9992ec,#ffcd78,#76d9ef) border-box;
+ box-shadow:0 4px 14px #09152d22,0 0 16px #7aa9ed45;cursor:pointer;touch-action:manipulation;
+}
+.direct-call-entry:focus-visible{outline:2px solid var(--ui-text);outline-offset:4px}
+.direct-call-entry:active svg{transform:scale(.88)}
+@media(prefers-reduced-motion:no-preference){
+ .direct-call-entry svg{transition:transform .16s}
+ .direct-call-entry:hover svg{transform:scale(1.1)}
+}

@@ -1,5 +1,7 @@
 'use client';
 import {canvasHealthAction} from '@/lib/canvas-watchdog';
+import {flushSync} from 'react-dom';
+import {useLanguage} from '../language';
 import {VoicePanel} from '../voice-panel';
 import {GraphLoading} from './graph-loading';
 import {requestLibrary,requestLibraryItem,requestLibraryTags,type LibraryItem} from '@/lib/library-client';
@@ -52,6 +54,8 @@ export function OrbitCanvas(props: Props) {
   useEffect(()=>()=>{libraryRequest.current?.abort();libraryRestoreAbort.current?.abort();},[]);
   const questionDrafts=useRef(new Map<string,string>());
   const [questionScope,setQuestionScope]=useState<QuestionScope|null>(null),[questionOpen,setQuestionOpen]=useState(false);
+  const locale=useLanguage();
+  const [anchor,setAnchor]=useState<{right:number;bottom:number}|null>(null);
   const [voice,setVoice]=useState<{x:number;y:number}|null>(null);
   const {navigationUserId,navigationReady,composing,locateBookmark}=useWorkspaceActivity();
   const navigation=useRef({userId:navigationUserId,ready:navigationReady});navigation.current={userId:navigationUserId,ready:navigationReady};
@@ -113,7 +117,7 @@ export function OrbitCanvas(props: Props) {
     }
     // Input focus never pauses the orbit; motion belongs to the canvas controls.
     frame.current?.contentWindow?.postMessage({
-      type: 'cheesecool:state',skipEntry:Boolean(savedNavigation),libraryPaging:value.libraryPaging===true, mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+      type: 'cheesecool:state',directVoice:!!navigation.current.userId&&/Apple/i.test(navigator.vendor),skipEntry:Boolean(savedNavigation),libraryPaging:value.libraryPaging===true, mode: window.document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
       resultKind:value.resultKind,resultTitle:value.resultTitle,resultTotal:value.resultTotal,query: value.query, searchIds:value.searchIds??null, searchReasons:value.searchReasons??{}, focus: restoringFocus.current??value.selected,
       saved: value.saved && `${value.saved.id}:${value.saved.event}` !== locatedSave.current ? value.saved : null,
       topicsCollapsed:topicsCollapsed.current,
@@ -150,6 +154,11 @@ export function OrbitCanvas(props: Props) {
     function receive(event: MessageEvent) {
       if (event.source !== frame.current?.contentWindow) return;
       if(event.data?.type==='cheesecool:layout-empty'){window.dispatchEvent(new Event('cheesecool:layout-empty'));return;}
+      if(event.data?.type==='cheesecool:voice-anchor'&&/Apple/i.test(navigator.vendor)){
+        const {visible,right,bottom}=event.data;
+        setAnchor(visible===true&&Number.isInteger(right)&&right>=0&&right<=64&&Number.isInteger(bottom)&&bottom>=0&&bottom<=240?{right,bottom}:null);
+        return;
+      }
       if(event.data?.type==='cheesecool:voice-call'){
         const box=frame.current?.getBoundingClientRect();
         const {x,y}=event.data;
@@ -345,7 +354,18 @@ export function OrbitCanvas(props: Props) {
 
   useEffect(synchronize, [props.graph, props.night, props.query, props.searchIds, props.searchReasons, props.selected, props.saved,navigationReady,props.resultKind,props.resultTitle,props.resultTotal,props.libraryPaging]);
   useEffect(()=>{if(props.selected){inspectVideo(props.selected);void loadAnnotations(props.selected);}},[props.selected,props.graph]);
-  return <>{voice&&navigationUserId&&<VoicePanel key={navigationUserId} owner={navigationUserId} origin={voice}
+  const callLabel=locale==='en'?'Voice call':locale==='ja'?'音声通話':'语音通话';
+  return <>{anchor&&navigationUserId&&paintedDocument===document&&recovery==='idle'&&
+    <button type="button" className="direct-call-entry" style={anchor} title={callLabel} aria-label={callLabel} aria-haspopup="dialog"
+      onClick={event=>{
+        if(window.document.hidden||window.document.querySelector('dialog[open]'))return;
+        const box=event.currentTarget.getBoundingClientRect();
+        // Mount and start speech before returning from the native click.
+        flushSync(()=>setVoice({x:box.left+box.width/2,y:box.top+box.height/2}));
+      }}>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></svg>
+    </button>}
+    {voice&&navigationUserId&&<VoicePanel key={navigationUserId} owner={navigationUserId} origin={voice}
     onClose={saved=>{setVoice(null);if(saved)router.refresh();}} onLocate={locateBookmark}/>}
     {questionScope&&<WorkspaceQuestion graphFocus key={questionScope.ids.join(',')} scope={questionScope} draft={questionDrafts.current.get(questionScope.ids.join(','))} onDraft={text=>{questionDrafts.current.set(questionScope.ids.join(','),text);if(questionDrafts.current.size>20)questionDrafts.current.delete(questionDrafts.current.keys().next().value!);}} open={questionOpen} onClose={()=>setQuestionOpen(false)}/ >}{sharing&&<CollectionSharePanel selection={sharing.scope.kind==='all'?undefined:sharing} onClose={()=>setSharing(null)}/ >}{copier.feedback}{sourceItem&&<SourceEditor key={sourceItem.id} mode="edit" titleDraft={titleDrafts.current.get(sourceItem.id)} onTitleDraft={text=>titleDrafts.current.set(sourceItem.id,text)} item={sourceItem} draft={sourceDrafts.current.get(sourceItem.id)||''} onDraft={text=>sourceDrafts.current.set(sourceItem.id,text)} onClose={()=>{frame.current?.contentWindow?.postMessage({type:'cheesecool:annotation-close',id:sourceItem.id,mode:'notes'},'*');setSourceItem(null);}} onSaved={data=>{if(data?.renamed){latest.current.onRename(data);router.refresh();}sourceDrafts.current.delete(sourceItem.id);titleDrafts.current.delete(sourceItem.id);void (async()=>{await annotationRequests.current.get(sourceItem.id);await loadAnnotations(sourceItem.id);})();setSourceItem(null);}}/>}{downloadItem&&<VideoDownloadPanel key={'video-download:'+downloadItem.id} item={downloadItem} onClose={()=>setDownloadItem(null)} onTranscript={()=>{void openEditor(downloadItem.id);setDownloadItem(null);}}/>}<iframe key={revision} ref={frame} title="芝士库" className="orbit-library-frame"
     style={{ visibility: recovery!=='failed'&&paintedDocument === document ? 'visible' : 'hidden' }}

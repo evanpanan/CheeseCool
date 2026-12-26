@@ -392,7 +392,7 @@ test('recovery is bounded and never restarts after mute, hidden page or hangup',
  }finally{w.close();}
 });
 
-test('after repeated Safari abort, local recognition requires a click, submits once and releases input',async()=>{
+for(const desktop of [false,true])test('Safari abort switches to device recognition '+(desktop?'automatically on desktop':'on request on mobile')+' and releases input',async()=>{
  const {w,mics,click,calls}=await fixture('device');
  try{
   const tracks:any[]=[],nodes:any[]=[],workers:any[]=[];
@@ -418,12 +418,20 @@ test('after repeated Safari abort, local recognition requires a click, submits o
    const track={enabled:true,stopped:false,stop(){this.stopped=true;}};
    tracks.push(track);return {getAudioTracks:()=>[track],getTracks:()=>[track]};
   }}});
-  mics[0].onerror({error:'aborted'});
+  Object.defineProperty(w.navigator,'vendor',{value:'Apple Computer, Inc.'});
+  Object.defineProperty(w.navigator,'maxTouchPoints',{value:desktop?0:5});
+  mics[0].onerror({error:'aborted'});mics[0].onend();
+  if(desktop){
+   await wait();
+   assert.equal(mics.length,1);
+   assert.equal(w.document.querySelector('dialog').dataset.phase,'listening');
+  }else{
   await new Promise(resolve=>setTimeout(resolve,800));
   mics[1].onerror({error:'aborted'});await wait();
   assert.equal(workers.length,0);assert.equal(tracks.length,0);
   assert.doesNotMatch(w.document.body.textContent,/正在听|正在重新连接/);
   await click('启用本机识别');
+  }
   assert.match(w.document.body.textContent,/正在听 · 本机/);
   assert.equal(workers.length,1);assert.equal(tracks[0].enabled,true);
   const send=nodes[0].port.onmessage;
@@ -433,6 +441,9 @@ test('after repeated Safari abort, local recognition requires a click, submits o
   assert.equal(calls.length,1);assert.equal(calls[0][1].question,'上周的文章');
   w.audio.onend();await wait();assert.equal(tracks.length,2);
   await click('挂断');assert.equal(tracks[1].stopped,true);
+  const count=mics.length;
+  await click('再次通话');assert.equal(tracks.length,3);assert.equal(mics.length,count);
+  await click('静音');assert.equal(tracks[2].stopped,true);
  }finally{w.close();}
 });
 

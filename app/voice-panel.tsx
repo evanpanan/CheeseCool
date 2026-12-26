@@ -1,5 +1,6 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
+import {desktopWebKit} from './local-listener';
 import {VoiceCall} from './voice-call';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
@@ -19,7 +20,7 @@ const memoryUrl='/api/voice/memories';
 type VoiceProps={origin?:{x:number;y:number};owner?:string;onClose:(saved:boolean)=>void;onLocate:(id:string)=>void};
 export function VoicePanel(props:VoiceProps){
  const [text,setText]=useState<string|null>(null);
- if(props.owner&&text===null&&recognizer())return <VoiceCall origin={props.origin} owner={props.owner} onClose={()=>props.onClose(false)} onLocate={props.onLocate} onText={setText}/>;
+ if(props.owner&&text===null&&(recognizer()||desktopWebKit()))return <VoiceCall origin={props.origin} owner={props.owner} onClose={()=>props.onClose(false)} onLocate={props.onLocate} onText={setText}/>;
  return <VoiceEditor {...props} initial={text||''}/>;
 }
 function VoiceEditor({onClose,onLocate,initial}:VoiceProps&{initial:string}){

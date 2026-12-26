@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
 import {layoutLabels,layoutCommand} from '@/lib/voice-layout';
 import {lines} from '@/lib/voice-stream';
-import {LocalListener} from './local-listener';
+import {LocalListener,desktopWebKit,deviceCapable} from './local-listener';
 import {VoiceSession,recognizer} from './voice-session';
 import {CallOrb,type CallPhase} from './call-orb';
 import {citationIds,spokenIntent,type VoiceTurn} from '@/lib/voice-context';
@@ -38,6 +38,13 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const sequence=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const selection=useRef<{ids?:string[];topic?:string}>({});
  const local=useRef<LocalListener|null>(null);
+ const deviceKey='cheesecool:device-voice:'+owner;
+ function preferDevice(){
+  try{return sessionStorage.getItem(deviceKey)==='1';}catch{return false;}
+ }
+ function rememberDevice(enabled:boolean){
+  try{if(enabled)sessionStorage.setItem(deviceKey,'1');else sessionStorage.removeItem(deviceKey);}catch{}
+ }
  const [offerLocal,setOfferLocal]=useState(false);
  const [stage,setStage]=useState(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
  const active=records.find(x=>x.id===selected);
@@ -77,6 +84,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function listen(){
   cancel();
+  if(!local.current&&deviceCapable()&&(preferDevice()||(!recognizer()&&desktopWebKit())))local.current=new LocalListener();
   connect(performance.now(),0);
  }
  function connect(since:number,attempts:number){
@@ -118,13 +126,19 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   };
   if(local.current){
    void local.current.listen(lang,received,reason=>{
-    if(reason!=='no-speech')local.current=null;
+    if(reason==='no-speech'&&performance.now()-since<45000&&attempts===0&&!document.hidden){
+     connect(since,1);return;
+    }
+    if(reason!=='no-speech'){local.current=null;rememberDevice(false);}
     pause();
     setNotice(reason==='no-speech'?t('没有听到声音，点继续说','No speech detected. Tap Resume.','音声がありません。再開してください')
      :reason==='not-allowed'?t('请检查麦克风权限','Check microphone access','マイクの権限を確認してください')
      :t('本机识别未能启动，请检查设备或网络','Check device and network for local recognition','端末とネットワークを確認してください'));
-   },state=>setStage(state==='loading'?t('正在准备本机识别','Preparing on-device recognition','端末内認識を準備中')
-    :state==='decoding'?t('本机识别中','Transcribing on device','端末内認識中'):t('正在听 · 本机','Listening on device','端末で聞き取り中')));
+   },state=>{
+    if(state==='listening')rememberDevice(true);
+    setStage(state==='loading'?t('正在准备本机识别','Preparing on-device recognition','端末内認識を準備中')
+    :state==='decoding'?t('本机识别中','Transcribing on device','端末内認識中'):t('正在听 · 本机','Listening on device','端末で聞き取り中'));
+   });
    return;
   }
   let audioAt:number|undefined;
@@ -134,6 +148,13 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    // A real silence timeout is different from WebKit ending before capture.
    const idle=reason==='no-speech'&&audioAt!==undefined&&performance.now()-audioAt>=2000;
    const transient=reason==='no-speech'||reason==='aborted'||reason==='network';
+   // A second Web Speech start cannot restore a lost user gesture.
+   // Switch inside the same call, never after denial, mute or backgrounding.
+   if(!idle&&!document.hidden&&desktopWebKit()&&
+     (transient||reason==='timeout'||reason==='unavailable'||reason==='service-not-allowed')){
+    local.current=new LocalListener();
+    connect(performance.now(),0);return;
+   }
    if(transient&&!document.hidden&&(idle||attempts===0)&&performance.now()-since<45000){
     setStage(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
     timer.current=setTimeout(()=>connect(since,idle?0:1),idle?150:450);
@@ -141,7 +162,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    }
    pause();
    if(!idle&&reason!=='not-allowed'&&reason!=='audio-capture'){
-    setOfferLocal(typeof navigator.mediaDevices?.getUserMedia==='function'&&typeof window.AudioContext==='function'&&typeof window.AudioWorkletNode==='function'&&typeof window.Worker==='function');
+    setOfferLocal(deviceCapable());
    }
    if(reason==='no-speech'&&!idle)reason='unavailable';
    setNotice(reason==='no-speech'?t('需要时点继续说','Resume when ready','再開するときにタップ')
@@ -223,7 +244,8 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   document.addEventListener('visibilitychange',hide);
   // Keep startup in the current task without double-starting on Strict Mode remount.
   let mounted=true;
-  queueMicrotask(()=>{if(mounted)listen();});
+  if(process.env.NODE_ENV==='production'&&/Apple/i.test(navigator.vendor))listen();
+  else queueMicrotask(()=>{if(mounted)listen();});
   return ()=>{mounted=false;local.current?.dispose();window.removeEventListener('cheesecool:layout-empty',emptyLayout);cancel();document.removeEventListener('visibilitychange',hide);el.close?.();focus([]);};
  },[]);
  useEffect(()=>{
@@ -261,7 +283,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
   </section>
   <small>{notice||t('本浏览器保留最近 10 次文字记录，不保存录音。','Last 10 transcripts in this browser. No recordings.','このブラウザに直近10件のテキストを保存。録音は保存しません。')}</small>
   <footer>{active&&<button onClick={remove}>{t('删除记录','Delete','削除')}</button>}
-   {recognizer()&&<button className="voice-primary" onClick={start}>{t('再次通话','Call again','もう一度話す')}</button>}</footer>
+   {(recognizer()||desktopWebKit())&&<button className="voice-primary" onClick={start}>{t('再次通话','Call again','もう一度話す')}</button>}</footer>
   </>:<>
    <div className="call-stage"><CallOrb origin={origin} phase={phase} signal={heard||line||reply}/></div>
    <div className="call-dock">

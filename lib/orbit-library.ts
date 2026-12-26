@@ -20,6 +20,32 @@ if(!payload.readOnly){
   parent.postMessage({type:'cheesecool:voice-call',x:box.left+box.width/2,y:box.top+box.height/2},'*');
  };
  document.querySelector('main').append(call);
+ // The outer page owns the WebKit click. Keep the anchor for layout and list spacing.
+ let reportVoice;
+ window.addEventListener('message',event=>{
+  if(event.source!==parent||event.data?.type!=='cheesecool:state'||!event.data.directVoice)return;
+  if(reportVoice){reportVoice();return;}
+  call.disabled=true;
+  call.setAttribute('aria-hidden','true');
+  call.style.opacity='0';
+  call.style.pointerEvents='none';
+  let last='';
+  reportVoice=()=>{
+   const box=call.getBoundingClientRect();
+   const visible=box.width>0&&getComputedStyle(call).visibility==='visible';
+   const right=Math.round(innerWidth-box.right),bottom=Math.round(innerHeight-box.bottom);
+   const signature=[right,bottom,visible].join();
+   if(signature===last)return;
+   last=signature;
+   parent.postMessage({type:'cheesecool:voice-anchor',visible,right,bottom},'*');
+  };
+  const observer=new MutationObserver(reportVoice);
+  for(const target of document.querySelectorAll('main,.panel,#view-toggle,html')){
+   observer.observe(target,{attributes:true,attributeFilter:['class','data-presentation','aria-expanded','data-voice-focus']});
+  }
+  window.addEventListener('resize',reportVoice);
+  reportVoice();
+ });
 }
 const libraryList=document.createElement('section');libraryList.id='material-list';libraryList.hidden=true;libraryList.setAttribute('aria-label','当前范围资料列表');document.querySelector('main').append(libraryList);
 // The expanded navigation overlaps the list on phones and tablets.

@@ -1,4 +1,12 @@
-// Created only after the caller chooses device transcription. Never post audio to the server.
+// Only used during an explicit voice call. Audio never leaves this device.
+export function deviceCapable(){
+ return typeof navigator.mediaDevices?.getUserMedia==='function'&&typeof window.AudioContext==='function'
+  &&typeof window.AudioWorkletNode==='function'&&typeof window.Worker==='function'&&typeof WebAssembly==='object';
+}
+export function desktopWebKit(){
+ const connection=(navigator as Navigator&{connection?:{saveData?:boolean}}).connection;
+ return /Apple/i.test(navigator.vendor)&&!navigator.maxTouchPoints&&!connection?.saveData&&deviceCapable();
+}
 const base='/voice-local-v2/';
 export class LocalListener{
  private worker?:Worker;
