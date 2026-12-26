@@ -9,10 +9,67 @@ function captureStateStamp(n){return JSON.stringify([n?.status,n?.source_hash,n?
 function settleCaptureStates(){let changed=false;for(const[id,state]of sourceReadStates){if(!state.busy||!state.started)continue;const item=payload.nodes.find(n=>n.id===id),finished=item&&['indexed','failed','limited'].includes(item.status)&&captureStateStamp(item)!==state.version;if(finished||Date.now()-state.started>90000){sourceReadStates.set(id,{busy:false,text:finished?'重新读取':'后台处理尚未完成，可稍后重试'});changed=true;}}if(changed&&selected)renderPanel();}
 window.addEventListener('message',event=>{if(event.source===parent&&event.data?.type==='cheesecool:graph')settleCaptureStates();});
 // Metadata, annotation and viewport updates must not jump an unchanged reading pane to the top.
+// Keep the original neighborhood throughout a swipe sequence, even when
+// the next node has a different set of neighbors. Never alter adjacency.
+let sheetSequence=null;
+function syncSheetSequence(){
+ if(w>650||!selected){sheetSequence=null;return;}
+ if(sheetSequence?.current!==selected.id||sheetSequence.search!==searchIds||sheetSequence.group!==filter){
+  const items=searchIds!==null?searchResultNodes():filter>=0?nodes.filter(n=>n.g===filter):[selected,...neighbors(selected)];
+  sheetSequence={current:selected.id,search:searchIds,group:filter,ids:[...new Set(items.map(n=>n.id))]};
+ }
+ const seq=sheetSequence;
+ seq.ids=seq.ids.filter(id=>byId.has(id));
+ const index=seq.ids.indexOf(selected.id);
+ const toolbar=panel.querySelector('.detail-header .detail-toolbar');
+ toolbar?.querySelector('.sheet-position')?.remove();
+ if(!toolbar||index<0||seq.ids.length<2||toolbar.querySelector('[data-back],[data-search-back]'))return;
+ const position=document.createElement('span');
+ position.className='sheet-position';
+ for(const step of [-1,1]){
+  const button=document.createElement('button');
+  button.type='button';button.textContent=step<0?'‹':'›';
+  button.setAttribute('aria-label',step<0?'上一条':'下一条');
+  button.onclick=event=>{event.stopPropagation();stepSheetNode(step);};
+  position.append(button);
+  if(step<0)position.append((index+1)+' / '+seq.ids.length);
+ }
+ toolbar.prepend(position);
+}
+function stepSheetNode(direction){
+ const seq=sheetSequence;
+ if(!selected||!seq||seq.current!==selected.id||w>650)return;
+ const i=seq.ids.indexOf(selected.id),count=seq.ids.length;
+ if(i<0||count<2)return;
+ const next=byId.get(seq.ids[(i+direction+count)%count]);
+ if(!next)return;
+ stopTour();clearRelationPreview(false);hover=null;
+ seq.current=next.id;selected=next;
+ notifySelection();renderPanel();moveRelationCamera(relationCamera(next));
+ if(!motionReduced)panel.querySelectorAll('.detail-title-row,.detail-viewport').forEach(el=>
+  el.animate?.([{translate:(direction*24)+'px 0',opacity:.55},{translate:'0 0',opacity:1}],{duration:170,easing:'ease-out'}));
+}
+function canSwipeSheet(point,target){
+ return selected&&sheetSequence?.ids.length>1&&point.x>24&&point.x<w-24&&
+  !target.closest('button,a,.detail-pagination,pre,[role="slider"]');
+}
+function trackSheetSwipe(start,dx,event){
+ if(event.cancelable)event.preventDefault();
+ start.horizontal=true;
+ if(!motionReduced)panel.style.setProperty('--sheet-shift',Math.max(-36,Math.min(36,dx*.32))+'px');
+}
+function finishSheetSwipe(start,point){
+ panel.style.removeProperty('--sheet-shift');
+ sheetSuppressClickUntil=performance.now()+350;
+ if(!point||start.sequence!==sheetSequence||window.getSelection?.()?.isCollapsed===false)return;
+ const dx=point.x-start.x,dy=point.y-start.y;
+ const threshold=performance.now()-start.time<260?38:Math.min(84,w*.18);
+ if(Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.5)stepSheetNode(dx<0?1:-1);
+}
 const renderNavigationPanel=renderPanel;
 renderPanel=function(){
  const signature=panel.dataset.content,scroll=panel.querySelector('.detail-viewport')?.scrollTop||0;
- renderNavigationPanel();
+ renderNavigationPanel();syncSheetSequence();
  // Search restores its own position, including a return from a hidden list view.
  if(panel.dataset.search!=='true'&&signature&&panel.dataset.content===signature){const body=panel.querySelector('.detail-viewport');if(body)body.scrollTop=scroll;}
 };

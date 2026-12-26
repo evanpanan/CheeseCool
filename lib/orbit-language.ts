@@ -6,7 +6,7 @@ function installLanguage(labels:Record<string,readonly [string,string]>){
  const controls=[
   'button[data-presentation]','button.voice-entry','#topics-toggle .theme-label','[data-g="-1"] .topic-name',
   '[data-library-exit]','[data-library-ask]','[data-library-share]','[data-library-copy]','[data-library-page]',
-  '[data-search-clear]','[data-search-share]','[data-search-copy]','.search-result-kicker','.search-bridge-key','[data-search-ask]',
+  '[data-search-clear]','[data-search-share]','[data-search-copy]','.search-result-kicker','.search-bridge-key','.sheet-position button','[data-search-ask]',
   '[data-ask-ai]','[data-research-cluster]','[data-tab]','[data-tab]>span','.detail-action>span',
   '.detail-tool-label','[aria-controls="detail-original-title"]','.detail-source-title>span',
   '[data-close]','[data-edit-title]','[data-open-node]','[data-relation-back]','[data-evidence]','.detail-copy-scope','[data-search-copy]>small'
@@ -57,7 +57,7 @@ function installLanguage(labels:Record<string,readonly [string,string]>){
  });
 }
 const controlLabels=Object.fromEntries([
- '虚线为临时连线','星群','语音通话','列表','芝士星群','全部芝士','问 AI','分享','复制给 AI','上一页','下一页','退出搜索','分享结果星群',
+ '上一条','下一条','虚线为临时连线','星群','语音通话','列表','芝士星群','全部芝士','问 AI','分享','复制给 AI','上一页','下一页','退出搜索','分享结果星群',
  '含笔记与批注','仅基于当前资料问 AI','AI 摘要','关联','资料','网站介绍','网页摘录','打开原文','下载视频',
  '阅读批注','复制链接','提取文案','重新读取','原标题','收起原标题','关闭详情','查看详情','‹ 返回关联',
  '依据','仅复制本条 · 含笔记与批注'

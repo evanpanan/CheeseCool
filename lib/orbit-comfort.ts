@@ -1,5 +1,11 @@
 /** Presentation only: keep the reading space and familiar action labels on small screens. */
 export const orbitComfortCss=String.raw`
+.sheet-position{display:none}
+@media(max-width:650px){
+ html[data-theme] .panel .sheet-position button{display:grid;place-items:center;background:transparent;border:none;padding:0;width:36px;min-width:24px;height:44px;font-size:22px;color:inherit}
+ .panel[data-detent=peek] .sheet-position{display:flex;align-items:center;min-width:0;overflow:hidden;margin-left:-10px;margin-right:auto;color:var(--ui-muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:pre;user-select:none}
+ .panel .detail-title-row,.panel .detail-viewport{translate:var(--sheet-shift,0px) 0}
+}
 .library-preview{
  position:fixed;z-index:40;pointer-events:none;width:min(390px,calc(100vw - 32px));max-height:42vh;overflow:hidden;
  background:var(--ui-elevated);color:var(--ui-text);font:14px/1.75 var(--ui-font);overflow-wrap:anywhere;

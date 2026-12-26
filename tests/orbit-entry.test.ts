@@ -202,3 +202,58 @@ test('voice layouts project visible nodes and leave the graph and camera unchang
   assert.deepEqual(errors,[]);
  }finally{dom.window.close();}
 });
+
+test('mobile sheet swipes follow the original neighbors and search order without expanding history',()=>{
+ const {dom,w,send,errors}=fixture(true,390);
+ try{
+  const panel=w.document.querySelector<HTMLElement>('.panel')!;
+  function swipe(dx:number,dy=0,x=180,cancel=false){
+   for(const type of ['pointerdown','pointermove',cancel?'pointercancel':'pointerup']){
+    const down=type==='pointerdown';
+    const event=new w.MouseEvent(type,{bubbles:true,cancelable:true,clientX:x+(down?0:dx),clientY:300+(down?0:dy)});
+    Object.defineProperties(event,{pointerType:{value:'touch'},pointerId:{value:1}});
+    (down?panel.querySelector('h2')!:panel).dispatchEvent(event);
+   }
+  }
+  w.eval('show(nodes[0])');
+  const ids=String(w.eval('[selected,...neighbors(selected)].map(n=>n.id).join()')).split(',');
+  assert.ok(ids.length>=3);
+  for(const id of [...ids.slice(1),ids[0]]){
+   swipe(-105,8);assert.equal(panel.dataset.selectedNode,id);assert.equal(panel.dataset.detent,'peek');
+  }
+  assert.equal(w.eval('nodeHistory.length'),0);
+  w.eval('setSheetDetent("reading")');
+  swipe(105);assert.equal(panel.dataset.selectedNode,ids.at(-1));
+  assert.equal(panel.dataset.detent,'reading');
+  swipe(16);swipe(-100,0,180,true);swipe(90,0,10);swipe(80,65);
+  assert.equal(panel.dataset.selectedNode,ids.at(-1));
+  assert.equal(panel.style.getPropertyValue('--sheet-shift'),'');
+  send({query:'搜索',searchIds:['5','0','7'],focus:'0'});
+  swipe(-110);assert.equal(panel.dataset.selectedNode,'7');
+  swipe(110);assert.equal(panel.dataset.selectedNode,'0');
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
+
+test('touch navigation respects category boundaries, multi-touch cancellation and arrow taps',()=>{
+ const {dom,w,errors}=fixture(true,390);
+ try{
+  w.eval('setFilter(nodes[0].g);show(nodes[0])');
+  const panel=w.document.querySelector<HTMLElement>('.panel')!;
+  const first=panel.dataset.selectedNode;
+  const second=w.eval('nodes.filter(n=>n.g===filter)[1].id');
+  panel.querySelector<HTMLButtonElement>('.sheet-position button:last-child')!.click();
+  assert.equal(panel.dataset.selectedNode,second);
+  const touch=(type:string,x:number,multi=false)=>{
+   const t={identifier:3,clientX:x,clientY:310};
+   const event=new w.Event(type,{bubbles:true,cancelable:true});
+   Object.assign(event,{touches:multi?[t,t]:[t],changedTouches:[t]});
+   panel.querySelector('.detail-viewport')!.dispatchEvent(event);
+  };
+  touch('touchstart',100);touch('touchmove',220);touch('touchstart',220,true);touch('touchend',220);
+  assert.equal(panel.dataset.selectedNode,second);
+  touch('touchstart',100);touch('touchmove',220);touch('touchend',220);
+  assert.equal(panel.dataset.selectedNode,first);
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
