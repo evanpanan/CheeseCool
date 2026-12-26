@@ -11,15 +11,41 @@ window.addEventListener('message',event=>{if(event.source===parent&&event.data?.
 // Metadata, annotation and viewport updates must not jump an unchanged reading pane to the top.
 // Keep the original neighborhood throughout a swipe sequence, even when
 // the next node has a different set of neighbors. Never alter adjacency.
-let sheetSequence=null;
+let sheetSequence=null,pendingSheetStep=null;
+function syncSheetGrip(){
+ panel.querySelector('.sheet-grip')?.remove();
+ if(w>650||panel.hidden||!selected)return;
+ const grip=document.createElement('button');
+ grip.type='button';grip.className='sheet-grip';
+ grip.setAttribute('aria-label','调整阅读高度');
+ grip.setAttribute('aria-expanded',String(panel.dataset.detent==='reading'));
+ grip.onclick=e=>{
+  e.stopPropagation();
+  setSheetDetent(panel.dataset.detent==='reading'?'peek':'reading');
+  if(libraryMode==='graph'&&selected)moveRelationCamera(relationCamera(selected));
+ };
+ panel.append(grip);
+}
 function syncSheetSequence(){
+ syncSheetGrip();
  if(w>650||!selected){sheetSequence=null;return;}
- if(sheetSequence?.current!==selected.id||sheetSequence.search!==searchIds||sheetSequence.group!==filter){
-  const items=searchIds!==null?searchResultNodes():filter>=0?nodes.filter(n=>n.g===filter):[selected,...neighbors(selected)];
-  sheetSequence={current:selected.id,search:searchIds,group:filter,ids:[...new Set(items.map(n=>n.id))]};
+ const list=libraryMode==='list',remote=list&&isAllLibrary();
+ const page=list?(remote?fullLibraryPage:libraryPage):-1;
+ const scope=JSON.stringify([page,remote?fullLibraryTag:null,filter,searchSignature]);
+ const pending=pendingSheetStep;
+ if(pending&&pending.id===selected.id&&pending.scope===scope){
+  pendingSheetStep=null;sheetSequence=pending.seq;
+  sheetSequence.current=selected.id;
+  setSheetDetent(pending.detent);
+  restoreSheetPosition(sheetSequence);
+ }
+ if(sheetSequence?.current!==selected.id||sheetSequence.scope!==scope){
+  const items=remote?(fullLibraryData?.items||[]):list?libraryNodes().slice(page*30,page*30+30):
+   searchIds!==null?searchResultNodes():filter>=0?nodes.filter(n=>n.g===filter):[selected,...neighbors(selected)];
+  sheetSequence={current:selected.id,scope,remote,positions:new Map(),ids:[...new Set(items.map(n=>n.id))]};
  }
  const seq=sheetSequence;
- seq.ids=seq.ids.filter(id=>byId.has(id));
+ if(!remote)seq.ids=seq.ids.filter(id=>byId.has(id));
  const index=seq.ids.indexOf(selected.id);
  const toolbar=panel.querySelector('.detail-header .detail-toolbar');
  toolbar?.querySelector('.sheet-position')?.remove();
@@ -36,16 +62,29 @@ function syncSheetSequence(){
  }
  toolbar.prepend(position);
 }
+function restoreSheetPosition(seq){
+ const body=panel.querySelector('.detail-viewport');
+ if(body&&detailTab==='overview')body.scrollTop=seq.positions.get(seq.current)||0;
+}
 function stepSheetNode(direction){
  const seq=sheetSequence;
  if(!selected||!seq||seq.current!==selected.id||w>650)return;
  const i=seq.ids.indexOf(selected.id),count=seq.ids.length;
  if(i<0||count<2)return;
- const next=byId.get(seq.ids[(i+direction+count)%count]);
+ const id=seq.ids[(i+direction+count)%count],next=byId.get(id);
+ if(detailTab==='overview')seq.positions.set(selected.id,panel.querySelector('.detail-viewport')?.scrollTop||0);
+ if(seq.remote&&!next){
+  if(!fullLibraryData?.items.some(item=>item.id===id))return;
+  pendingSheetStep={id,seq,scope:seq.scope,detent:panel.dataset.detent};
+  parent.postMessage({type:'cheesecool:library-open',id},'*');
+  return;
+ }
+ pendingSheetStep=null;
  if(!next)return;
  stopTour();clearRelationPreview(false);hover=null;
  seq.current=next.id;selected=next;
- notifySelection();renderPanel();moveRelationCamera(relationCamera(next));
+ notifySelection();renderPanel();restoreSheetPosition(seq);
+ if(libraryMode==='graph')moveRelationCamera(relationCamera(next));
  if(!motionReduced)panel.querySelectorAll('.detail-title-row,.detail-viewport').forEach(el=>
   el.animate?.([{translate:(direction*24)+'px 0',opacity:.55},{translate:'0 0',opacity:1}],{duration:170,easing:'ease-out'}));
 }

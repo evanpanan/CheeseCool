@@ -345,6 +345,7 @@ export const messages:Record<string,readonly [string,string]>={
  "资料":["Sources","資料"],
  "重新读取":["Refresh source","再読み込み"],
  "网页摘录":["Excerpt","抜粋"],
+ "调整阅读高度":["Toggle reading height","表示の高さを切り替え"],
  "上一条":["Previous","前へ"],
  "下一条":["Next","次へ"],
  "关闭":["Close","閉じる"],

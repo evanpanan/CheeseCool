@@ -1,6 +1,16 @@
 /** Presentation only: keep the reading space and familiar action labels on small screens. */
 export const orbitComfortCss=String.raw`
-.sheet-position{display:none}
+.sheet-grip,.sheet-position{display:none}
+@media(max-width:650px){
+ html .panel.show:has(.sheet-grip){padding-top:22px}
+ html .panel .sheet-grip{display:grid;place-items:center;position:absolute;inset:0 auto auto 50%;transform:translateX(-50%);width:96px;height:24px;padding:0;border:0;background:transparent;touch-action:none}
+ .sheet-grip::after{content:'';width:38px;height:4px;border-radius:4px;background:var(--ui-muted);opacity:.5}
+ .sheet-grip:active::after{opacity:1;width:46px}
+ .panel :is(button,a),#material-list button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+ html[data-theme] :is(.panel,#material-list) :is(button,a):active:not(:disabled){opacity:.72}
+ #material-list{overscroll-behavior-y:contain;scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+@media(max-width:650px) and (max-height:600px){html .panel .sheet-grip{display:none}html .panel.show:has(.sheet-grip){padding-top:10px}}
 @media(max-width:650px){
  html[data-theme] .panel .sheet-position button{display:grid;place-items:center;background:transparent;border:none;padding:0;width:36px;min-width:24px;height:44px;font-size:22px;color:inherit}
  .panel[data-detent=peek] .sheet-position{display:flex;align-items:center;min-width:0;overflow:hidden;margin-left:-10px;margin-right:auto;color:var(--ui-muted);font-size:13px;font-variant-numeric:tabular-nums;white-space:pre;user-select:none}
