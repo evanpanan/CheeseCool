@@ -58,6 +58,9 @@ html[data-theme] .panel .detail-toolbar .search-result-back+.tag{display:none}
 html[data-theme] .panel .detail-pagination:has(.detail-copy-scope){row-gap:4px;padding-top:4px}
 /* Keep search feedback visible even on the half sheet, without an empty footer. */
 .panel[data-search=true]>.detail-toolbar{margin:0;flex:none}
+.search-bridge-key{font-size:11px;line-height:1.35;color:var(--ui-muted,var(--muted));margin:0 6px;max-width:42%;text-align:center}
+.search-bridge-key::before{content:'';display:inline-block;vertical-align:middle;border-top:2px dashed var(--ui-accent-text);width:14px;margin-right:4px}
+.panel[data-search=true] .detail-toolbar:has(.search-bridge-key) button{flex:none}
 .panel[data-search=true] .search-result-actions:empty,
 #material-list .library-actions:empty{display:none}
 .panel[data-search=true]:not(:has([data-search-node])) .detail-header>.search-result-description{display:block}

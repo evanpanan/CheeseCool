@@ -5,9 +5,9 @@ import {build} from 'esbuild';
 import {JSDOM,VirtualConsole} from 'jsdom';
 import {buildNetwork} from '../lib/knowledge-network';
 const bundled=build({entryPoints:['lib/orbit-document.ts'],bundle:true,write:false,minify:true,platform:'node',format:'cjs'});
-async function fixture(mobile=false){
+async function fixture(mobile=false,isolated=false){
  const module={exports:{} as {orbitDocument:string}};vm.runInNewContext((await bundled).outputFiles[0].text,{module,exports:module.exports});
- const graph=buildNetwork(['标题含马斯克','语义命中的第一性原理','完全无关'].map((title,i)=>({id:'node-'+i,title,original_url:'https://example.com/'+i,final_url:null,platform:'web' as const,summary:i===1?'根据约束重新思考问题':'已保存简介',ai_summary:null,tags:['主题'],status:'indexed'})),[]);
+ const graph=buildNetwork(['标题含马斯克','语义命中的第一性原理','完全无关'].map((title,i)=>({id:'node-'+i,title,original_url:'https://example.com/'+i,final_url:null,platform:'web' as const,summary:i===1?'根据约束重新思考问题':'已保存简介',ai_summary:null,tags:isolated?[]:['主题'],status:'indexed'})),[]);
  const messages:any[]=[],errors:string[]=[],vc=new VirtualConsole();vc.on('jsdomError',e=>{if(!('type'in e)||e.type!=='css-parsing')errors.push(e.message);});
  const ctx=new Proxy({createRadialGradient:()=>({addColorStop(){}}),measureText:(s:string)=>({width:s.length*8})},{get:(o,k)=>k in o?o[k as keyof typeof o]:()=>{}});
  const dom=new JSDOM(module.exports.orbitDocument.replace('__PAYLOAD__','window.__cheesecool='+JSON.stringify(graph)+';'),{runScripts:'dangerously',virtualConsole:vc,beforeParse(w){w.matchMedia=()=>({matches:true})as MediaQueryList;w.requestAnimationFrame=()=>0;w.cancelAnimationFrame=()=>{};w.postMessage=message=>messages.push(message);w.HTMLCanvasElement.prototype.getContext=(()=>ctx)as any;Object.defineProperty(w.HTMLCanvasElement.prototype,'clientWidth',{get:()=>mobile?390:1280});Object.defineProperty(w.HTMLCanvasElement.prototype,'clientHeight',{get:()=>800});}});
@@ -140,4 +140,45 @@ test('graph and list have independent return positions, and exiting discards bot
   assert.equal(document.querySelector<HTMLElement>('.panel')!.dataset.detent,'peek');
   assert.deepEqual(h.errors,[]);
  }finally{h.dom.window.close();}
+});
+
+for(const mobile of [false,true])test('search-only bridges connect all hits without creating neighbors '+(mobile?'mobile':'desktop'),async()=>{
+ const {w,dom,state,errors}=await fixture(mobile,true);
+ try{
+  const read=()=>JSON.parse(String(w.eval('JSON.stringify(searchBridges().map(pair=>pair.map(n=>n.id)))'))) as string[][];
+  state('主题',['node-0','node-1','node-2','node-1','missing']);
+  const pairs=read();
+  assert.equal(pairs.length,2);
+  assert.equal(new Set(pairs.flat()).size,3);
+  assert.match(w.document.querySelector('.search-bridge-key')!.textContent!,/临时/);
+  w.eval('window.dashes=0;ctx.setLineDash=pattern=>{if(pattern.join()==="5,5")window.dashes++};paintFrame(performance.now())');
+  assert.ok(Number(w.eval('window.dashes'))>0);
+  assert.equal(w.eval('links.length+payload.links.length+neighbors(byId.get("node-0")).length'),0);
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:language',locale:'en'}}));
+  assert.equal(w.document.querySelector('.search-bridge-key')!.textContent,'Dashed links are temporary');
+  state('语义',['node-1','node-2']);
+  assert.deepEqual(read(),[['node-1','node-2']]);
+  state('单条',['node-1']);
+  assert.deepEqual(read(),[]);
+  state('',null);
+  assert.deepEqual(read(),[]);
+  assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
+
+test('real links are reused and imports never gain temporary search lines',async()=>{
+ const {w,dom,state,graph}=await fixture(false,true);
+ try{
+  state('资料',['node-0','node-1','node-2']);
+  assert.equal(w.eval('searchBridges().length'),2);
+  const updated={...graph,links:[{source_id:'node-0',target_id:'node-1',score:1,kind:'manual'}]};
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:graph',graph:updated}}));
+  assert.equal(w.eval('searchBridges().length'),1);
+  assert.equal(w.eval('searchBridges()[0].some(n=>n.id==="node-2")'),true);
+  state('已有连线',['node-0','node-1']);
+  assert.equal(w.eval('searchBridges().length'),0);
+  w.dispatchEvent(new w.MessageEvent('message',{source:w as unknown as Window,data:{type:'cheesecool:state',mode:'dark',query:'导入',resultKind:'import',searchIds:['node-0','node-2']}}));
+  assert.equal(w.eval('searchBridges().length'),0);
+  assert.equal(w.document.querySelector('.search-bridge-key'),null);
+ }finally{dom.window.close();}
 });

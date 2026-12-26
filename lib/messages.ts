@@ -1,5 +1,6 @@
 import type {Language} from './language';
 export const messages:Record<string,readonly [string,string]>={
+ "虚线为临时连线":["Dashed links are temporary","破線は一時的なリンクです"],
  "复制":["Copy", "コピー"],
  "选择全文":["Select all", "すべて選択"],
  "复制完整资料":["Copy full text", "全文をコピー"],

@@ -1,5 +1,49 @@
 /** Search and detail share one panel. Keep only the current search's reading position in memory. */
 export const orbitSearchPanel=String.raw`
+// A drawing overlay only. Existing connections have zero cost, so Prim's
+// algorithm adds just enough short dashed segments to join the components.
+// Cache the topology while projecting live coordinates on each frame.
+let searchOverlay=null;
+function searchBridges(){
+ if(!query||!searchIds||searchIds.size<2||resultKind!=='search'||payload.readOnly){
+  searchOverlay=null;
+  return [];
+ }
+ if(searchOverlay?.ids===searchIds&&searchOverlay.revision===graphRevision)return searchOverlay.edges;
+ const matches=searchResultNodes(),edges=[];
+ const remaining=new Set(matches);
+ const best=new Map();
+ let current=matches[0];
+ while(current){
+  remaining.delete(current);
+  let next=null,distance=Infinity;
+  const adjacent=adjacency.get(current);
+  for(const other of remaining){
+   const cost=adjacent?.has(other)?-1:(current.tx-other.tx)**2+(current.ty-other.ty)**2;
+   if(!best.has(other)||cost<best.get(other).cost)best.set(other,{from:current,cost});
+   if(best.get(other).cost<distance){distance=best.get(other).cost;next=other;}
+  }
+  if(next&&distance>=0)edges.push([best.get(next).from,next]);
+  current=next;
+ }
+ searchOverlay={ids:searchIds,revision:graphRevision,edges};
+ return edges;
+}
+function drawSearchBridges(light){
+ const edges=searchBridges();
+ if(!edges.length)return;
+ ctx.save();
+ ctx.lineCap='round';
+ ctx.setLineDash([5,5]);
+ ctx.lineWidth=1.6;
+ ctx.strokeStyle=light?'#a46a08c9':'#ffda83cf';
+ ctx.beginPath();
+ for(const [a,b] of edges){
+  const start=screen(a),end=screen(b);
+  ctx.moveTo(start.x,start.y);ctx.lineTo(end.x,end.y);
+ }
+ ctx.stroke();ctx.restore();
+}
 let searchRenderKey='',searchReturn=null;
 function resetSearchPosition(){
  searchReturn=null;
@@ -17,7 +61,8 @@ function rememberSearchPosition(){
 }
 function renderSearchPanel(){
  const matches=searchResultNodes(),mobile=w<=650;
- const key=JSON.stringify([searchSignature,mobile,matches.map(n=>{
+ const legend=searchBridges().length?'<span class="search-bridge-key">虚线为临时连线</span>':'';
+ const key=JSON.stringify([searchSignature,legend,mobile,matches.map(n=>{
   const item=payloadById.get(n.id);
   return [n.id,item?.detail_title||n.shortLabel||n.label,item?.ai_summary||item?.summary,item?.tags,searchReasons[n.id]];
  })]);
@@ -49,7 +94,7 @@ function renderSearchPanel(){
     '<span class="search-result-reason" data-match-kind="'+escapeHtml(searchExplanation(n.id).kind)+'">'+searchExplanationHtml(n.id)+'</span>'+
     '<em>'+escapeHtml((item?.tags||[]).slice(0,2).join(' · '))+'</em></span><span aria-hidden="true">›</span></button>';
   }).join('');
-  panel.innerHTML='<div class="detail-toolbar"><span class="search-result-kicker">搜索结果 · '+matches.length+' 条</span>'+exit+'</div>'+
+  panel.innerHTML='<div class="detail-toolbar"><span class="search-result-kicker">搜索结果 · '+matches.length+' 条</span>'+legend+exit+'</div>'+
    '<div class="detail-header"><h2>“'+escapeHtml(query)+'”</h2><p class="search-result-description">'+description+'</p></div>'+
    '<div class="detail-viewport search-result-list" tabindex="0" aria-label="搜索结果">'+rows+
    (matches.length>=60?'<p class="search-result-description">当前展示相关度最高的 '+matches.length+' 条，可细化关键词继续查找。</p>':'')+'</div>'+
