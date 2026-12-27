@@ -32,3 +32,28 @@ export function preferredVoice(voices:SpeechSynthesisVoice[],lang:string){
  }
  return best;
 }
+
+// Compare only against audio actually handed to the player, not the whole
+// answer queue. Preserve the original text (and punctuation) of a follow-up.
+export function callInput(raw:string,played:string,final:boolean){
+ const clean=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'');
+ const echo=clean(played),text=clean(raw);
+ if(!text||(!final&&text.length<2))return '';
+ if(!echo)return raw.trim();
+ if(echo.includes(text))return '';
+ // Only strip a clearly separated speaker fragment. A user may repeat
+ // the subject of the sentence while asking a different question.
+ const boundary=raw.match(/^(.{4,}?)[。！？!?，,、.]+\s*(.+)$/u);
+ if(boundary&&clean(boundary[1]).length>=4&&echo.endsWith(clean(boundary[1]))){
+  return callInput(boundary[2],'',final);
+ }
+ // Ignore a single misheard character within a longer speaker fragment.
+ if(text.length>=8&&text.length<=echo.length){
+  for(let i=0;i<=echo.length-text.length;i++){
+   let errors=0;
+   for(let j=0;j<text.length;j++)if(echo[i+j]!==text[j]&&++errors>1)break;
+   if(errors<=1)return '';
+  }
+ }
+ return raw.trim();
+}

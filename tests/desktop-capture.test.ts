@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 
-function capture(rate=48000){
+function capture(rate=48000,file="capture-desktop-1.js"){
  const events:(string|Float32Array)[]=[];
  let mic:any;
  class Processor{
   port={postMessage:(event:string|Float32Array)=>events.push(event)};
  }
- vm.runInNewContext(readFileSync('public/voice-local-v2/capture-desktop-1.js','utf8'),{
+ vm.runInNewContext(readFileSync('public/voice-local-v2/'+file,'utf8'),{
   sampleRate:rate,AudioWorkletProcessor:Processor,Float32Array,
   registerProcessor:(_:string,C:new()=>any)=>{mic=new C();}
  });
@@ -48,4 +48,13 @@ test('speech ends over constant background sound and manual finish works before 
   else feed(.95,.02);
   assert.ok(events.at(-1) instanceof Float32Array);
  }
+});
+
+test('mobile local capture signals onset before delivering a single recording',()=>{
+ const {events,feed,finish}=capture(48000,'capture.js');
+ feed(.3,.1);
+ assert.deepEqual([...events],['speech']);
+ finish();feed(1,0);finish();
+ assert.equal(events.length,2);
+ assert.ok(events[1] instanceof Float32Array);
 });

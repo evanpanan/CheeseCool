@@ -222,7 +222,7 @@ test('playback follows phrase boundaries while the record retains citations',asy
 });
 
 import {voiceLayouts} from '../lib/voice-layout';
-import {preferredVoice,spokenText,deviceSpeech} from '../lib/voice-speech';
+import {callInput,preferredVoice,spokenText,deviceSpeech} from '../lib/voice-speech';
 test('voice arrangements preserve questions and notes',()=>{
  assert.deepEqual(voiceLayouts('排成一条直线，然后变成银河系。'),['line','galaxy']);
  assert.deepEqual(voiceLayouts('请把星群排成一个圆'),['circle']);
@@ -448,11 +448,21 @@ for(const desktop of [false,true])test('Safari abort switches to device recognit
   await wait();
   assert.equal(tracks[0].stopped,true);
   assert.equal(calls.length,1);assert.equal(calls[0][1].question,'上周的文章');
-  w.audio.onend();await wait();assert.equal(tracks.length,2);
-  await click('挂断');assert.equal(tracks[1].stopped,true);
+  assert.equal(tracks.length,2);
+  let held=false;
+  w.speechSynthesis.pause=()=>held=true;w.speechSynthesis.resume=()=>{};
+  const previous=w.audio;
+  nodes[1].port.onmessage({data:'speech'});
+  assert.ok(held);
+  nodes[1].port.onmessage({data:new Float32Array(48000)});
+  await wait();previous.onend();await wait();
+  assert.equal(calls.length,2);assert.equal(tracks.length,3);
+  assert.ok(tracks[1].stopped);
+  w.audio.onend();await wait();assert.equal(tracks.length,3);
+  await click('挂断');assert.equal(tracks[2].stopped,true);
   const count=mics.length;
-  await click('再次通话');assert.equal(tracks.length,3);assert.equal(mics.length,count);
-  await click('静音');assert.equal(tracks[2].stopped,true);
+  await click('再次通话');assert.equal(tracks.length,4);assert.equal(mics.length,count);
+  await click('静音');assert.equal(tracks[3].stopped,true);
  }finally{w.close();}
 });
 
@@ -490,7 +500,7 @@ test('streamed speech starts before completion, queues only new sentences, then 
   send({part:both});send({done:both});controller.close();await wait();
   assert.equal(w.audio,audio);
   audio.onend();assert.equal(w.audio.text,'第二句。');
-  assert.equal(mics.length,1);
+  assert.equal(mics.length,2);
   w.audio.onend();await wait();assert.equal(mics.length,2);
   await click('挂断');
   assert.equal(w.document.querySelector('.call-transcript p').textContent,both.answer);
@@ -528,4 +538,63 @@ test('only a punctuated pause settles early and resumed speech cancels that dead
   interim('这次的资料有哪些？重点看设计。');mic.onspeechend();tick();mic.onend();
   assert.equal(calls.length,1);assert.equal(calls[0][1].question,'这次的资料有哪些？重点看设计。');
  }finally{w.close();}
+});
+
+test('speech during playback yields immediately and sends the whole followup exactly once',async()=>{
+ const {w,say,mics,calls}=await fixture('handsfree');
+ try{
+  let held=0;w.speechSynthesis.pause=()=>held++;w.speechSynthesis.resume=()=>{};
+  await say('第一问');
+  const previous=w.audio,live=mics.at(-1);
+  live.onspeechstart();
+  assert.equal(held,1);
+  live.onresult({results:[{0:{transcript:'那份报告'},isFinal:false}]});
+  await wait();assert.equal(w.cancelled,true);
+  assert.equal(mics.at(-1),live);
+  assert.equal(w.document.querySelector('dialog').dataset.phase,'listening');
+  previous.onend();previous.onerror();
+  await say('那份报告的作者是谁');
+  live.onend();await wait();
+  assert.equal(calls.length,2);
+  assert.equal(calls[1][1].question,'那份报告的作者是谁');
+  assert.equal(calls[1][1].history.length,1);
+ }finally{w.close();}
+});
+test('speaker echo resumes the answer without creating a question and hangup revokes the live mic',async()=>{
+ const {w,say,mics,calls,click}=await fixture('echo');
+ try{
+  let resumed=0;w.speechSynthesis.pause=()=>{};w.speechSynthesis.resume=()=>resumed++;
+  await say('请介绍一下');
+  mics.at(-1).onspeechstart();
+  await say('参考。');
+  assert.equal(resumed,1);assert.equal(calls.length,1);
+  assert.equal(w.document.querySelector('dialog').dataset.phase,'speaking');
+  const old=mics.at(-1);
+  await click('挂断');
+  old.onresult({results:[{0:{transcript:'这条不要提交'},isFinal:true}]});
+  assert.equal(calls.length,1);
+ }finally{w.close();}
+});
+test('a new spoken question cancels an in-flight lookup before audio starts',async()=>{
+ const {w,say}=await fixture('early');
+ try{
+  const requests:any[]=[];
+  w.fetch=async(_:string,options:any)=>new Promise(resolve=>requests.push({resolve,options}));
+  await say('第一个问题');
+  await say('换成第二个问题');
+  assert.equal(requests.length,2);
+  assert.ok(requests[0].options.signal.aborted);
+  assert.equal(JSON.parse(requests[1].options.body).question,'换成第二个问题');
+  requests[1].resolve({ok:true,json:async()=>({answer:'新回答',citations:[]})});
+  requests[0].resolve({ok:true,json:async()=>({answer:'过期回答',citations:[]})});
+  await wait();assert.equal(w.audio.text,'新回答');
+ }finally{w.close();}
+});
+
+test('echo matching preserves a repeated subject and removes distinct speaker fragments',()=>{
+ const played='做空报告指出核心业务在萎缩。';
+ assert.equal(callInput('做空报告的作者是谁',played,true),'做空报告的作者是谁');
+ assert.equal(callInput('报告指出核心业务在萎缩',played,false),'');
+ assert.equal(callInput('报告指出核心业务再萎缩',played,true),'');
+ assert.equal(callInput('核心业务在萎缩。那现金呢？',played,true),'那现金呢？');
 });

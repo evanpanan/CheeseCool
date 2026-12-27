@@ -17,6 +17,21 @@ export class VoiceSession{
  private controller?:AbortController;
  private silence?:ReturnType<typeof setTimeout>;
  private playing=false;
+ private held=false;
+ // Briefly yield on speech onset. Only a verified transcript discards the turn.
+ hold(){
+  if(!this.playing||this.held)return;
+  if(this.playback)this.playback.pause();
+  else if(typeof window.speechSynthesis?.pause==='function'&&typeof window.speechSynthesis?.resume==='function')window.speechSynthesis.pause();
+  else return;
+  this.held=true;
+ }
+ resume(){
+  if(!this.held)return;
+  this.held=false;
+  if(this.playback){const player=this.playback;void player.play().catch(()=>player.onerror?.(new Event('error')));}
+  else window.speechSynthesis?.resume?.();
+ }
  private playback?:HTMLAudioElement;
  private monitor?:Recognition;
  private stopMonitor(){
@@ -61,8 +76,9 @@ export class VoiceSession{
    this.playback=undefined;
   }else if(this.playing)window.speechSynthesis?.cancel();
   this.playing=false;
+  if(this.held){this.held=false;window.speechSynthesis?.resume?.();}
  }
- listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void,ready?:()=>void){
+ listen(lang:string,preview:(text:string)=>void,done:(text:string)=>void,fail:(reason?:string)=>void,ready?:()=>void,onSpeech?:()=>void){
   this.cancel();
   const Type=recognizer();
   if(!Type)return fail();
@@ -102,6 +118,7 @@ export class VoiceSession{
    };
    mic.onspeechstart=()=>{
     if(token!==this.generation)return;
+    onSpeech?.();
     ended=false;
     clearTimeout(this.silence);
    };

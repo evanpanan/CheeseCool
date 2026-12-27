@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {useLanguage} from './language';
+import {callInput,deviceSpeech} from '@/lib/voice-speech';
 import {layoutLabels,layoutCommand} from '@/lib/voice-layout';
 import {lines} from '@/lib/voice-stream';
 import {LocalListener,desktopWebKit,deviceCapable} from './local-listener';
@@ -26,7 +27,33 @@ function focus(ids:string[]){window.dispatchEvent(new CustomEvent('cheesecool:vo
 export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const locale=useLanguage(),lang=locale==='en'?'en-US':locale==='ja'?'ja-JP':locale;
  const t=(zh:string,en:string,ja:string)=>locale==='en'?en:locale==='ja'?ja:zh;
+ // Input must survive both the response request and cancellation of playback.
  const [session]=useState(()=>new VoiceSession());
+ const [input]=useState(()=>new VoiceSession());
+ const responding=useRef(false),inputActive=useRef(false);
+ const echo=useRef({spoken:'',until:0});
+ const holdTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ function yieldToSpeaker(){
+  if(!responding.current)return;
+  session.hold();
+  clearTimeout(holdTimer.current);
+  holdTimer.current=setTimeout(()=>session.resume(),local.current?6000:2000);
+ }
+ function stopAnswer(){
+  clearTimeout(holdTimer.current);
+  responding.current=false;
+  echo.current.until=performance.now()+1100;
+  session.cancel();
+  setPhase('listening');setStage('');setReply('');setLine('');setHeard('');
+ }
+ function userSpeech(text:string,final:boolean){
+  const recent=responding.current||performance.now()<echo.current.until;
+  return callInput(text,recent?echo.current.spoken:'',final);
+ }
+ function interruptAnswer(){
+  stopAnswer();
+  if(!inputActive.current)listen();
+ }
  const [phase,setPhase]=useState<CallPhase>('listening');
  const [heard,setHeard]=useState(''),[reply,setReply]=useState(''),[notice,setNotice]=useState('');
  const [records,setRecords]=useState(()=>readCalls(owner));
@@ -57,7 +84,8 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  const status={paused:t('已暂停','Paused','一時停止'),speaking:t('正在回答','Speaking','応答中'),thinking:t('正在查找芝士','Searching your library','ライブラリを検索中'),listening:t('正在听','Listening','聞き取り中')};
  function cancel(){
   setPhrase(false);setInputHint('');
-  local.current?.cancel();session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
+  responding.current=false;inputActive.current=false;echo.current={spoken:'',until:0};
+  clearTimeout(holdTimer.current);input.cancel();local.current?.cancel();session.cancel();clearTimeout(timer.current);clearTimeout(sequence.current);
  }
  function pause(){
   local.current?.dispose();cancel();setStage('');setLine('');setPhase('paused');
@@ -92,10 +120,16 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
  }
  function connect(since:number,attempts:number){
   if(document.hidden){pause();return;}
-  setPhase('listening');setLine('');setNotice('');setHeard('');
+  inputActive.current=true;
+  if(!responding.current){setPhase('listening');setLine('');setNotice('');setHeard('');}
   setOfferLocal(false);
-  const received=(text:string)=>{
+  const received=(raw:string)=>{
+   inputActive.current=false;
    clearTimeout(timer.current);
+   const text=userSpeech(raw,true);
+   if(!text){session.resume();connect(performance.now(),0);return;}
+   if(responding.current)stopAnswer();
+   setPhrase(false);setInputHint('');
    setStage('');
    clearTimeout(sequence.current);
    if(/^(?:停止对话|结束对话|挂断|stop listening|end call|会話を終了)[。.!！]?$/i.test(text)){end();return;}
@@ -127,8 +161,20 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    selection.current={};
    void ask(text);
   };
+  // Some WebKit builds reject simultaneous playback and recognition.
+  // Keep the answer playing and fall back to a fresh listen when it ends.
+  const duringAnswer=(reason?:string)=>{
+   inputActive.current=false;
+   if(!responding.current)return false;
+   session.resume();
+   if(!document.hidden&&attempts<2&&['aborted','network','no-speech','timeout'].includes(reason||'')){
+    timer.current=setTimeout(()=>{if(responding.current)connect(since,attempts+1);},400);
+   }
+   return true;
+  };
   if(local.current){
    void local.current.listen(lang,received,reason=>{
+    if(duringAnswer(reason))return;
     if(reason==='no-speech'&&performance.now()-since<45000&&attempts===0&&!document.hidden){
      connect(since,1);return;
     }
@@ -139,6 +185,10 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
      :reason==='audio-capture'?t('没有收到麦克风音频，请检查声音输入设备后点继续说','No microphone signal. Check your sound input and resume.','入力機器を確認して再開してください')
      :t('本机识别未能启动，请检查设备或网络','Check device and network for local recognition','端末とネットワークを確認してください'));
    },state=>{
+    if(responding.current){
+     if(state==='speech'||state==='decoding')yieldToSpeaker();
+     return;
+    }
     if(state==='listening'&&!preferDevice())rememberDevice(true);
     setPhrase(state==='speech');
     setInputHint(state==='quiet'?t('还没听到声音，请检查 Mac「系统设置 → 声音 → 输入」的设备和音量','Check the device and level in System Settings → Sound → Input','システム設定 → サウンド → 入力を確認してください'):'');
@@ -149,9 +199,10 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
    return;
   }
   let audioAt:number|undefined;
-  setStage(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
+  if(!responding.current)setStage(t('正在连接麦克风','Connecting microphone','マイクに接続中'));
   const failed=(reason?:string)=>{
    clearTimeout(timer.current);
+   if(duringAnswer(reason))return;
    // A real silence timeout is different from WebKit ending before capture.
    const idle=reason==='no-speech'&&audioAt!==undefined&&performance.now()-audioAt>=2000;
    const transient=reason==='no-speech'||reason==='aborted'||reason==='network';
@@ -178,15 +229,24 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     :reason==='network'?t('语音服务连接失败，请检查网络','Check your network connection','ネットワーク接続を確認してください')
     :t('语音识别暂时不可用，请重试或转文字','Speech recognition unavailable. Retry or type.','音声認識を再試行するか、文字入力に切り替えてください'));
   };
-  timer.current=setTimeout(()=>{session.cancel();failed('timeout');},12000);
-  session.listen(lang,text=>{if(text)clearTimeout(sequence.current);setHeard(text);},received,failed,()=>{
+  timer.current=setTimeout(()=>{input.cancel();failed('timeout');},12000);
+  input.listen(lang,raw=>{
+   const text=userSpeech(raw,false);
+   if(!text){if(raw.trim().length>=2)session.resume();return;}
+   if(responding.current)stopAnswer();
+   clearTimeout(sequence.current);setHeard(text);
+  },received,failed,()=>{
    clearTimeout(timer.current);
    audioAt=performance.now();
    setStage('');
-  });
+  },yieldToSpeaker);
  }
  async function ask(question:string){
   const signal=session.request();
+  responding.current=true;
+  if(performance.now()>echo.current.until)echo.current={spoken:'',until:0};
+  connect(performance.now(),0);
+  if(signal.aborted)return;
   setHeard(question);setReply('');setPhase('thinking');
   try{
    const res=await fetch('/api/voice',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
@@ -199,11 +259,16 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     if(signal.aborted||playing)return;
     const sentence=pending.shift();
     if(!sentence){
-     if(complete)listen();
+     if(complete){
+      responding.current=false;echo.current.until=performance.now()+1100;
+      if(inputActive.current){setPhase('listening');setStage('');setHeard('');setLine('');}
+      else listen();
+     }
      else setPhase('thinking');
      return;
     }
     playing=true;
+    echo.current.spoken=(echo.current.spoken+' '+deviceSpeech(sentence,lang)).slice(-1600);
     setLine('');setReply(sentence);setHeard('');setPhase('speaking');
     session.speak(sentence,lang,()=>{playing=false;play();},()=>{
      pause();setNotice(t('朗读不可用，可查看字幕','Playback unavailable. Captions are visible.','音声を再生できません。字幕をご覧ください。'));
@@ -302,7 +367,7 @@ export function VoiceCall({origin,owner,onClose,onLocate,onText}:Props){
     </div>}
     <div className="call-controls">
      <button onClick={()=>type(heard)}><Glyph name="keys"/>{keyboard}</button>
-     <button onClick={()=>{if(paused||interrupt){listen();}else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
+     <button onClick={()=>{if(paused)listen();else if(interrupt)interruptAnswer();else pause();}}><Glyph name={paused?'muted':'mic'}/>{control}</button>
      <button className="call-end" onClick={()=>end()}><Glyph name="end"/>{t('挂断','End','終了')}</button>
      <button onClick={()=>end(true)}><Glyph name="history"/>{turns.current.length?t('结束回看','End & review','終了・履歴'):historyLabel}</button>
     </div>
